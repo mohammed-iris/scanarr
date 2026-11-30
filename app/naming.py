@@ -152,3 +152,76 @@ def movie_target(root, title, year, ext, folders=True):
 def episode_target(root, show, season, episodes, ext):
     return os.path.join(root, clean(show), f"Season {season:02d}",
                         episode_name(show, season, episodes) + ext)
+
+
+# ---------------------------------------------------------------- tidy names (no database needed)
+# Release names put the title first and the technical tags after, so everything from the first
+# technical tag on is dropped: "Studio.2023.Some.Title.XXX.1080p.HEVC.x265.PRT[XvX]" -> "Studio - Some Title (2023)".
+_JUNK = re.compile(
+    r"^(?:\d{3,4}[pi]|4k|8k|uhd|fhd|hd|sd|hq|x26[45]|h ?26[45]|hevc|avc|av1|xvid|divx|vp9|10 ?bit|8bit|hdr(?:10)?\+?|dv|"
+    r"web(?:[ -]?(?:dl|rip))?|bluray|blu ray|brrip|bdrip|bdremux|remux|dvdrip|dvd|hdtv|hdrip|camrip|"
+    r"mp4|mkv|avi|wmv|aac|ac3|eac3|dts|ddp?\d?|flac|mp3|atmos|xxx|repack|proper|internal|multi|subbed)$", re.I)
+_DATE_YMD = re.compile(r"^(\d{2}|\d{4}) (\d{2}) (\d{2})$")
+
+
+def _valid_date(y, m, d):
+    y = int(y) if len(y) == 4 else 2000 + int(y)
+    if 1990 <= y <= time.localtime().tm_year + 1 and 1 <= int(m) <= 12 and 1 <= int(d) <= 31:
+        return f"{y}-{m}-{d}"
+    return None
+
+
+def tidy(name):
+    """Readable name without format tags: 'Studio - Title (2023)', 'Studio - Title (2026-06-23)' or 'Title (2023)'."""
+    s = fix_mojibake(str(name or ""))
+    studio = ""
+    m = re.match(r"^\s*\[([^\]]+)\]\s*", s)              # "[Studio] Title" - a leading bracket is the studio
+    if m and not _JUNK.match(m.group(1).strip()) and not re.fullmatch(r"[A-Z0-9]{2,6}", m.group(1).strip()):
+        studio = m.group(1).strip()
+        s = s[m.end():]
+    s = re.sub(r"\[[^\]]*\]|\{[^}]*\}", " ", s)           # other [tags] / {tags}
+    s = re.sub(r"\((?![12]\d{3}\))[^)]*\)", " ", s)      # (site.com) etc, but keep (2023)
+    s = s.replace("(", " ").replace(")", " ")
+    s = re.sub(r"(?<!\d)(?<!\d\.)(\d{2}|\d{4})\.(\d{2})\.(\d{2})(?!\d)(?!\.\d)", r" \1 \2 \3 ", s)   # 24.11.05 dates
+    s = re.sub(r"(?<!\d)\.|\.(?!\d)|_+", " ", s)          # dots -> spaces, but keep versions like 24.04
+    s = re.sub(r"\s+-\s+|\s+-|-\s+", " - ", s)
+    words = s.split()
+    out = []
+    for w in words:                                      # stop at the first technical tag
+        if _JUNK.match(w.strip("-")) or re.fullmatch(r"(?:x26[45]|hevc)-\w+", w, re.I):
+            break
+        out.append(w)
+    while out and out[-1] in ("-", "XX", "X"):            # leftovers like a cut-off "XX"
+        out.pop()
+    # find a date (YY MM DD / YYYY MM DD) or a year
+    date, pos, span = None, None, 0
+    for i in range(len(out)):
+        if i + 2 < len(out) and all(re.fullmatch(r"\d{2}", t) for t in out[i + 1:i + 3]) and re.fullmatch(r"\d{2}|\d{4}", out[i]):
+            d = _valid_date(out[i], out[i + 1], out[i + 2])
+            if d:
+                date, pos, span = d, i, 3
+                break
+        if re.fullmatch(r"(19|20)\d{2}", out[i]) and 1990 <= int(out[i]) <= time.localtime().tm_year + 1:
+            date, pos, span = out[i], i, 1
+            break
+    if pos is not None:
+        before = out[:pos]
+        while before and before[-1] == "-":
+            before.pop()
+        after = [w for w in out[pos + span:] if w != "-"]
+        if after and 1 <= len(before) <= 2 and "-" not in before and not studio:   # "Studio 2023 Title"
+            studio, title = " ".join(before), " ".join(after)
+        else:                                            # "Title 2023" / "[Studio] 2023 Title"
+            title = " ".join(before + after) if not before or not after else " ".join(before) + " - " + " ".join(after)
+    else:
+        title = " ".join(w for w in out)
+        title = re.sub(r"^\s*-\s*|\s*-\s*$", "", title)
+    dedup = []
+    for w in title.split():                              # "Talk Talk" -> "Talk"
+        if not dedup or dedup[-1].lower() != w.lower():
+            dedup.append(w)
+    title = " ".join(dedup).strip(" -")
+    if not title:
+        title, studio = studio, ""
+    full = f"{studio} - {title}" if studio and title else title
+    return clean(f"{full} ({date})" if date and full else (full or name))

@@ -63,6 +63,13 @@ svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5;stro
 .chips{display:flex;flex-wrap:wrap;gap:4px;padding:2px 20px}
 .chip{border:1px solid var(--line2);background:none;border-radius:10px;padding:1px 9px;cursor:pointer;font-size:12px}
 .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+#fchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line)}#fchips:empty{display:none}
+.fchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--selb,#007fd4);background:#04395e55;color:var(--bright);border-radius:12px;padding:1px 4px 1px 10px;font-size:12px}
+.fchip button{border:0;background:none;color:var(--dim);cursor:pointer;font-size:13px;line-height:1;padding:0 4px}.fchip button:hover{color:var(--bright)}
+.fclear{border:0;background:none;color:var(--acc2,#3794ff);cursor:pointer;font-size:12px;padding:0 4px}
+.srcs{font-size:10px;border-radius:8px;padding:0 5px;margin-left:4px;background:#3a3a3a;color:var(--dim)}
+body.noside #work{grid-template-columns:48px 0 1fr}body.noside #side{display:none}
+#sidetoggle.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .field{padding:3px 20px}.field input{width:100%}
 /* main */
 #main{display:flex;flex-direction:column;min-width:0;min-height:0}
@@ -267,9 +274,10 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
       <!-- SEARCH -->
       <div class="view on" id="v-search">
         <div class="tabs"><div class="tab">Search <span class="sub" id="qlabel"></span></div></div>
-        <div class="toolbar"><span id="rcount" class="dim">Type in the search box above and press Enter.</span><span id="rerrs"></span><span class="grow"></span>
+        <div class="toolbar"><button class="btn sec2 xs donly" id="sidetoggle" title="Show or hide the filters panel">☰ Filters<span id="fcount"></span></button><span id="rcount" class="dim">Type in the search box above and press Enter.</span><span id="rerrs"></span><span class="grow"></span>
           <button class="btn sec2 xs" id="watchbtn" hidden onclick="watchThis()" title="Re-check this search automatically and tell me when something new appears">☆ Watch this search</button>
           <input id="ftext" placeholder="Filter titles…" style="width:220px"></div>
+        <div id="fchips"></div>
         <div class="split">
           <div class="grid" id="rgrid">
             <div class="empty" id="rempty"><h2>Search every indexer at once</h2>
@@ -373,6 +381,7 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
             <table class="kinds"><thead><tr><th>Type</th><th>qBittorrent category</th><th>Folder inside Completed</th></tr></thead><tbody id="kindrows"></tbody></table></div>
           <div class="set"><div class="t">Torrents added directly in qBittorrent</div><div class="d">Rename finished movies/episodes from those too (type guessed from the file name). Anything else is left where qBit saved it.</div>
             <select data-p="process_external" data-bool><option value="true">Handle them too</option><option value="false">Ignore them</option></select></div>
+          <div class="set"><div class="t">Readable names for XXX and Other</div><div class="d">When a download finishes, drop the format tags: <code>Studio.2023.Title.XXX.1080p.HEVC.x265-GRP</code> becomes <code>Studio - Title (2023)</code>. Every rename can be undone.</div><select data-p="tidy_names" data-bool><option value="true">On</option><option value="false">Off - keep the release name</option></select></div>
           <div class="set"><div class="t">Movie folder layout</div><select data-p="movie_folders" data-bool><option value="true">Movies/Title (Year)/Title (Year).mkv</option><option value="false">Movies/Title (Year).mkv</option></select></div>
           <div class="set"><div class="t">TMDb API key</div><div class="d">Free at themoviedb.org. Confirms the title and year — no artwork or metadata is saved. Without it, unclear names go to Needs review more often.</div><div style="display:flex;gap:8px;max-width:620px;align-items:center"><input data-p="tmdb_api_key" type="password"><button class="btn sec2 xs" id="testtmdb" style="white-space:nowrap">Test key</button></div><div id="tmdbres" class="d" style="margin-top:4px"></div></div>
           <div class="set"><div class="t">Path map <span>· optional</span></div><div class="d">Only if qBittorrent sees the folders under different paths than Scanarr (e.g. qBit in Docker, Scanarr on Windows).</div>
@@ -500,7 +509,8 @@ const sidebars={
   search:()=>`<div class="sh">Search filters</div>
     ${sec('Search in',`${['all','movies','tv'].map(c=>`<div class="li ${$('#cat').value===c?'on':''}" onclick="setCat('${c}')">${{all:'All categories',movies:'Movies only',tv:'TV only'}[c]}</div>`).join('')}`)}
     ${sec('Categories',catCounts())}
-    ${sec('Quality',`<div class="chips">${['2160p','1080p','720p','SD'].map(q=>`<button class="chip ${F.q.has(q)?'on':''}" onclick="toggleQ('${q}')">${q}</button>`).join('')}</div>`)}
+    ${sec('Quality',`<div class="chips">${['2160p','1080p','720p','SD'].map(q=>`<button class="chip ${F.q.has(q)?'on':''}" onclick="toggleQ('${q}')" title="${q==='SD'?'Lower than 720p, or no resolution in the name':'Read from the release name (before download there is no file to check)'}">${q==='SD'?'SD / ?':q}</button>`).join('')}</div><div class="sidenote" style="padding:2px 20px">Read from the release name. ⚠ small flags files too small for the quality they claim.</div>`)}
+    ${sec('Language',langCounts())}
     ${sec('Sort by',[['seeders','Most seeds'],['score','Best match'],['size','Size'],['published','Newest']].map(([k,l])=>`<div class="li ${sortK===k?'on':''}" onclick="sortK='${k}';sortDir=-1;render();drawSide()">${l}</div>`).join(''))}
     ${sec('Junk filter',`<label class="li"><input type="checkbox" ${J.cam?'checked':''} onchange="J.cam=this.checked;render();drawSide()">Hide CAM / TS / screeners<span class="n">${rows.filter(r=>r.flags.includes('cam')).length}</span></label>
       <label class="li"><input type="checkbox" ${J.small?'checked':''} onchange="J.small=this.checked;render();drawSide()">Hide suspiciously small<span class="n">${rows.filter(r=>r.flags.includes('small')).length}</span></label>`)}
@@ -525,7 +535,39 @@ $$('#actbar button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 
 /* ---------- search ---------- */
 let rows=[],sortK='seeders',sortDir=-1,selIdx=-1,shown=[];
-const F={q:new Set(),seeds:0,idx:new Set()};
+const F={q:new Set(),seeds:0,idx:new Set(),lang:new Set()};
+const LANGS=[['Malayalam',/\b(mal|malayalam)\b/i],['Tamil',/\b(tam|tamil)\b/i],['Hindi',/\b(hin|hindi)\b/i],['Telugu',/\b(tel|telugu)\b/i],
+  ['Kannada',/\b(kan|kannada)\b/i],['Arabic',/\b(ara|arabic)\b/i],['Korean',/\b(kor|korean)\b/i],['Japanese',/\b(jap|japanese)\b/i],
+  ['French',/\b(fre|french|vff|truefrench)\b/i],['Spanish',/\b(spa|spanish|castellano|latino)\b/i]];
+function langsOf(t){t=t.replace(/[._\[\]()-]+/g,' ');const l=LANGS.filter(([,re])=>re.test(t)).map(([n])=>n);
+  if(/\b(eng|english)\b/i.test(t)||!l.length)l.unshift('English');return l}
+function toggleLang(l){F.lang.has(l)?F.lang.delete(l):F.lang.add(l);render();drawSide()}
+function langCounts(){if(!rows.length)return'<div class="li dim">Search to see languages</div>';const c={};rows.forEach(r=>r.langs.forEach(l=>c[l]=(c[l]||0)+1));
+  return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([l,k])=>`<label class="li" title="${l==='English'?'English, or no language in the name':''}"><input type="checkbox" ${!F.lang.size||F.lang.has(l)?'checked':''} onchange="pickLang('${l}')">${l}${l==='English'?' <span class="dim">/ not stated</span>':''}<span class="n">${k}</span></label>`).join('')}
+function pickLang(l){const all=new Set(rows.flatMap(r=>r.langs));
+  if(!F.lang.size){all.delete(l);F.lang=all}else if(F.lang.has(l)){F.lang.delete(l);if(!F.lang.size)F.lang=new Set(['__none__'])}else{F.lang.delete('__none__');F.lang.add(l);if([...all].every(x=>F.lang.has(x)))F.lang.clear()}
+  render();drawSide()}
+const srcsOf=r=>r.sources&&r.sources.length?r.sources:[r.indexer];
+function resetFilters(){F.q.clear();F.idx.clear();F.lang.clear();F.seeds=0;J.cam=true;J.small=false;$('#ftext').value='';hiddenCats=new Set();
+  try{localStorage.setItem('scanarr.hiddenCats','[]')}catch{};render();drawSide()}
+function activeChips(){const c=[];
+  if(F.q.size)c.push([`Quality: ${[...F.q].join(', ')}`,()=>{F.q.clear()}]);
+  if(F.lang.size)c.push([`Language: ${[...F.lang].filter(l=>l!=='__none__').join(', ')||'none'}`,()=>{F.lang.clear()}]);
+  if(hiddenCats.size){const vis=CATLIST.filter(k=>!hiddenCats.has(k));c.push([vis.length<=hiddenCats.size?`Only: ${vis.join(', ')||'nothing'}`:`Hiding: ${[...hiddenCats].join(', ')}`,()=>{hiddenCats=new Set();try{localStorage.setItem('scanarr.hiddenCats','[]')}catch{}}])}
+  if(F.seeds)c.push([`Seeds ≥ ${F.seeds}`,()=>{F.seeds=0}]);
+  if(F.idx.size)c.push([`Not from: ${[...F.idx].join(', ')}`,()=>{F.idx.clear()}]);
+  if(!J.cam)c.push(['Showing CAM / TS',()=>{J.cam=true}]);
+  if(J.small)c.push(['Hiding small',()=>{J.small=false}]);
+  const t=$('#ftext').value.trim();if(t)c.push([`Contains "${t}"`,()=>{$('#ftext').value=''}]);
+  return c}
+let CHIPS=[];
+function drawChips(){CHIPS=rows.length?activeChips():[];
+  $('#fchips').innerHTML=CHIPS.length?CHIPS.map(([l],i)=>`<span class="fchip">${esc(l)}<button title="Remove" onclick="dropChip(${i})">✕</button></span>`).join('')+(CHIPS.length>1?'<button class="fclear" onclick="resetFilters()">Reset all</button>':''):'';
+  $('#fcount').textContent=CHIPS.length?` (${CHIPS.length})`:''}
+function dropChip(i){CHIPS[i]?.[1]();render();drawSide()}
+try{if(localStorage.getItem('scanarr.noside')==='1')document.body.classList.add('noside')}catch{}
+$('#sidetoggle').classList.toggle('on',!document.body.classList.contains('noside'));
+$('#sidetoggle').onclick=()=>{const off=document.body.classList.toggle('noside');$('#sidetoggle').classList.toggle('on',!off);try{localStorage.setItem('scanarr.noside',off?'1':'0')}catch{}};
 function setCat(c){$('#cat').value=c;drawSide();if($('#q').value.trim())$('#cmd').requestSubmit()}
 function toggleQ(q){F.q.has(q)?F.q.delete(q):F.q.add(q);render();drawSide()}
 function toggleIdx(n){F.idx.has(n)?F.idx.delete(n):F.idx.add(n);render();drawSide()}
@@ -534,11 +576,11 @@ let hiddenCats=new Set(['XXX']);try{const h=localStorage.getItem('scanarr.hidden
 function toggleCat(c){hiddenCats.has(c)?hiddenCats.delete(c):hiddenCats.add(c);try{localStorage.setItem('scanarr.hiddenCats',JSON.stringify([...hiddenCats]))}catch{};render();drawSide()}
 function catCounts(){const c={};rows.forEach(r=>c[r.category]=(c[r.category]||0)+1);
   return CATLIST.filter(k=>!rows.length||c[k]).map(k=>`<label class="li"><input type="checkbox" ${hiddenCats.has(k)?'':'checked'} onchange="toggleCat('${k}')">${k}${rows.length?`<span class="n">${c[k]||0}</span>`:''}</label>`).join('')}
-function idxCounts(){if(!rows.length)return'<div class="li dim">Search to see indexers</div>';const c={};rows.forEach(r=>c[r.indexer]=(c[r.indexer]||0)+1);
+function idxCounts(){if(!rows.length)return'<div class="li dim">Search to see indexers</div>';const c={};rows.forEach(r=>srcsOf(r).forEach(n=>c[n]=(c[n]||0)+1));
   return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([n,k])=>`<label class="li"><input type="checkbox" ${F.idx.has(n)?'':'checked'} onchange="toggleIdx('${esc(n).replace(/'/g,"\\'")}')">${esc(n)}<span class="n">${k}</span></label>`).join('')}
 $('#cmd').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(!q)return;if(mobile())$('#q').blur();
   show('search');$('#qlabel').textContent='— '+q;$('#rcount').textContent='Searching all indexers…';$('#rerrs').innerHTML='';
-  try{const d=await api(`/api/search?q=${encodeURIComponent(q)}&cat=${$('#cat').value}`);rows=d.results.map(r=>({...r,quality:r.quality||quality(r.title),flags:r.flags||[]}));F.idx.clear();selIdx=-1;
+  try{const d=await api(`/api/search?q=${encodeURIComponent(q)}&cat=${$('#cat').value}`);rows=d.results.map(r=>({...r,quality:r.quality||quality(r.title),flags:r.flags||[],langs:langsOf(r.title)}));F.idx.clear();F.lang.clear();selIdx=-1;
     lastQ={q,cat:$('#cat').value};$('#watchbtn').hidden=false;
     $('#rerrs').innerHTML=d.errors.map(x=>`<span class="pill bad" title="${esc(x.error)}">${esc(x.indexer)} failed</span>`).join(' ');render();drawSide();
     if(shown.length)select(0)}
@@ -550,15 +592,16 @@ const flagTag=f=>({cam:'<span class="tag fbad" title="Camera / telesync recordin
   small:'<span class="tag fwarn" title="Much smaller than normal for this quality - often fake or very low quality">⚠ small</span>'}[f]||'');
 function render(){
   const words=$('#ftext').value.toLowerCase().split(/\s+/).filter(Boolean);
-  shown=rows.filter(r=>words.every(w=>r.title.toLowerCase().includes(w))&&(!F.q.size||F.q.has(r.quality))&&r.seeders>=F.seeds&&!F.idx.has(r.indexer)&&!hiddenCats.has(r.category)
+  shown=rows.filter(r=>words.every(w=>r.title.toLowerCase().includes(w))&&(!F.q.size||F.q.has(r.quality))&&r.seeders>=F.seeds&&!srcsOf(r).every(n=>F.idx.has(n))&&!hiddenCats.has(r.category)&&(!F.lang.size||r.langs.some(l=>F.lang.has(l)))
       &&!(J.cam&&r.flags.includes('cam'))&&!(J.small&&r.flags.includes('small')))
     .sort((a,b)=>{const x=a[sortK]??'',y=b[sortK]??'';return(x>y?1:x<y?-1:0)*sortDir});
   $$('#rtable th').forEach(th=>{th.classList.toggle('s',th.dataset.k===sortK);th.classList.toggle('asc',th.dataset.k===sortK&&sortDir===1)});
   const best=shown.filter(r=>r.score>0&&!r.flags.includes('cam')&&!r.flags.includes('small')).reduce((a,b)=>!a||b.score>a.score?b:a,null);
-  $('#rtable tbody').innerHTML=shown.map((r,i)=>`<tr data-i="${i}" class="${i===selIdx?'sel':''}"><td title="${esc(r.title)}">${r===best?'<span class="best" title="Best mix of quality, size and seeds for your preferences">★ Best</span>':''}${esc(r.title)}${qtag(r.quality)}${r.flags.map(flagTag).join('')}</td><td class="dim">${esc(r.category)}</td><td class="dim">${esc(r.indexer)}</td>
+  $('#rtable tbody').innerHTML=shown.map((r,i)=>`<tr data-i="${i}" class="${i===selIdx?'sel':''}"><td title="${esc(r.title)}">${r===best?'<span class="best" title="Best mix of quality, size and seeds for your preferences">★ Best</span>':''}${esc(r.title)}${qtag(r.quality)}${r.flags.map(flagTag).join('')}</td><td class="dim">${esc(r.category)}</td><td class="dim" title="${esc(srcsOf(r).join(', '))}">${esc(r.indexer)}${srcsOf(r).length>1?`<span class="srcs">+${srcsOf(r).length-1}</span>`:''}</td>
     <td class="num">${size(r.size)}</td><td class="num ${r.seeders?'ok':'dim'}">${r.seeders}</td><td class="num dim">${r.leechers}</td><td class="num dim">${ago(r.published)}</td><td class="mact monly"><button class="btn xs" data-dl="${i}">Download</button></td></tr>`).join('');
   $('#rtable').hidden=!rows.length;$('#rempty').hidden=!!rows.length;
   if(rows.length){const hid=rows.length-shown.length;$('#rcount').textContent=`${shown.length} of ${rows.length} results`+(hid?` · ${hid} hidden by filters`:'')}
+  drawChips()
 }
 $('#rtable tbody').onclick=e=>{const b=e.target.closest('[data-dl]');if(b){e.stopPropagation();const i=+b.dataset.dl;send(i,shown[i].kind);return}
   const tr=e.target.closest('tr');if(tr){select(+tr.dataset.i);if(mobile())document.body.classList.add('sheet')}};
@@ -571,7 +614,7 @@ async function select(i){
     <div class="k">Release</div><div class="v big">${esc(r.title)}</div>
     <div class="k">Will be saved as</div><div class="v" id="pvrow"></div>
     <div class="k">Category</div><div class="v">${esc(r.category)}</div>
-    <div class="k">Size / Seeds</div><div class="v">${size(r.size)} · ${r.seeders} seeds · ${r.leechers} peers · ${esc(r.indexer)} · ${ago(r.published)} ago</div>
+    <div class="k">Size / Seeds</div><div class="v">${size(r.size)} · ${r.seeders} seeds · ${r.leechers} peers · ${esc(srcsOf(r).join(', '))} · ${ago(r.published)} ago</div>
     <div class="k">Info hash</div><div class="v">${esc(r.infohash||'—')}</div>
     ${r.comments?`<div class="k">Page</div><div class="v"><a href="${esc(r.comments)}" target="_blank" rel="noopener" style="color:var(--acc2)">${esc(r.comments)}</a></div>`:''}
     <div class="k"></div><div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
@@ -586,7 +629,7 @@ async function previewName(i){const r=shown[i],k=$('#ktype').value;
   let p={};try{p=await api(`/api/preview?kind=${k}&title=${encodeURIComponent(r.title)}`)}catch{}
   if(selIdx!==i||$('#ktype').value!==k)return;
   const sys='font-family:system-ui,sans-serif';
-  if(!renamed(k)){$('#pvrow').innerHTML=`<span class="clean">${esc(p.folder||kindLabel(k))}</span><span class="dim" style="${sys}"> · original name kept</span>`;return}
+  if(!renamed(k)){$('#pvrow').innerHTML=p.name?`<span class="clean">${esc(p.name)}</span><span class="dim" style="${sys}"> · in ${esc(kindLabel(k))}, format tags removed</span>`:`<span class="clean">${esc(p.folder||kindLabel(k))}</span><span class="dim" style="${sys}"> · original name kept</span>`;return}
   $('#pvrow').innerHTML=`<span class="clean">${esc(p.name||'')}</span> <span class="dim" style="${sys}">+ subtitles · title/year confirmed with TMDb</span>`+
     (p.exists?`<div class="warn" style="${sys};margin-top:3px">⚠ Already in your library: ${esc(p.exists)}</div>`:'')}
 async function send(i,kind,force=false){return sendR(shown[i],kind,force)}
@@ -811,7 +854,7 @@ async function inspectAdd(payload){AD.payload=payload;AD.info=null;$('#ago').dis
   catch(e){if(AD.payload===payload)$('#ainfo').innerHTML=`<span class="bad">${esc(e.message)}</span>`}}
 async function previewAdd(){if(!AD.info)return;const k=$('#akind').value;
   try{const p=await api(`/api/preview?title=${encodeURIComponent(AD.info.name)}&kind=${k}`);
-    $('#apv').innerHTML=(renamed(k)?`<span class="clean">${esc(p.name||'')}</span> <span class="dim">+ subtitles</span>`:`<span class="dim">original name, in</span> ${esc(kindLabel(k))}`)+
+    $('#apv').innerHTML=(renamed(k)?`<span class="clean">${esc(p.name||'')}</span> <span class="dim">+ subtitles</span>`:p.name?`<span class="clean">${esc(p.name)}</span> <span class="dim">in ${esc(kindLabel(k))}</span>`:`<span class="dim">original name, in</span> ${esc(kindLabel(k))}`)+
       (p.exists?`<div class="warn" style="font-size:12px">⚠ You already have it: ${esc(p.exists)}</div>`:'')}catch{$('#apv').textContent='—'}}
 $('#akind').onchange=previewAdd;
 $('#amag').oninput=debounceAdd(()=>{const v=$('#amag').value.trim();if(v)inspectAdd({magnet:v});else{AD.payload=null;$('#ainfo').innerHTML='';$('#ago').disabled=true}},400);

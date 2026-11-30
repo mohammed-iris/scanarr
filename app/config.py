@@ -33,6 +33,7 @@ DEFAULTS = {
     # If qBit reports paths differently from how Scanarr sees them (rarely needed)
     "path_map": {"from": "", "to": ""},
     "movie_folders": True,  # Movies/Title (Year)/Title (Year).mkv vs flat
+    "tidy_names": True,     # XXX and Other get readable names (no format tags); other types keep the release name
     "tmdb_api_key": "",
     "opensubtitles": {"api_key": "", "username": "", "password": ""},
     "subtitle_languages": ["en"],

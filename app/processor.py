@@ -146,7 +146,7 @@ def plan_videos(label, rel_files, kind, cfg, tmdb):
                 problems.append(f"no TMDb match for '{title}'")
             elif not year:
                 problems.append(f"no year for '{title}'")
-            target = naming.movie_target(config.kind_dir(cfg, "movies"), title or label, year, ext,
+            target = naming.movie_target(config.kind_dir(cfg, "movies"), title or naming.tidy(label), year, ext,
                                          cfg.get("movie_folders", True))
             meta.update(query=title, year=year)
         else:
@@ -168,7 +168,7 @@ def plan_videos(label, rel_files, kind, cfg, tmdb):
                 problems.append(f"no episode number in {os.path.basename(f['name'])}")
             elif tmdb.key and match is None:
                 problems.append(f"no TMDb match for '{show}'")
-            target = naming.episode_target(config.kind_dir(cfg, "tv"), show or label, season, eps or [0], ext)
+            target = naming.episode_target(config.kind_dir(cfg, "tv"), show or naming.tidy(label), season, eps or [0], ext)
             meta.update(query=show, season=season, episode=(eps or [None])[0])
         items.append({"src_rel": f["name"], "dst": target, "meta": meta})
     if problems:
@@ -308,6 +308,45 @@ def subtitle_replace(rid, lang, file_id, osub):
     activity.set_rename_subs(rid, subs)
     activity.log(os.path.basename(r["dst"]), "subtitles", dest, f"{lang}: replaced by your choice")
     return dest
+
+
+TIDY_KINDS = ("xxx", "other")
+
+
+def tidy_rename(label, path, cfg):
+    """Readable name for a finished XXX/Other download (no database): the file, or the folder and its single
+    main video. Never overwrites, stays inside Completed, and every step can be undone. Returns the new path."""
+    completed = config.completed_dir(cfg)
+    tops = {os.path.normcase(os.path.abspath(p)) for p in [completed] + [config.kind_dir(cfg, k) for k in config.KINDS + ["unsorted"]]}
+    if not path or not os.path.exists(path) or not _under(path, completed) or os.path.normcase(os.path.abspath(path)) in tops:
+        return None   # never rename Completed itself or one of its category folders
+    parent = os.path.dirname(path)
+    if os.path.isfile(path):
+        stem, ext = os.path.splitext(os.path.basename(path))
+        dst = os.path.join(parent, naming.tidy(stem) + ext.lower())
+        if os.path.normcase(dst) == os.path.normcase(path) or os.path.exists(dst):
+            return None
+        shutil.move(path, dst)
+        activity.add_rename(label, path, dst, [])
+        activity.log(label, "renamed", dst, "tidied name")
+        return dst
+    new = naming.tidy(os.path.basename(path))
+    vids = []
+    for root, _dirs, names in os.walk(path):
+        vids += [os.path.join(root, n) for n in names if is_video(n, os.path.getsize(os.path.join(root, n)))]
+    if len(vids) == 1:                                   # one main video: give it the same name
+        v = vids[0]
+        vdst = os.path.join(os.path.dirname(v), new + os.path.splitext(v)[1].lower())
+        if os.path.normcase(vdst) != os.path.normcase(v) and not os.path.exists(vdst):
+            shutil.move(v, vdst)
+            activity.add_rename(label, v, vdst, [])
+    dst = os.path.join(parent, new)
+    if os.path.normcase(dst) == os.path.normcase(path) or os.path.exists(dst):
+        return path
+    shutil.move(path, dst)
+    activity.add_rename(label, path, dst, [])
+    activity.log(label, "renamed", dst, "tidied name")
+    return dst
 
 
 def undo(rid):
@@ -490,10 +529,16 @@ def completed_pass(qb, osub, tmdb, cfg, rev, torrents=None, removed=()):
                 else:
                     qb.add_tag(t["hash"], DONE_TAG)
             else:
-                activity.log(t["name"], "completed", t.get("content_path") or base,
+                where = map_path(t.get("content_path") or "", cfg.get("path_map") or {}) or base
+                activity.log(t["name"], "completed", where,
                              "added in qBit, left where it was saved" if kind == "external-other" else kindlabel(kind))
                 if cfg.get("auto_remove", True):
                     qb.delete(t["hash"], delete_files=False)  # keep the files, stop seeding
+                    if kind in TIDY_KINDS and cfg.get("tidy_names", True) and t.get("content_path"):
+                        try:
+                            tidy_rename(t["name"], where, cfg)   # only once qBit has let go of the files
+                        except Exception as e:
+                            activity.log(t["name"], "error", where, f"couldn't tidy the name: {e}"[:200])
                 else:
                     qb.add_tag(t["hash"], DONE_TAG)
             done += 1

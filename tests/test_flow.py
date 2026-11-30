@@ -392,3 +392,47 @@ def test_idle_cycle_never_touches_completed(tmp_path, monkeypatch):
     activity.queue_sub(str(tmp_path / "completed/Movies/X (2020)/X (2020).mkv"), "en", {"hash": "abc"}, delay=0)
     processor.run_once(config.load())
     assert touched == []
+
+
+XREV = {"xxx": "xxx", "other": "other", "audio": "audio"}
+
+
+def test_xxx_folder_gets_tidy_name_and_undo(tmp_path):
+    d = tmp_path / "completed/XXX"
+    name = "Ersties.2023.Oral.Sex.Workshop.3.Action.1.XXX.1080p.HEVC.x265.PRT[XvX]"
+    mk(d / name / f"{name}.mp4", 300 * MB)
+    mk(d / name / "cover.jpg", 1000)
+    t = {"hash": "x1", "name": name, "save_path": str(d), "content_path": str(d / name), "category": "xxx",
+         "tags": "", "progress": 1, "state": "uploading"}
+    qb = FakeQB(tmp_path, [t], {"x1": [{"name": f"{name}/{name}.mp4", "size": 300 * MB}, {"name": f"{name}/cover.jpg", "size": 1000}]})
+    processor.completed_pass(qb, NoSubs(), NoTMDb(), cfg_for(qb), XREV)
+    new = d / "Ersties - Oral Sex Workshop 3 Action 1 (2023)"
+    assert (new / "Ersties - Oral Sex Workshop 3 Action 1 (2023).mp4").exists() and (new / "cover.jpg").exists()
+    assert qb.deleted == [("x1", False)]
+    for r in activity.renames():                        # undo, newest first
+        processor.undo(r["id"])
+    assert (d / name / f"{name}.mp4").exists() and not new.exists()
+
+
+def test_xxx_single_file_and_audio_untouched(tmp_path):
+    d = tmp_path / "completed/XXX"
+    mk(d / "PureTaboo.26.11.24.Some.Girl.XXX.720p.HEVC.x265.PRT.mkv", 200 * MB)
+    a = tmp_path / "completed/Audio"
+    mk(a / "Artist.-.Album.2020.FLAC/01.flac", 30 * MB)
+    ts = [{"hash": "x2", "name": "PureTaboo.26.11.24.Some.Girl.XXX.720p.HEVC.x265.PRT", "save_path": str(d),
+           "content_path": str(d / "PureTaboo.26.11.24.Some.Girl.XXX.720p.HEVC.x265.PRT.mkv"), "category": "xxx",
+           "tags": "", "progress": 1, "state": "uploading"},
+          {"hash": "a1", "name": "Artist.-.Album.2020.FLAC", "save_path": str(a), "content_path": str(a / "Artist.-.Album.2020.FLAC"),
+           "category": "audio", "tags": "", "progress": 1, "state": "uploading"}]
+    qb = FakeQB(tmp_path, ts, {"x2": [{"name": "PureTaboo.26.11.24.Some.Girl.XXX.720p.HEVC.x265.PRT.mkv", "size": 200 * MB}],
+                               "a1": [{"name": "Artist.-.Album.2020.FLAC/01.flac", "size": 30 * MB}]})
+    processor.completed_pass(qb, NoSubs(), NoTMDb(), cfg_for(qb), XREV)
+    assert os.listdir(d) == ["PureTaboo - Some Girl (2026-11-24).mkv"]
+    assert (a / "Artist.-.Album.2020.FLAC/01.flac").exists()
+
+
+def test_tidy_never_renames_category_folder(tmp_path):
+    d = tmp_path / "completed/XXX"
+    mk(d / "a.mkv", 200 * MB)
+    cfg = cfg_for(FakeQB(tmp_path))
+    assert processor.tidy_rename("x", str(d), cfg) is None and (d / "a.mkv").exists()

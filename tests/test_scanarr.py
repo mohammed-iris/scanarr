@@ -255,3 +255,28 @@ def test_watchlist_finds_only_new_matching_releases(monkeypatch):
     assert asyncio.run(watch.check(activity.watch_get(wid), {})) == 1   # 2160p yes, CAM filtered
     assert asyncio.run(watch.check(activity.watch_get(wid), {})) == 0   # already seen
     assert len(activity.watch_get(wid)["hits"]) == 1 and pushed and "1 new" in pushed[0]
+
+
+@pytest.mark.parametrize("raw,clean", [
+    ("Ersties.2023.Oral.Sex.Workshop.3.Action.1.XXX.1080p.HEVC.x265.PRT[XvX]", "Ersties - Oral Sex Workshop 3 Action 1 (2023)"),
+    ("Ersties.2023.Lia.A.And.Mia.A.Action.2.XXX.1080p.HEVC.x265.PRT[XvX]", "Ersties - Lia A And Mia A Action 2 (2023)"),
+    ("Studio.24.11.05.Name.Here.XXX.2160p.MP4-P2P", "Studio - Name Here (2024-11-05)"),
+    ("[Lubed] Alyssa Something 1080p", "Lubed - Alyssa Something"),
+    ("The.Family.Ritual.2023.XXX.1080p.WEB-DL", "The Family Ritual (2023)"),
+    ("Ubuntu 24.04 LTS Desktop amd64", "Ubuntu 24.04 LTS Desktop amd64"),
+    ("Brazzers - Title Here - Performer XXX 1080p", "Brazzers - Title Here - Performer"),
+])
+def test_tidy_names(raw, clean):
+    from app.naming import tidy
+    assert tidy(raw) == clean
+
+
+def test_merge_duplicates_keeps_sources():
+    from app.indexers import merge_duplicates
+    MB = 2 ** 20
+    r = [{"title": "A.B 1080p", "size": 1000 * MB, "seeders": 5, "indexer": "Knaben", "infohash": ""},
+         {"title": "A B 1080p", "size": 1000 * MB, "seeders": 9, "indexer": "TPB", "infohash": "abc"},
+         {"title": "A B 1080p", "size": 1000 * MB, "seeders": 3, "indexer": "YTS", "infohash": "abc"},
+         {"title": "Other", "size": 5, "seeders": 1, "indexer": "TPB", "infohash": ""}]
+    out = merge_duplicates(r)
+    assert [(x["title"], x["seeders"], x["sources"]) for x in out] == [("A B 1080p", 9, ["TPB", "Knaben", "YTS"]), ("Other", 1, ["TPB"])]

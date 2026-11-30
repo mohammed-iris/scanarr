@@ -216,17 +216,34 @@ async def search_all(indexers, query, cat="all", timeout=15):
             errors.append({"indexer": idx.get("name") or idx["url"], "error": str(out)[:200]})
         else:
             results.extend(out)
-    # de-duplicate by infohash (keep the one with most seeders)
-    seen = {}
-    unique = []
-    for r in sorted(results, key=lambda x: -x["seeders"]):
-        h = r["infohash"]
-        if h and h in seen:
-            continue
-        if h:
-            seen[h] = True
-        unique.append(r)
-    return {"results": unique, "errors": errors}
+    return {"results": merge_duplicates(results), "errors": errors}
+
+
+def _dup_key(r):
+    """Same torrent (infohash), or the same release name at the same size from another indexer."""
+    if r.get("infohash"):
+        return ("h", r["infohash"])
+    name = re.sub(r"[^a-z0-9]+", "", (r.get("title") or "").lower())
+    return ("n", name, round((r.get("size") or 0) / 2 ** 20))
+
+
+def merge_duplicates(results):
+    """One row per release; the copy with the most seeders is kept and 'sources' lists every indexer."""
+    groups, order = {}, []
+    by_name = {}
+    for r in sorted(results, key=lambda x: -(x.get("seeders") or 0)):
+        k = _dup_key(r)
+        nk = ("n", re.sub(r"[^a-z0-9]+", "", (r.get("title") or "").lower()), round((r.get("size") or 0) / 2 ** 20))
+        g = groups.get(k) or groups.get(by_name.get(nk))
+        if g is None:
+            g = dict(r, sources=[r.get("indexer")])
+            groups[k] = g
+            by_name.setdefault(nk, k)
+            order.append(g)
+        elif r.get("indexer") not in g["sources"]:
+            g["sources"].append(r.get("indexer"))
+    return order
+
 
 
 _prowlarr_cache = {"ts": 0, "key": None, "data": []}

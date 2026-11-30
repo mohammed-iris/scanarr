@@ -58,6 +58,11 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 
 ## Extras
 
+- **Readable names for XXX and Other:** format tags are dropped when a download finishes: `Studio.2023.Title.XXX.1080p.HEVC.x265-GRP` becomes `Studio - Title (2023)`, dates like `24.11.05` become `(2024-11-05)`. No database needed, every rename can be undone, and it can be turned off in Settings → Folders & Renaming.
+- **Filters you can see:** active filters show as chips above the results (✕ removes one, *Reset all* clears them), and the filters panel can be hidden with ☰ Filters. On a phone they open as a drawer.
+- **Language filter:** English, Malayalam, Tamil, Hindi, Telugu and more, read from the release name.
+- **One row per release:** the same torrent found by several indexers is shown once, with `+2` and the indexer names.
+- **Quality** is read from the release name (2160p / 1080p / 720p, otherwise "SD / ?"); ⚠ small catches files far too small for what they claim.
 - **Junk filter:** CAM, TS and screener releases are hidden by default. Results that are far too small for their claimed quality get a ⚠ flag (hide them too if you like).
 - **★ Best:** the result with the best mix of your preferred quality, a sensible size and plenty of seeds. Set preferences in Settings → Prowlarr → Search preferences.
 - **Peek files:** see what's inside before downloading. qBit fetches only the file list, with warnings for program files, archives and "password" files. Untick what you don't want (e.g. pick episodes from a season pack), then download.

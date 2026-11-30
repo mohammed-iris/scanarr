@@ -274,7 +274,8 @@ def preview(title: str, kind: str = "movies"):
     except folders.FoldersUnavailable:
         cfg = None
     if kind not in config.VIDEO_KINDS:
-        return {"name": None, "folder": config.kind_dir(cfg, kind) if cfg else None, "exists": None}
+        tidy = kind in processor.TIDY_KINDS and config.load().get("tidy_names", True)
+        return {"name": naming.tidy(title) if tidy else None, "folder": config.kind_dir(cfg, kind) if cfg else None, "exists": None}
     if cfg is None:
         name, _ = _target_for(title, kind, {**config.load(), "folders": {"completed": "", "temp": ""}})
         return {"name": name, "folder": None, "exists": None}
