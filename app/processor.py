@@ -745,6 +745,31 @@ def _walk_videos(root, cache=None, fresh=None):
         stack += [os.path.join(d, n) for n in subs]
 
 
+def folder_index(cfg):
+    """What's in each Completed category folder (top level only: one listing per folder), kept in the
+    database so the Downloads view shows real folders and counts without waking the HDD later."""
+    out = {}
+    for k in config.KINDS:
+        d = config.kind_dir(cfg, k)
+        items = []
+        try:
+            with os.scandir(d) as it:
+                for e in it:
+                    if e.name.startswith((".", "@")) or e.name.endswith((".srt", ".nfo", ".jpg", ".png", ".txt")):
+                        continue
+                    try:
+                        isdir = e.is_dir(follow_symlinks=False)
+                        st = e.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    items.append({"name": e.name, "dir": isdir, "size": None if isdir else st.st_size, "mtime": int(st.st_mtime)})
+        except OSError:
+            items = None                                   # folder doesn't exist (yet)
+        out[k] = {"path": d, "name": os.path.basename(d.rstrip("\\/")), "items": items}
+    activity.kv_set_json("folder_index", {"ts": time.time(), "folders": out})
+    return out
+
+
 def library_scan(cfg, full=False):
     """Refresh the SSD index of Movies/TV (used for 'already in library'). Only runs while the HDD is awake.
     Unchanged folders are skipped unless full=True."""
@@ -824,6 +849,10 @@ def awake_housekeeping(osub, tmdb, cfg):
         if not watching or time.time() - last_full > 7 * 86400 or not activity.kv_get("library_scan_day"):
             library_scan(cfg)
         activity.kv_set("library_scan_day", today)
+    try:
+        folder_index(cfg)          # 8 folder listings: real counts for the Downloads view
+    except Exception as e:
+        log.warning("folder index: %s", e)
     return done
 
 

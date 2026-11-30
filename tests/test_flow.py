@@ -436,3 +436,22 @@ def test_tidy_never_renames_category_folder(tmp_path):
     mk(d / "a.mkv", 200 * MB)
     cfg = cfg_for(FakeQB(tmp_path))
     assert processor.tidy_rename("x", str(d), cfg) is None and (d / "a.mkv").exists()
+
+
+def test_folder_index_and_finished_history(tmp_path):
+    from app import main
+    d = tmp_path / "completed/XXX"
+    name = "Studio.2023.Some.Title.XXX.1080p.HEVC.x265-GRP"
+    mk(d / f"{name}.mkv", 200 * MB)
+    mk(tmp_path / "completed/Movies/Inception (2010)/Inception (2010).mkv", 200 * MB)
+    t = {"hash": "x9", "name": name, "save_path": str(d), "content_path": str(d / f"{name}.mkv"), "category": "xxx",
+         "tags": "", "progress": 1, "state": "uploading"}
+    qb = FakeQB(tmp_path, [t], {"x9": [{"name": f"{name}.mkv", "size": 200 * MB}]})
+    cfg = cfg_for(qb)
+    processor.completed_pass(qb, NoSubs(), NoTMDb(), cfg, XREV)
+    processor.folder_index(cfg)
+    fi = activity.kv_json("folder_index")["folders"]
+    assert [i["name"] for i in fi["xxx"]["items"]] == ["Studio - Some Title (2023).mkv"]
+    assert [i["name"] for i in fi["movies"]["items"]] == ["Inception (2010)"]
+    done = main.finished_downloads(cfg, set())
+    assert done and done[0]["name"] == name and done[0]["kind"] == "xxx" and done[0]["finished"]

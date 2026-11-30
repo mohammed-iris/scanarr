@@ -57,6 +57,7 @@ svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.5;stro
 .li{display:flex;align-items:center;gap:8px;padding:2px 20px;cursor:pointer;white-space:nowrap}
 .li:hover{background:var(--hover)}
 .li.on{background:var(--sel);outline:1px solid var(--selb);outline-offset:-1px}
+tr.ro{cursor:default}
 .li .n{margin-left:auto;font-size:11px;color:var(--dim);background:#3a3a3a;border-radius:8px;padding:0 6px}
 .li input{margin:0}
 .sidenote{padding:4px 20px 8px;color:var(--dim);line-height:1.5}
@@ -209,7 +210,7 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
   #rtable td.mact{margin-left:auto;display:block}
   /* download cards */
   #dtable td:nth-child(4){flex:1 1 100%}#dtable .bar{height:18px}#dtable .bar>span{line-height:18px}
-  #dtable td:nth-child(6)::before{content:"↓ "}#dtable td:nth-child(7)::before{content:"↑ "}#dtable td:nth-child(9){display:none}
+  #dtable td:nth-child(6)::before{content:"↓ "}#dtable td:nth-child(7)::before{content:"ETA "}
   #v-downloads .toolbar{position:sticky;top:0;z-index:2;background:var(--bg)}
   /* details = bottom sheet */
   #sash{display:none}
@@ -302,8 +303,8 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
           <button class="btn sec2 xs dact" data-a="recheck" title="Force recheck">↻ Recheck</button>
           <button class="btn sec2 xs dact" data-a="delete" title="Remove (Del)" style="color:var(--bad)">✕ Remove</button>
           <span id="dcount" class="dim"></span><span class="grow"></span><input id="dfilter" placeholder="Filter…" style="width:220px"></div>
-        <div class="grid"><table id="dtable"><colgroup><col><col style="width:70px"><col style="width:86px"><col style="width:150px"><col style="width:110px"><col style="width:90px"><col style="width:90px"><col style="width:70px"><col style="width:70px"></colgroup>
-          <thead><tr><th data-k="name">Name</th><th data-k="kind">Type</th><th data-k="size" class="num">Size</th><th data-k="progress">Progress</th><th data-k="state">Status</th><th data-k="dlspeed" class="num">Down</th><th data-k="upspeed" class="num">Up</th><th data-k="eta" class="num">ETA</th><th data-k="ratio" class="num">Ratio</th></tr></thead>
+        <div class="grid"><table id="dtable"><colgroup><col><col style="width:80px"><col style="width:86px"><col style="width:150px"><col style="width:110px"><col style="width:90px"><col style="width:70px"><col style="width:70px"></colgroup>
+          <thead><tr><th data-k="name">Name</th><th data-k="kind">Type</th><th data-k="size" class="num">Size</th><th data-k="progress">Progress</th><th data-k="state">Status</th><th data-k="dlspeed" class="num">Speed</th><th data-k="eta" class="num">ETA</th><th data-k="added_on" class="num">When</th></tr></thead>
           <tbody></tbody></table></div>
       </div>
 
@@ -517,8 +518,8 @@ const sidebars={
     ${sec('Minimum seeders',`<div class="field"><input type="number" min="0" value="${F.seeds}" oninput="F.seeds=+this.value||0;render()"></div>`)}
     ${sec('Indexers',idxCounts())}`,
   downloads:()=>{const c=dlCounts();return`<div class="sh">Downloads</div>
-    ${sec('Status',['All','Downloading','Seeding','Completed','Paused','Errored'].map(s=>`<div class="li ${D.state===s?'on':''}" onclick="D.state='${s}';renderDl();drawSide()">${s}<span class="n">${c[s]||0}</span></div>`).join(''))}
-    ${sec('Type',[['All','All'],...KINDS].map(([s,l])=>`<div class="li ${D.kind===s?'on':''}" onclick="D.kind='${s}';renderDl();drawSide()">${l}<span class="n">${s==='All'?D.rows.length:D.rows.filter(t=>t.kind===s).length}</span></div>`).join(''))}`},
+    ${sec('Status',['All','Downloading','Completed','Paused','Errored'].map(s=>`<div class="li ${!D.folder&&D.state===s?'on':''}" onclick="D.folder='';D.state='${s}';renderDl();drawSide()">${s}<span class="n">${c[s]||0}</span></div>`).join(''))}
+    ${sec('Folders',folderList())}`},
   review:()=>`<div class="sh">Needs review</div>${sec('Why',`<div class="sidenote">Unclear names, no TMDb match, or the target already exists. Nothing is touched until you approve.</div>`)}`,
   renamed:()=>`<div class="sh">Renamed</div>${sec('Show',[['all','All'],['active','Current'],['undone','Undone']].map(([s,l])=>`<div class="li ${N.f===s?'on':''}" onclick="N.f='${s}';renderRen();drawSide()">${l}<span class="n">${s==='all'?N.rows.length:N.rows.filter(r=>s==='undone'?r.undone:!r.undone).length}</span></div>`).join(''))}`,
   watch:()=>`<div class="sh">Watchlist</div>${sec('How it works',`<div class="sidenote">Search for something, set the filters (quality, junk), then press <b>☆ Watch this search</b>. Scanarr re-checks it every ${S?.watch_hours||12} h and lists new releases here${S?.ntfy_url?' and on your phone':''}.</div>`)}`,
@@ -678,29 +679,42 @@ async function peekGo(){const skip=[...$$('#pmodal .pf')].filter(c=>!c.checked).
 async function peekCancel(){const h=P.h;P.h=null;clearTimeout(P.timer);$('#pmodal').hidden=true;if(h)try{await api(`/api/peek/${h}/cancel`,{method:'POST'})}catch{}}
 
 /* ---------- downloads ---------- */
-const D={rows:[],state:'All',kind:'All',sortK:'added_on',dir:-1,timer:null,sel:new Set(),anchor:null,list:[]};
-const stateName=s=>/^(downloading|forcedDL|metaDL|forcedMetaDL|allocating)$/.test(s)?'Downloading':/^(uploading|forcedUP|stalledUP|queuedUP|checkingUP)$/.test(s)?'Seeding':/^(stoppedUP|pausedUP)$/.test(s)?'Completed':/^(stoppedDL|pausedDL)$/.test(s)?'Paused':/error|missingFiles/.test(s)?'Errored':/stalledDL/.test(s)?'Stalled':/queuedDL/.test(s)?'Queued':/checking/.test(s)?'Checking':s;
-function dlCounts(){const c={All:D.rows.length};D.rows.forEach(t=>{const s=stateName(t.state);c[s]=(c[s]||0)+1;if(t.progress>=1)c.Completed=(c.Completed||0)+(s==='Seeding'?1:0)});return c}
+const D={rows:[],state:'All',kind:'All',folder:'',sortK:'added_on',dir:-1,timer:null,sel:new Set(),anchor:null,list:[]};
+const stateName=s=>/^(downloading|forcedDL|metaDL|forcedMetaDL|allocating)$/.test(s)?'Downloading':/^(uploading|forcedUP|stalledUP|queuedUP|checkingUP|stoppedUP|pausedUP|finished)$/.test(s)?'Completed':/^(stoppedDL|pausedDL)$/.test(s)?'Paused':/error|missingFiles/.test(s)?'Errored':/stalledDL/.test(s)?'Stalled':/queuedDL/.test(s)?'Queued':/checking/.test(s)?'Checking':s;
+function dlCounts(){const c={All:D.rows.length};D.rows.forEach(t=>{const s=t.progress>=1?'Completed':stateName(t.state);c[s]=(c[s]||0)+1});return c}
+const FO={list:[],ts:null,items:{},at:0};
+async function loadFolders(kind){try{const d=await api('/api/folders'+(kind?`?kind=${kind}`:''));FO.list=d.folders;FO.ts=d.ts;FO.at=Date.now();
+  if(kind){const f=d.folders.find(x=>x.kind===kind);FO.items[kind]=f?.items||[]}}catch{}}
+function folderList(){if(!FO.list.length)return`<div class="sidenote">Your Completed folders appear here after the first finished download.</div>`;
+  return FO.list.map(f=>`<div class="li ${D.folder===f.kind?'on':''}" title="${esc(f.path)}" onclick="openFolder('${f.kind}')">📁 ${esc(f.name)}<span class="n">${f.count}</span></div>`).join('')
+    +`<div class="sidenote">What's in each folder, as of ${FO.ts?ago(new Date(FO.ts*1000).toISOString())+' ago':'—'}. Updated whenever a download finishes, so the HDD isn't woken just to count.</div>`}
+async function openFolder(k){D.folder=k;D.sel.clear();drawSide();renderDl();await loadFolders(k);if(D.folder===k){renderDl();drawSide()}}
 async function loadDl(){clearTimeout(D.timer);try{const d=await api('/api/downloads');D.rows=d.torrents;setQb(true,d)}catch(e){setQb(false)}
+  if(Date.now()-FO.at>30000)await loadFolders(D.folder);
   renderDl();if(view==='downloads')drawSide();if(view==='downloads')D.timer=setTimeout(loadDl,2000)}
 $$('#dtable th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;D.dir=D.sortK===k?-D.dir:-1;D.sortK=k;renderDl()});
 $('#dfilter').oninput=renderDl;
+function folderRows(k){const f=FO.list.find(x=>x.kind===k);return(FO.items[k]||[]).map((it,j)=>({hash:`disk-${k}-${j}`,name:it.name,kind:k,size:it.size,progress:1,state:'ondisk',added_on:it.mtime,ondisk:true,dir:it.dir,target:(f?.path||'')+'/'+it.name}))}
 function renderDl(){const w=$('#dfilter').value.toLowerCase();
-  const list=D.rows.filter(t=>{const s=stateName(t.state);return(D.state==='All'||s===D.state||(D.state==='Completed'&&t.progress>=1))&&(D.kind==='All'||t.kind===D.kind)&&t.name.toLowerCase().includes(w)})
+  const src=D.folder?[...D.rows.filter(t=>t.kind===D.folder&&!t.finished&&t.progress<1),...folderRows(D.folder)]:D.rows;
+  const list=src.filter(t=>{const s=t.ondisk?'Completed':t.progress>=1?'Completed':stateName(t.state);return(D.folder||D.state==='All'||s===D.state)&&t.name.toLowerCase().includes(w)})
     .sort((a,b)=>{const x=a[D.sortK]??'',y=b[D.sortK]??'';return(x>y?1:x<y?-1:0)*D.dir});
   $$('#dtable th').forEach(th=>{th.classList.toggle('s',th.dataset.k===D.sortK);th.classList.toggle('asc',th.dataset.k===D.sortK&&D.dir===1)});
   D.list=list;const live=new Set(D.rows.map(t=>t.hash));[...D.sel].forEach(h=>live.has(h)||D.sel.delete(h));
-  $('#dcount').textContent=`${list.length} torrent${list.length===1?'':'s'}`+(D.sel.size?` · ${D.sel.size} selected`:'');
+  const fo=D.folder&&FO.list.find(x=>x.kind===D.folder);
+  $('#dcount').textContent=fo?`📁 ${fo.name}: ${list.length} item${list.length===1?'':'s'}`:`${list.length} item${list.length===1?'':'s'}`+(D.sel.size?` · ${D.sel.size} selected`:'');
   $$('.dact').forEach(b=>b.disabled=!D.sel.size);
-  $('#dtable tbody').innerHTML=list.map(t=>{const p=(t.progress*100),s=stateName(t.state),done=(t.tags||'').includes('scanarr-done');
-    return`<tr data-h="${t.hash}" class="${D.sel.has(t.hash)?'sel':''}"><td title="${esc(t.name)}">${esc(t.name)}${done?'<span class="tag" style="color:var(--ok);border-color:var(--ok)">renamed</span>':''}</td><td class="dim">${kindLabel(t.kind)}</td><td class="num">${size(t.size)}</td>
+  const when=ts=>ts?ago(new Date(ts*1000).toISOString()):'—';
+  $('#dtable tbody').innerHTML=list.map(t=>{const p=(t.progress*100),s=t.ondisk?'On disk':t.progress>=1?'Completed':stateName(t.state),done=t.renamed||(t.tags||'').includes('scanarr-done');
+    const shownName=t.finished&&t.target?t.target.split(/[\\/]/).pop():t.name;
+    return`<tr data-h="${t.hash}" class="${D.sel.has(t.hash)?'sel':''}${t.finished||t.ondisk?' ro':''}"><td title="${esc(t.target?t.target+(t.finished?'\nfrom: '+t.name:''):t.name)}">${t.ondisk?(t.dir?'📁 ':'🎞 '):''}${esc(shownName)}${done?'<span class="tag" style="color:var(--ok);border-color:var(--ok)">renamed</span>':''}</td><td class="dim">${kindLabel(t.kind)}</td><td class="num">${size(t.size)}</td>
       <td><div class="bar ${p>=100?'done':''}"><i style="width:${p}%"></i><span>${p.toFixed(p>=100?0:1)}%</span></div></td>
-      <td class="${s==='Errored'?'bad':s==='Downloading'?'':'dim'}">${s}</td><td class="num">${speed(t.dlspeed)}</td><td class="num dim">${speed(t.upspeed)}</td>
-      <td class="num dim">${t.progress>=1?'—':eta(t.eta)}</td><td class="num dim">${(t.ratio||0).toFixed(2)}</td></tr>`}).join('')
-    ||'<tr><td colspan="9" class="dim" style="text-align:center;padding:30px">No torrents here.</td></tr>';
+      <td class="${s==='Errored'?'bad':s==='Downloading'?'':'dim'}">${s}</td><td class="num">${t.progress>=1?'—':speed(t.dlspeed)}</td>
+      <td class="num dim">${t.progress>=1?'—':eta(t.eta)}</td><td class="num dim">${when(t.added_on)}</td></tr>`}).join('')
+    ||`<tr><td colspan="8" class="dim" style="text-align:center;padding:30px">${D.folder?'Nothing in this folder yet.':'No downloads here.'}</td></tr>`;
   const active=D.rows.filter(t=>stateName(t.state)==='Downloading').length;$('#dlbadge').hidden=!active;$('#dlbadge').textContent=active}
 
-$('#dtable tbody').onclick=e=>{const tr=e.target.closest('tr[data-h]');if(!tr)return;const h=tr.dataset.h;
+$('#dtable tbody').onclick=e=>{const tr=e.target.closest('tr[data-h]');if(!tr||tr.classList.contains('ro'))return;const h=tr.dataset.h;
   if(e.shiftKey&&D.anchor){const ids=D.list.map(t=>t.hash),a=ids.indexOf(D.anchor),b=ids.indexOf(h);if(a>=0&&b>=0){if(!e.ctrlKey&&!e.metaKey)D.sel.clear();ids.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>D.sel.add(x))}}
   else if(e.ctrlKey||e.metaKey){D.sel.has(h)?D.sel.delete(h):D.sel.add(h);D.anchor=h}
   else{D.sel=new Set([h]);D.anchor=h}

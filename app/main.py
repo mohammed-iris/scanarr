@@ -469,6 +469,51 @@ def peek_cancel(h: str):
 
 
 # ---------------- downloads (qBittorrent) ----------------
+def finished_downloads(cfg, live_names, days=30, limit=300):
+    """Downloads Scanarr finished and removed from qBittorrent (no seeding), from its own history -
+    so they still show (and count) under Downloads -> Completed. Nothing here touches the disk."""
+    try:
+        folders.attach(cfg)
+        dirs = sorted(((k, config.kind_dir(cfg, k)) for k in config.KINDS), key=lambda x: -len(x[1]))
+    except Exception:
+        dirs = []
+    labels = {v.lower(): k for k, v in [("movies", "Movies"), ("tv", "TV"), ("audio", "Audio"), ("books", "Books"),
+                                        ("software", "Software"), ("games", "Games"), ("xxx", "XXX"), ("other", "Other")]}
+    cutoff = time.time() - days * 86400
+    out, seen = [], set()
+    for r in activity.recent(3000):
+        if r["ts"] < cutoff:
+            break
+        if r["status"] not in ("renamed", "completed") or r["torrent"] in seen or r["torrent"] in live_names:
+            continue
+        seen.add(r["torrent"])
+        target = r.get("target") or ""
+        kind = next((k for k, d in dirs if d and (target + os.sep).startswith(d.rstrip("\\/") + os.sep)), None)
+        kind = kind or labels.get((r.get("message") or "").lower()) or "other"
+        out.append({"hash": f"done-{r['id']}", "name": r["torrent"], "kind": kind, "size": None, "progress": 1,
+                    "state": "finished", "added_on": int(r["ts"]), "target": target, "finished": True,
+                    "renamed": r["status"] == "renamed"})
+        if len(out) >= limit:
+            break
+    return out
+
+
+@app.get("/api/folders")
+def folders_view(kind: str = ""):
+    """Completed's category folders with counts (from the index - no disk access). ?kind= adds that folder's items."""
+    fi = activity.kv_json("folder_index") or {}
+    res = []
+    for k in config.KINDS:
+        f = (fi.get("folders") or {}).get(k)
+        if not f or f.get("items") is None:
+            continue
+        e = {"kind": k, "name": f["name"], "path": f["path"], "count": len(f["items"])}
+        if k == kind:
+            e["items"] = sorted(f["items"], key=lambda x: -x.get("mtime", 0))
+        res.append(e)
+    return {"ts": fi.get("ts"), "folders": res}
+
+
 @app.get("/api/downloads")
 def downloads():
     cfg = config.load()
@@ -482,9 +527,10 @@ def downloads():
         qb.close()
     keep = ("hash", "name", "size", "progress", "dlspeed", "upspeed", "num_seeds", "num_leechs",
             "eta", "state", "ratio", "added_on", "category", "tags", "save_path")
+    live = [{**{k: t.get(k) for k in keep}, "kind": rev.get(t.get("category"), "other")}
+            for t in ts if processor.PEEK_TAG not in (t.get("tags") or "")]
     return {
-        "torrents": [{**{k: t.get(k) for k in keep}, "kind": rev.get(t.get("category"), "other")}
-                     for t in ts if processor.PEEK_TAG not in (t.get("tags") or "")],
+        "torrents": live + finished_downloads(cfg, {t["name"] for t in live}),
         "dl_speed": tr.get("dl_info_speed", 0), "up_speed": tr.get("up_info_speed", 0),
         "connection": tr.get("connection_status"),
     }
