@@ -89,6 +89,13 @@ class QBit:
         import json
         self._req("POST", "app/setPreferences", data={"json": json.dumps(prefs)})
 
+    def speed_limits_mode(self):
+        """1 = alternative (slower) speed limits are on right now, 0 = normal limits."""
+        return int(self._req("GET", "transfer/speedLimitsMode").text.strip() or 0)
+
+    def toggle_speed_limits_mode(self):
+        self._req("POST", "transfer/toggleSpeedLimitsMode")
+
     def free_space(self):
         """Free space qBit reports for its Default Save Path (it checks this itself anyway),
         so Scanarr never has to touch the HDD to know it."""

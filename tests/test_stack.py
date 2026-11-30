@@ -102,18 +102,6 @@ def test_disk_guard_pauses_and_resumes(tmp_path):
     assert q.calls == [("start", ("a",))] and q.tags == {}
 
 
-def test_speed_schedule_pushed_once(tmp_path):
-    cfg = config.load()
-    cfg["speed_schedule"] = {"enabled": True, "start": "18:30", "end": "23:00", "days": "weekdays", "dl_kbps": 500, "up_kbps": 20}
-    q = FakeQ()
-    assert processor.apply_speed_schedule(q, cfg)
-    assert q.prefs["scheduler_enabled"] and q.prefs["schedule_from_hour"] == 18 and q.prefs["schedule_from_min"] == 30
-    assert q.prefs["scheduler_days"] == 1 and q.prefs["alt_dl_limit"] == 500 * 1024
-    assert not processor.apply_speed_schedule(q, cfg)          # unchanged: no extra calls
-    cfg["speed_schedule"]["enabled"] = False
-    assert processor.apply_speed_schedule(q, cfg) and q.prefs["scheduler_enabled"] is False
-
-
 def test_bootstrap_waits_for_prowlarr_without_blocking(monkeypatch):
     cfg = config.load()
     cfg["stack"] = {"managed": True, "indexers": ["yts"], "rev": "r1"}
@@ -209,3 +197,75 @@ def test_api_keys_not_logged():
     import logging
     from app import main  # noqa: F401  (sets the levels)
     assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
+
+
+def test_flaresolverr_wired_into_prowlarr(monkeypatch):
+    import json as _json
+    import httpx
+    cfg = config.load()
+    cfg["stack"] = {"managed": True, "flaresolverr": True}
+    cfg["prowlarr"] = {"url": "http://prowlarr:9696/prowlarr", "api_key": "K"}
+    st = {"tags": [{"id": 1, "label": "other"}], "proxies": [], "puts": [],
+          "indexers": [{"id": 5, "name": "1337x", "tags": [1]}, {"id": 6, "name": "YTS", "tags": []}]}
+
+    def handler(req):
+        assert req.headers["X-Api-Key"] == "K"
+        path, m = req.url.path.replace("/prowlarr/api/v1", ""), req.method
+        if path == "/tag" and m == "GET":
+            return httpx.Response(200, json=st["tags"])
+        if path == "/tag" and m == "POST":
+            st["tags"].append({"id": 2, "label": _json.loads(req.content)["label"]})
+            return httpx.Response(201, json=st["tags"][-1])
+        if path == "/indexerproxy" and m == "GET":
+            return httpx.Response(200, json=st["proxies"])
+        if path == "/indexerproxy/schema":
+            return httpx.Response(200, json=[{"implementation": "Http", "fields": []}, {"implementation": "FlareSolverr",
+                                  "fields": [{"name": "host", "value": "http://localhost:8191/"}, {"name": "requestTimeout", "value": 60}]}])
+        if path == "/indexerproxy" and m == "POST":
+            st["proxies"].append(_json.loads(req.content))
+            return httpx.Response(201, json=st["proxies"][-1])
+        if path == "/indexer" and m == "GET":
+            return httpx.Response(200, json=st["indexers"])
+        if path.startswith("/indexer/") and m == "PUT":
+            body = _json.loads(req.content)
+            st["puts"].append(body)
+            next(i for i in st["indexers"] if i["id"] == body["id"])["tags"] = body["tags"]
+            return httpx.Response(202, json=body)
+        return httpx.Response(404)
+    real = httpx.Client
+    monkeypatch.setattr(bootstrap.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    assert bootstrap.flaresolverr_sync(cfg, force=True) == 2
+    px = st["proxies"][0]
+    assert px["name"] == "FlareSolverr" and px["tags"] == [2]
+    assert {f["name"]: f["value"] for f in px["fields"]}["host"] == "http://flaresolverr:8191/"
+    assert [i["tags"] for i in st["indexers"]] == [[1, 2], [2]]
+    # again: nothing to do (no duplicate proxy, no extra updates); throttled unless forced
+    assert bootstrap.flaresolverr_sync(cfg) is None
+    assert bootstrap.flaresolverr_sync(cfg, force=True) == 0 and len(st["proxies"]) == 1 and len(st["puts"]) == 2
+    # not chosen in the wizard: never touches Prowlarr
+    cfg["stack"]["flaresolverr"] = False
+    assert bootstrap.flaresolverr_sync(cfg, force=True) is None
+
+
+def test_compose_optional_flaresolverr_and_tailscale_https(tmp_path):
+    import yaml
+    a = {"username": "admin", "password": "x" * 12, "temp": "/t", "completed": "/c", "config": "/cfg"}
+    y = yaml.safe_load(stack.compose(a))
+    assert "flaresolverr" not in y["services"] and "tailscale" not in y["services"]
+    y = yaml.safe_load(stack.compose({**a, "flaresolverr": True, "tailscale": True, "tailscale_authkey": "tskey-x",
+                                      "tailscale_https": True}))
+    fs = y["services"]["flaresolverr"]
+    assert fs["image"] == stack.FLARESOLVERR_IMAGE and "ports" not in fs
+    assert y["services"]["tailscale"]["environment"]["TS_SERVE_CONFIG"] == "/var/lib/tailscale/serve.json"
+    env = y["services"]["init"]["environment"]
+    back = stack.answers_from_env({k: str(v) for k, v in env.items()})
+    assert back["flaresolverr"] and back["tailscale_https"]
+    # the init container writes the serve config: tailnet-only HTTPS to Scanarr
+    root, data = tmp_path / "root", tmp_path / "data"
+    stack.init_from_env(str(root), {k: str(v) for k, v in env.items()} | {"PUID": str(os.getuid()), "PGID": str(os.getgid())},
+                        str(data))
+    serve = __import__("json").load(open(root / "tailscale" / "serve.json"))
+    assert serve["Web"]["${TS_CERT_DOMAIN}:443"]["Handlers"]["/"]["Proxy"] == "http://127.0.0.1:9797"
+    assert serve["AllowFunnel"] == {"${TS_CERT_DOMAIN}:443": False}
+    s = __import__("json").load(open(root / "scanarr" / "settings.json"))["stack"]
+    assert s["flaresolverr"] and s["tailscale_https"]

@@ -6,7 +6,6 @@ Flow: qBittorrent downloads into TEMP, moves finished files to COMPLETED, then S
   - other types: already in their folder; torrent is removed so nothing seeds.
 Also: fake-file guard, dead-torrent cleanup, subtitle retries, and an "Unsorted" drop folder.
 """
-import json
 import logging
 import os
 import re
@@ -832,31 +831,6 @@ def disk_guard_pass(qb, cfg, torrents):
     return []
 
 
-# ---------------------------------------------------------------- speed schedule (qBittorrent's own scheduler)
-def speed_schedule_prefs(cfg):
-    sc = cfg.get("speed_schedule") or {}
-    a, b = _mins(sc.get("start")), _mins(sc.get("end"))
-    if not sc.get("enabled") or a is None or b is None:
-        return {"scheduler_enabled": False}
-    return {"scheduler_enabled": True,
-            "schedule_from_hour": a // 60, "schedule_from_min": a % 60,
-            "schedule_to_hour": b // 60, "schedule_to_min": b % 60,
-            "scheduler_days": {"all": 0, "weekdays": 1, "weekends": 2}.get(sc.get("days"), 0),
-            "alt_dl_limit": max(int(float(sc.get("dl_kbps") or 0) * 1024), 0),
-            "alt_up_limit": max(int(float(sc.get("up_kbps") or 0) * 1024), 1024)}
-
-
-def apply_speed_schedule(qb, cfg):
-    """Push the schedule to qBittorrent when it changed (one cheap API call, then nothing)."""
-    prefs = speed_schedule_prefs(cfg)
-    fp = json.dumps(prefs, sort_keys=True)
-    if activity.kv_get("speed_schedule_fp") == fp:
-        return False
-    qb.set_preferences(prefs)
-    activity.kv_set("speed_schedule_fp", fp)
-    return True
-
-
 # ---------------------------------------------------------------- main loop body
 def make_clients(cfg):
     o = cfg.get("opensubtitles") or {}
@@ -918,10 +892,9 @@ def run_once(cfg, manual=False):
             rev = {v: k for k, v in cfg["categories"].items()}
             torrents = qb.list()                 # qBit API - fetched once, shared by every pass
             try:
-                apply_speed_schedule(qb, cfg)
                 disk_guard_pass(qb, cfg, torrents)
             except Exception as e:
-                log.warning("disk guard / speed schedule: %s", e)
+                log.warning("disk guard: %s", e)
             removed = guard_pass(qb, cfg, rev, torrents)
             dead_pass(qb, cfg, rev, torrents, removed)
             peek_cleanup(qb, torrents, removed)

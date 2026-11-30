@@ -35,7 +35,8 @@ def main(argv):
     elif mode == "versions":
         from . import stack
         from .version import __version__
-        print(json.dumps({"scanarr": __version__, "qbittorrent": stack.QBIT_IMAGE, "prowlarr": stack.PROWLARR_IMAGE}))
+        print(json.dumps({"scanarr": __version__, "qbittorrent": stack.QBIT_IMAGE, "prowlarr": stack.PROWLARR_IMAGE,
+                          "flaresolverr": stack.FLARESOLVERR_IMAGE}))
     elif mode == "health":  # Docker HEALTHCHECK: whichever web server this container runs must answer
         import urllib.request
         for port, path in ((os.environ.get("SCANARR_PORT", "9797"), "/login"), (os.environ.get("SETUP_PORT", "9700"), "/api/ping"), ("9701", "/ping")):

@@ -52,19 +52,28 @@ def compose(*args, timeout=900):
     return docker("compose", "-p", PROJECT, "-f", COMPOSE, *args, timeout=timeout)
 
 
+PINNED = ("qbittorrent", "prowlarr", "flaresolverr")   # moved to the versions each release was tested with
+
+
+def services(versions):
+    """Services to (re)start: the core ones, plus FlareSolverr when this stack has it."""
+    return ["qbittorrent", "prowlarr", "scanarr"] + (["flaresolverr"] if versions.get("flaresolverr") else [])
+
+
 def current_versions(text=None):
     text = text if text is not None else open(COMPOSE, encoding="utf-8").read()
     imgs = re.findall(r"^\s+image: (\S+)", text, re.M)
     mine = next((i for i in imgs if i.startswith(stack.IMAGE + ":")), "")
     return {"scanarr": mine.rsplit(":", 1)[-1] if mine else None,
             "qbittorrent": next((i for i in imgs if "qbittorrent" in i), None),
-            "prowlarr": next((i for i in imgs if "prowlarr" in i), None)}
+            "prowlarr": next((i for i in imgs if "prowlarr" in i), None),
+            "flaresolverr": next((i for i in imgs if "flaresolverr" in i), None)}
 
 
 def rewrite(text, new_tag, pins):
     """New compose text: Scanarr image -> new tag, qBit/Prowlarr -> the versions that release was tested with."""
     text = re.sub(rf"(^\s+image: ){re.escape(stack.IMAGE)}:\S+", rf"\g<1>{stack.IMAGE}:{new_tag}", text, flags=re.M)
-    for key in ("qbittorrent", "prowlarr"):
+    for key in PINNED:
         img = pins.get(key)
         if img and re.fullmatch(r"[\w./:-]+", img):
             text = re.sub(rf"(^\s+image: )\S*{key}\S*", rf"\g<1>{img}", text, flags=re.M)
@@ -118,8 +127,8 @@ def run_update(tag):
             raise RuntimeError(f"the new version didn't start ({err[-200:]})") from None
         _step("Check tested versions", "ok", f"qBittorrent {pins.get('qbittorrent')}, Prowlarr {pins.get('prowlarr')}")
 
-        for key in ("qbittorrent", "prowlarr"):
-            if pins.get(key) and pins[key] != old.get(key):
+        for key in PINNED:
+            if pins.get(key) and old.get(key) and pins[key] != old.get(key):   # only apps this stack has
                 _step(f"Download {key}")
                 pull(pins[key])
                 _step(f"Download {key}", "ok", pins[key])
@@ -130,7 +139,7 @@ def run_update(tag):
         with open(COMPOSE, "w", encoding="utf-8") as f:
             f.write(new_text)
         os.chmod(COMPOSE, 0o600)
-        code, out, err = compose("up", "-d", "qbittorrent", "prowlarr", "scanarr")   # the updater itself stays as is
+        code, out, err = compose("up", "-d", *services(old))   # the updater itself stays as is
         if code or not healthy():
             raise RuntimeError("the new version didn't come up healthy" + (f": {(err or out)[-300:]}" if code else ""))
         _step("Switch over", "ok", f"now on {tag}")
@@ -142,7 +151,7 @@ def run_update(tag):
         if os.path.exists(backup) and open(COMPOSE, encoding="utf-8").read() != old_text:
             _step("Roll back", "run", f"returning to {old['scanarr']}")
             shutil.copy2(backup, COMPOSE)
-            code, out, err = compose("up", "-d", "qbittorrent", "prowlarr", "scanarr")
+            code, out, err = compose("up", "-d", *services(old))
             _step("Roll back", "ok" if code == 0 and healthy(180) else "error",
                   f"back on {old['scanarr']}" if code == 0 else (err or out)[-300:])
         JOB.update(ok=False)

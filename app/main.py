@@ -4,6 +4,7 @@ import asyncio
 import copy
 import logging
 import os
+import re
 import time
 
 import httpx
@@ -237,10 +238,13 @@ async def indexer_health():
         tot = h.get("ok", 0) + h.get("fail", 0)
         status = ("skipped" if indexers.skipped(n) else "failing" if h.get("streak") else
                   "slow" if (h.get("last_ms") or 0) > 8000 else "ok" if tot else "unknown")
+        err = h.get("last_error") or ""
         out.append({"name": n, "status": status, "last_ms": h.get("last_ms"), "success": round(100 * h.get("ok", 0) / tot) if tot else None,
+                    "cloudflare": bool(re.search(r"cloudflare|flaresolverr|captcha|challenge", err, re.I)) and status in ("failing", "skipped"),
                     "searches": tot, "last_error": h.get("last_error"),
                     "skip_mins": max(0, int((h.get("skip_until", 0) - _t.time()) / 60)) if indexers.skipped(n) else 0})
-    return {"indexers": out, "errors": errors}
+    st = config.load().get("stack") or {}
+    return {"indexers": out, "errors": errors, "flaresolverr": bool(st.get("flaresolverr")), "managed": bool(st.get("managed"))}
 
 
 @app.post("/api/indexer-health/reset")
@@ -667,11 +671,25 @@ async def apps(request: Request, refresh: bool = False):
         except Exception as e:
             return {"ok": False, "msg": str(e)[:120]}
 
-    q, pr = await asyncio.gather(asyncio.to_thread(qbit_part), prowlarr_part())
+    async def flaresolverr_part():
+        if not st.get("flaresolverr"):
+            return None
+        from .stack import FLARESOLVERR_PORT
+        try:
+            async with httpx.AsyncClient(timeout=6) as c:
+                r = await c.get(f"http://flaresolverr:{FLARESOLVERR_PORT}/")
+                r.raise_for_status()
+                d = r.json()
+                return {"ok": True, "version": d.get("version"), "msg": d.get("msg")}
+        except Exception as e:
+            return {"ok": False, "msg": str(e)[:120] or e.__class__.__name__}
+
+    q, pr, fs = await asyncio.gather(asyncio.to_thread(qbit_part), prowlarr_part(), flaresolverr_part())
     out = {
         "scanarr": {"version": __version__, "managed": bool(st.get("managed"))},
         "qbit": {**q, "open": "/qbit/" if "qbit" in tg else None, "torrent_port": st.get("torrent_port")},
         "prowlarr": {**pr, "open": "/prowlarr/" if "prowlarr" in tg else None},
+        "flaresolverr": ({**fs, "wired": (bootstrap.report().get("flaresolverr") or {})} if fs else None),
         "jellyfin": ({"open": f"{request.url.scheme}://{host}:{st.get('jellyfin_port') or 8096}/"} if st.get("jellyfin") else None),
         "setup": {"done": bool(st.get("bootstrap_done")), "report": bootstrap.report()} if st.get("managed") else None,
         "update": await asyncio.to_thread(updates.info, refresh),
@@ -910,6 +928,117 @@ def test_qbit():
         return {"ok": True, "version": v, "folders": None, "warning": str(e)}
     except Exception as e:
         raise HTTPException(502, str(e))
+    finally:
+        qb.close()
+
+
+# ---------------- qBittorrent options (edited from Scanarr, saved in qBittorrent) ----------------
+KIB = 1024
+QB_DAYS = ["every day", "weekdays", "weekends", "monday", "tuesday", "wednesday", "thursday", "friday",
+           "saturday", "sunday"]   # qBittorrent's scheduler_days 0..9
+
+
+def _qb_options(p, mode):
+    return {
+        "up_kbps": (p.get("up_limit") or 0) // KIB, "dl_kbps": (p.get("dl_limit") or 0) // KIB,
+        "alt_up_kbps": (p.get("alt_up_limit") or 0) // KIB, "alt_dl_kbps": (p.get("alt_dl_limit") or 0) // KIB,
+        "alt_now": bool(mode),
+        "schedule": bool(p.get("scheduler_enabled")),
+        "schedule_from": f"{p.get('schedule_from_hour', 8):02d}:{p.get('schedule_from_min', 0):02d}",
+        "schedule_to": f"{p.get('schedule_to_hour', 20):02d}:{p.get('schedule_to_min', 0):02d}",
+        "schedule_days": int(p.get("scheduler_days") or 0),
+        "port": p.get("listen_port"),
+        "queueing": bool(p.get("queueing_enabled")),
+        "max_downloads": p.get("max_active_downloads"), "max_uploads": p.get("max_active_uploads"),
+        "max_torrents": p.get("max_active_torrents"),
+        "ratio_on": bool(p.get("max_ratio_enabled")), "ratio": p.get("max_ratio"),
+        "seed_time_on": bool(p.get("max_seeding_time_enabled")), "seed_minutes": p.get("max_seeding_time"),
+        "seed_action": int(p.get("max_ratio_act") or 0),
+    }
+
+
+def _hhmm(v, what):
+    try:
+        h, m = (int(x) for x in str(v).split(":"))
+        if 0 <= h < 24 and 0 <= m < 60:
+            return h, m
+    except ValueError:
+        pass
+    raise HTTPException(400, f"{what}: use a time like 18:30")
+
+
+def _num(d, k, lo, hi, what, cast=int):
+    try:
+        v = cast(d[k])
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(400, f"{what}: enter a number")
+    if not lo <= v <= hi:
+        raise HTTPException(400, f"{what}: must be between {lo} and {hi}")
+    return v
+
+
+@app.get("/api/qbit/options")
+def qbit_options():
+    qb = _qb()
+    try:
+        p, mode = qb.preferences(), qb.speed_limits_mode()
+    except Exception as e:
+        raise HTTPException(502, str(e)[:200])
+    finally:
+        qb.close()
+    managed = bool((config.load().get("stack") or {}).get("managed"))
+    return {**_qb_options(p, mode), "days": QB_DAYS, "port_locked": managed}
+
+
+@app.post("/api/qbit/options")
+def qbit_options_save(d: dict = Body(...)):
+    big = 10 ** 7  # KiB/s (~10 GB/s): plenty
+    fh, fm = _hhmm(d.get("schedule_from"), "Slower speeds from")
+    th, tm = _hhmm(d.get("schedule_to"), "Slower speeds to")
+    prefs = {
+        "up_limit": _num(d, "up_kbps", 0, big, "Upload limit") * KIB,
+        "dl_limit": _num(d, "dl_kbps", 0, big, "Download limit") * KIB,
+        "alt_up_limit": _num(d, "alt_up_kbps", 0, big, "Slower upload limit") * KIB,
+        "alt_dl_limit": _num(d, "alt_dl_kbps", 0, big, "Slower download limit") * KIB,
+        "scheduler_enabled": bool(d.get("schedule")),
+        "schedule_from_hour": fh, "schedule_from_min": fm, "schedule_to_hour": th, "schedule_to_min": tm,
+        "scheduler_days": _num(d, "schedule_days", 0, len(QB_DAYS) - 1, "Days"),
+        "queueing_enabled": bool(d.get("queueing")),
+        "max_active_downloads": _num(d, "max_downloads", -1, 1000, "Active downloads"),
+        "max_active_uploads": _num(d, "max_uploads", -1, 1000, "Active uploads"),
+        "max_active_torrents": _num(d, "max_torrents", -1, 2000, "Active torrents"),
+        "max_ratio_enabled": bool(d.get("ratio_on")),
+        "max_ratio": _num(d, "ratio", -1, 9998, "Ratio limit", float),   # -1 = not set
+        "max_seeding_time_enabled": bool(d.get("seed_time_on")),
+        "max_seeding_time": _num(d, "seed_minutes", -1, 525600, "Seeding time"),
+        "max_ratio_act": _num(d, "seed_action", 0, 3, "When the limit is reached"),
+    }
+    managed = bool((config.load().get("stack") or {}).get("managed"))
+    if not managed and d.get("port") not in (None, ""):
+        prefs["listen_port"] = _num(d, "port", 1024, 65535, "Torrent port")
+    qb = _qb()
+    try:
+        qb.set_preferences(prefs)
+        if "alt_now" in d and bool(d["alt_now"]) != bool(qb.speed_limits_mode()):
+            qb.toggle_speed_limits_mode()
+        p, mode = qb.preferences(), qb.speed_limits_mode()
+    except QBitError as e:
+        raise HTTPException(502, str(e)[:200])
+    finally:
+        qb.close()
+    return {**_qb_options(p, mode), "days": QB_DAYS, "port_locked": managed}
+
+
+@app.post("/api/qbit/alt-speed")
+def qbit_alt_speed(d: dict = Body(...)):
+    """Switch the slower (alternative) speed limits on/off right now."""
+    qb = _qb()
+    try:
+        if bool(d.get("on")) != bool(qb.speed_limits_mode()):
+            qb.toggle_speed_limits_mode()
+        return {"alt_now": bool(qb.speed_limits_mode())}
+    except QBitError as e:
+        raise HTTPException(502, str(e)[:200])
     finally:
         qb.close()
 

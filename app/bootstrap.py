@@ -4,7 +4,7 @@ Runs inside Scanarr's worker on every cycle until it has fully succeeded, so it 
 container starts first or if one restarts: it simply retries. Everything is idempotent.
 
   qBittorrent: folders, Manual mode, low upload, stop seeding, categories, password in sync
-  Prowlarr:    add the indexers you picked in the wizard
+  Prowlarr:    add the indexers you picked in the wizard; FlareSolverr (if chosen) as indexer proxy
   Report:      what was done and what failed, shown in Scanarr (Apps) and to the wizard
 """
 import hashlib
@@ -106,6 +106,65 @@ def prowlarr_indexers(cfg, wanted):
         return added
 
 
+FS_TAG = "flaresolverr"
+FS_EVERY = 600        # re-check every 10 min, so indexers you add later in Prowlarr get FlareSolverr too
+_fs = {"next": 0.0}
+
+
+def flaresolverr_sync(cfg, force=False):
+    """Make Prowlarr use FlareSolverr for every indexer (tag "flaresolverr" on the proxy and the indexers).
+    Prowlarr only sends a request through FlareSolverr when the site answers with a Cloudflare challenge,
+    so tagging all indexers costs nothing for the others. Returns the number of indexers changed, or None
+    when skipped."""
+    st = cfg.get("stack") or {}
+    if not (st.get("managed") and st.get("flaresolverr")) or not cfg["prowlarr"].get("api_key"):
+        return None
+    if not force and time.time() < _fs["next"]:
+        return None
+    _fs["next"] = time.time() + FS_EVERY
+    from .stack import FLARESOLVERR_PORT
+    p = cfg["prowlarr"]
+    base, h = p["url"].rstrip("/"), {"X-Api-Key": p["api_key"]}
+    try:
+        with httpx.Client(timeout=60, headers=h) as c:
+            tags = c.get(f"{base}/api/v1/tag")
+            tags.raise_for_status()
+            tag = next((t["id"] for t in tags.json() if (t.get("label") or "").lower() == FS_TAG), None)
+            if tag is None:
+                r = c.post(f"{base}/api/v1/tag", json={"label": FS_TAG})
+                r.raise_for_status()
+                tag = r.json()["id"]
+            proxies = c.get(f"{base}/api/v1/indexerproxy")
+            proxies.raise_for_status()
+            if not any((x.get("implementation") or "").lower() == "flaresolverr" for x in proxies.json()):
+                schema = c.get(f"{base}/api/v1/indexerproxy/schema")
+                schema.raise_for_status()
+                fs = next((x for x in schema.json() if (x.get("implementation") or "").lower() == "flaresolverr"), None)
+                if not fs:
+                    raise RuntimeError("this Prowlarr version has no FlareSolverr proxy")
+                fs = dict(fs, name="FlareSolverr", tags=[tag])
+                fs["fields"] = [dict(f, value=f"http://flaresolverr:{FLARESOLVERR_PORT}/") if f.get("name") == "host" else f
+                                for f in fs.get("fields", [])]
+                r = c.post(f"{base}/api/v1/indexerproxy", params={"forceSave": "true"}, json=fs)
+                r.raise_for_status()
+            idx = c.get(f"{base}/api/v1/indexer")
+            idx.raise_for_status()
+            changed = 0
+            for i in idx.json():
+                if tag in (i.get("tags") or []):
+                    continue
+                r = c.put(f"{base}/api/v1/indexer/{i['id']}", params={"forceSave": "true"},
+                          json=dict(i, tags=(i.get("tags") or []) + [tag]))
+                if r.status_code < 300:
+                    changed += 1
+        _report("flaresolverr", True, f"Prowlarr uses FlareSolverr for Cloudflare-protected indexers ({len(idx.json())} indexers)")
+        return changed
+    except Exception as e:
+        _fs["next"] = time.time() + 120   # Prowlarr may still be starting: try again soon
+        _report("flaresolverr", False, f"FlareSolverr not wired into Prowlarr yet: {str(e)[:150]} - retrying")
+        return None
+
+
 _next = {"prowlarr": 0.0}
 RETRY_SECONDS = 120   # don't hold up the worker: a Prowlarr that's up but can't finish is retried every 2 minutes
 STARTING_RETRY = 15   # Prowlarr not answering yet (still starting): try again soon
@@ -125,6 +184,7 @@ def run(cfg):
             return False
         sync_password(cfg, qb)  # every cycle: cheap no-op unless the login changed
         if st.get("bootstrap_done"):
+            flaresolverr_sync(cfg)   # every 10 min: new indexers get FlareSolverr too
             return True
         rev = str(st.get("rev") or "1")
         if activity.kv_get("bootstrap_qbit") != rev:     # once per install / Repair
@@ -143,6 +203,7 @@ def run(cfg):
         msg = str(e) if isinstance(e, RuntimeError) else f"waiting for Prowlarr ({str(e)[:80]})"
         _report("indexers", False, ("waiting for Prowlarr to finish starting" if starting else msg[:200] + " - retrying every 2 minutes"))
         return False
+    flaresolverr_sync(cfg, force=True)
     new = config.load()
     new.setdefault("stack", {})["bootstrap_done"] = True
     config.save(new)

@@ -11,6 +11,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.SystemClock;
 import android.provider.OpenableColumns;
 import android.text.InputType;
 import android.util.Base64;
@@ -31,6 +32,7 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -38,6 +40,8 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.net.URLEncoder;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -46,18 +50,29 @@ import java.util.regex.Pattern;
  * Scanarr for Android: shows the Scanarr web page and receives magnet links and .torrent files
  * (tap a magnet link anywhere, open a .torrent file, or Share -> Scanarr), handing them to
  * Scanarr's Add dialog.
+ *
+ * Two addresses: home (e.g. http://192.168.1.20:9797) and away (Tailscale, e.g. http://scanarr:9797).
+ * The home one is tried first; when it doesn't answer, the away one is used.
  */
 public class MainActivity extends Activity {
     private static final String PREFS = "scanarr";
-    private static final String KEY_SERVER = "server";
+    private static final String KEY_HOME = "server";       // kept from the first version of the app
+    private static final String KEY_AWAY = "server_away";
+    private static final String TAILSCALE_PKG = "com.tailscale.ipn";
     private static final int PICK_FILE = 1;
     private static final int MAX_TORRENT = 10 * 1024 * 1024;
+    private static final int PROBE_MS = 2500;
+    private static final long REPICK_AFTER_MS = 5 * 60 * 1000;
     private static final Pattern MAGNET = Pattern.compile("magnet:\\?[^\\s\"'<>]+", Pattern.CASE_INSENSITIVE);
     private static final Pattern LINK = Pattern.compile("https?://[^\\s\"'<>]+", Pattern.CASE_INSENSITIVE);
 
     private SharedPreferences prefs;
     private WebView web;
-    private String server;            // e.g. http://192.168.1.20:9797 (no trailing slash)
+    private String home, away;         // saved addresses (no trailing slash); away may be null
+    private String server;             // the one in use right now
+    private long pickedAt;
+    private boolean triedAway;         // after a failed page load on the home address
+    private String lastPath = "/";
     private ValueCallback<Uri[]> fileCallback;
     private String pendingB64, pendingName;   // a .torrent file waiting for the page to be ready
 
@@ -65,35 +80,40 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        server = prefs.getString(KEY_SERVER, null);
-        if (server == null) {
-            showSetup(null, getIntent());
-        } else {
-            showWeb();
-            if (state != null) {
-                web.restoreState(state);
-            } else {
-                handle(getIntent(), true);
-            }
+        home = prefs.getString(KEY_HOME, null);
+        away = emptyToNull(prefs.getString(KEY_AWAY, null));
+        if (home == null && away == null) {
+            showSetup(getIntent());
+            return;
         }
+        showWaiting();
+        Intent first = getIntent();
+        pickServer(() -> handle(first, true));
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (server == null) {
-            showSetup(null, intent);
+        if (home == null && away == null) {
+            showSetup(intent);
+        } else if (server == null) {
+            pickServer(() -> handle(intent, true));
         } else {
-            showWeb();
             handle(intent, false);
         }
     }
 
     @Override
-    protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);
-        if (web != null) web.saveState(out);
+    protected void onResume() {
+        super.onResume();
+        // back after a while: maybe left home Wi-Fi (or came back) - switch address if needed
+        if (server != null && away != null && home != null && SystemClock.elapsedRealtime() - pickedAt > REPICK_AFTER_MS) {
+            String before = server;
+            pickServer(() -> {
+                if (!server.equals(before)) load("/");
+            });
+        }
     }
 
     @Override
@@ -108,6 +128,38 @@ public class MainActivity extends Activity {
             web.goBack();
         } else {
             super.onBackPressed();
+        }
+    }
+
+    // ------------------------------------------------------------------ choosing home / away address
+    private void pickServer(Runnable then) {
+        new Thread(() -> {
+            String pick;
+            if (home == null) pick = away;
+            else if (away == null || reachable(home)) pick = home;
+            else pick = away;
+            runOnUiThread(() -> {
+                server = pick;
+                pickedAt = SystemClock.elapsedRealtime();
+                triedAway = false;
+                then.run();
+            });
+        }).start();
+    }
+
+    static boolean reachable(String base) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(base + "/login").openConnection();
+            c.setConnectTimeout(PROBE_MS);
+            c.setReadTimeout(PROBE_MS);
+            c.setInstanceFollowRedirects(false);
+            c.setRequestMethod("GET");
+            return c.getResponseCode() > 0;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
         }
     }
 
@@ -129,8 +181,7 @@ public class MainActivity extends Activity {
                 readTorrent(stream);
                 return;
             }
-            String text = intent.getStringExtra(Intent.EXTRA_TEXT);
-            String link = findLink(text);
+            String link = findLink(intent.getStringExtra(Intent.EXTRA_TEXT));
             if (link != null) {
                 openAdd(link);
             } else {
@@ -182,8 +233,9 @@ public class MainActivity extends Activity {
             load("/");
             return;
         }
-        String url = web.getUrl();
-        if (url != null && url.startsWith(server) && !url.contains("/login") && web.getProgress() == 100) {
+        String url = web == null ? null : web.getUrl();
+        if (url != null && url.startsWith(server) && !url.contains("/login") && web.getProgress() == 100
+                && web.getParent() != null) {
             deliverTorrent();
         } else {
             load("/");  // delivered when the page has loaded (and after signing in, if needed)
@@ -204,8 +256,16 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ the web page
     private void load(String path) {
+        lastPath = path;
         showWeb();
         web.loadUrl(server + path);
+    }
+
+    private boolean ours(String url) {
+        for (String b : new String[]{home, away}) {
+            if (b != null && (url.equals(b) || url.startsWith(b + "/"))) return true;
+        }
+        return false;
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -216,7 +276,7 @@ public class MainActivity extends Activity {
             WebSettings s = web.getSettings();
             s.setJavaScriptEnabled(true);
             s.setDomStorageEnabled(true);
-            s.setUserAgentString(s.getUserAgentString() + " ScanarrApp/" + BuildConfigHolder.version(this));
+            s.setUserAgentString(s.getUserAgentString() + " ScanarrApp/" + appVersion());
             CookieManager.getInstance().setAcceptCookie(true);
             web.addJavascriptInterface(new Bridge(), "ScanarrApp");
             web.setWebViewClient(new Client());
@@ -235,7 +295,7 @@ public class MainActivity extends Activity {
                 openAdd(url);
                 return true;
             }
-            if (url.startsWith(server + "/") || url.equals(server)) return false;
+            if (ours(url)) return false;
             try {  // other sites (indexer pages, GitHub) open in the browser
                 startActivity(new Intent(Intent.ACTION_VIEW, u));
             } catch (ActivityNotFoundException e) {
@@ -251,10 +311,18 @@ public class MainActivity extends Activity {
 
         @Override
         public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
-            if (req.isForMainFrame()) {
-                showProblem("Can't reach Scanarr at " + server + "\n\n" + err.getDescription()
-                        + "\n\nIs this phone on the same network (or Tailscale), and is Scanarr running?");
+            if (!req.isForMainFrame()) return;
+            if (away != null && server.equals(home) && !triedAway) {   // not at home: use the Tailscale address
+                triedAway = true;
+                server = away;
+                pickedAt = SystemClock.elapsedRealtime();
+                web.loadUrl(server + lastPath);
+                return;
             }
+            showProblem("Can't reach Scanarr at " + server + "\n\n" + err.getDescription() + "\n\n"
+                    + (away != null || (home != null && home.contains("ts.net"))
+                    ? "Away from home? Check that Tailscale is connected on this phone."
+                    : "Is this phone on your home Wi-Fi, and is Scanarr running? To use it away from home, add your Tailscale address."));
         }
     }
 
@@ -306,7 +374,25 @@ public class MainActivity extends Activity {
     private class Bridge {
         @JavascriptInterface
         public void changeServer() {
-            runOnUiThread(() -> showSetup(server, null));
+            runOnUiThread(() -> showSetup(null));
+        }
+
+        @JavascriptInterface
+        public String addresses() {
+            try {
+                return new JSONObject().put("home", home).put("away", away).put("current", server).toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+    }
+
+    private void openTailscale() {
+        Intent i = getPackageManager().getLaunchIntentForPackage(TAILSCALE_PKG);
+        try {
+            startActivity(i != null ? i : new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + TAILSCALE_PKG)));
+        } catch (ActivityNotFoundException e) {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + TAILSCALE_PKG)));
         }
     }
 
@@ -321,70 +407,116 @@ public class MainActivity extends Activity {
         return l;
     }
 
+    private void showScreen(LinearLayout l) {
+        ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        sv.setBackgroundColor(Color.parseColor("#1e1e1e"));
+        sv.addView(l);
+        setContentView(sv);
+    }
+
     private TextView text(String s, int sp, String color) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(Color.parseColor(color));
-        t.setPadding(0, 0, 0, dp(12));
+        t.setPadding(0, dp(4), 0, dp(8));
         return t;
     }
 
-    private void showSetup(String current, Intent after) {
-        LinearLayout l = screen();
-        l.addView(text("Scanarr", 26, "#ffffff"));
-        l.addView(text("Enter the address you open Scanarr at in your browser, for example\nhttp://192.168.1.20:9797", 15, "#bbbbbb"));
+    private EditText field(String hint, String value) {
         EditText in = new EditText(this);
         in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        in.setHint("http://192.168.1.20:9797");
+        in.setHint(hint);
         in.setTextColor(Color.WHITE);
         in.setHintTextColor(Color.GRAY);
         in.setSingleLine(true);
-        in.setImeOptions(EditorInfo.IME_ACTION_GO);
-        if (current != null) in.setText(current);
-        l.addView(in);
-        Button go = new Button(this);
-        go.setText("Connect");
-        l.addView(go);
+        if (value != null) in.setText(value);
+        return in;
+    }
+
+    private Button button(String label, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    static String normalize(String s) {
+        s = s == null ? "" : s.trim();
+        if (s.isEmpty()) return null;
+        if (!s.matches("(?i)^https?://.*")) s = "http://" + s;
+        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        return s;
+    }
+
+    private static String emptyToNull(String s) {
+        return s == null || s.trim().isEmpty() ? null : s;
+    }
+
+    private void showWaiting() {
+        LinearLayout l = screen();
+        l.setGravity(Gravity.CENTER);
+        l.addView(text("Connecting to Scanarr…", 16, "#bbbbbb"));
+        showScreen(l);
+    }
+
+    private void showSetup(Intent after) {
+        LinearLayout l = screen();
+        l.addView(text("Scanarr", 26, "#ffffff"));
+        l.addView(text("At home", 17, "#ffffff"));
+        l.addView(text("The address you open Scanarr at on your home Wi-Fi, e.g. http://192.168.1.20:9797", 14, "#bbbbbb"));
+        EditText homeIn = field("http://192.168.1.20:9797", home);
+        l.addView(homeIn);
+        l.addView(text("Away from home (Tailscale) · optional", 17, "#ffffff"));
+        l.addView(text("With the Tailscale app connected on this phone: http://scanarr:9797, or "
+                + "https://scanarr.<your-tailnet>.ts.net if you turned on HTTPS. Used when the home address doesn't answer.", 14, "#bbbbbb"));
+        EditText awayIn = field("http://scanarr:9797", away);
+        awayIn.setImeOptions(EditorInfo.IME_ACTION_GO);
+        l.addView(awayIn);
         View.OnClickListener connect = v -> {
-            String s = in.getText().toString().trim();
-            if (s.isEmpty()) {
+            String h = normalize(homeIn.getText().toString()), a = normalize(awayIn.getText().toString());
+            if (h == null && a == null) {
                 toast("Enter Scanarr's address");
                 return;
             }
-            if (!s.matches("(?i)^https?://.*")) s = "http://" + s;
-            while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
-            if (Uri.parse(s).getHost() == null) {
-                toast("That doesn't look like an address");
-                return;
+            for (String x : new String[]{h, a}) {
+                if (x != null && Uri.parse(x).getHost() == null) {
+                    toast("That doesn't look like an address: " + x);
+                    return;
+                }
             }
-            server = s;
-            prefs.edit().putString(KEY_SERVER, s).apply();
-            showWeb();
-            handle(after, true);
-            if (after == null) load("/");
+            home = h;
+            away = a;
+            prefs.edit().putString(KEY_HOME, h).putString(KEY_AWAY, a).apply();
+            showWaiting();
+            pickServer(() -> handle(after, true));
         };
-        go.setOnClickListener(connect);
-        in.setOnEditorActionListener((v, id, ev) -> {
+        l.addView(button("Connect", connect));
+        if (getPackageManager().getLaunchIntentForPackage(TAILSCALE_PKG) == null) {
+            l.addView(text("Tailscale isn't installed on this phone yet.", 13, "#888888"));
+            l.addView(button("Get Tailscale", v -> openTailscale()));
+        }
+        awayIn.setOnEditorActionListener((v, id, ev) -> {
             connect.onClick(v);
             return true;
         });
-        setContentView(l);
+        showScreen(l);
     }
 
     private void showProblem(String msg) {
         LinearLayout l = screen();
         l.addView(text("Not connected", 22, "#ffffff"));
         l.addView(text(msg, 15, "#bbbbbb"));
-        Button retry = new Button(this);
-        retry.setText("Try again");
-        retry.setOnClickListener(v -> load("/"));
-        l.addView(retry);
-        Button change = new Button(this);
-        change.setText("Change address");
-        change.setOnClickListener(v -> showSetup(server, null));
-        l.addView(change);
-        setContentView(l);
+        l.addView(button("Try again", v -> {
+            showWaiting();
+            pickServer(() -> load(lastPath));
+        }));
+        if (away != null || (server != null && server.contains("ts.net"))) {
+            l.addView(button("Open Tailscale", v -> openTailscale()));
+        }
+        l.addView(button("Change addresses", v -> showSetup(null)));
+        showScreen(l);
     }
 
     private int dp(int v) {
@@ -395,14 +527,11 @@ public class MainActivity extends Activity {
         Toast.makeText(this, s, Toast.LENGTH_LONG).show();
     }
 
-    /** App version without needing the generated BuildConfig class. */
-    static final class BuildConfigHolder {
-        static String version(Activity a) {
-            try {
-                return a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionName;
-            } catch (Exception e) {
-                return "?";
-            }
+    private String appVersion() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
         }
     }
 }

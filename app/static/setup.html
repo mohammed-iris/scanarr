@@ -194,7 +194,11 @@ extras(){
    <div class="f" id="f_jf"><label><input type="checkbox" id="i_jf" ${A.jellyfin?'checked':''}> Jellyfin media player</label><div class="rec">Watch your library on TV/phone with a nice interface (instead of browsing folders). Set up with HDD-friendly scanning.</div>
      <div class="row ${A.jellyfin?'':'hidden'}" id="jfrow">Port <input type="number" id="i_jfp" value="${A.jellyfin_port}" style="width:120px"><button class="btn sec sm" onclick="checkPort('jfp')">Check</button></div><div class="msg" id="m_jfp"></div></div>
    <div class="f" id="f_ts"><label><input type="checkbox" id="i_ts" ${A.tailscale?'checked':''}> Tailscale - private access from anywhere</label><div class="rec">Open Scanarr from outside home without opening router ports. Needs a free Tailscale account: <a href="https://login.tailscale.com/admin/settings/keys" target="_blank" rel="noopener">Admin → Settings → Keys → Generate auth key</a>.</div>
-     <div class="row ${A.tailscale?'':'hidden'}" id="tsrow"><input type="password" id="i_tsk" value="${esc(A.tailscale_authkey)}" placeholder="tskey-auth-…"></div><div class="msg" id="m_ts"></div></div>`;
+     <div class="row ${A.tailscale?'':'hidden'}" id="tsrow"><input type="password" id="i_tsk" value="${esc(A.tailscale_authkey)}" placeholder="tskey-auth-…"></div>
+     <div class="${A.tailscale?'':'hidden'}" id="tshttps" style="margin-top:8px"><label><input type="checkbox" id="i_tsh" ${A.tailscale_https?'checked':''}> Also open it over HTTPS: <b>https://scanarr.&lt;your-tailnet&gt;.ts.net</b></label>
+       <div class="rec">Lets your phone use <i>Share → Scanarr</i> without the app, and browsers open magnet links with Scanarr. Only devices in your Tailscale network can reach it. Turn on <b>MagicDNS</b> and <b>HTTPS Certificates</b> once in the Tailscale admin console (<a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noopener">DNS page</a>).</div></div>
+     <div class="msg" id="m_ts"></div></div>
+   <div class="f" id="f_fs"><label><input type="checkbox" id="i_fs" ${A.flaresolverr?'checked':''}> FlareSolverr - indexers behind Cloudflare</label><div class="rec">Some sites (e.g. 1337x) show Cloudflare's "checking your browser" page, which Prowlarr can't get past alone. FlareSolverr solves it, only when a site asks. Uses ~300-500 MB of memory. Skip it if your indexers work without it.</div></div>`;
   $('#i_tz').oninput=()=>{A.tz=$('#i_tz').value.trim();const ok=/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/.test(A.tz);msg($('#m_tz'),ok?{status:'ok',messages:['OK']}:{status:'error',messages:['Use a name like Asia/Dubai']});V.tz=ok?'ok':'error'};$('#i_tz').oninput();
   $('#i_ntfy').oninput=()=>{A.ntfy_url=$('#i_ntfy').value.trim()};
   $('#gentopic').onclick=()=>{$('#i_ntfy').value='https://ntfy.sh/'+A._topic;A.ntfy_url=$('#i_ntfy').value;msg($('#m_ntfy'),{status:'info',messages:['In the ntfy app: + → subscribe to "'+A._topic+'". Then press Send test.']})};
@@ -202,7 +206,9 @@ extras(){
   $('#i_upd').onchange=e=>{A.updater=e.target.checked};
   $('#i_jf').onchange=e=>{A.jellyfin=e.target.checked;$('#jfrow').classList.toggle('hidden',!A.jellyfin);if(A.jellyfin)checkPort('jfp');else V.jfp='ok'};
   $('#i_jfp').oninput=debounce(()=>{A.jellyfin_port=+$('#i_jfp').value;checkPort('jfp')},700);
-  $('#i_ts').onchange=e=>{A.tailscale=e.target.checked;$('#tsrow').classList.toggle('hidden',!A.tailscale);tsChk()};
+  $('#i_ts').onchange=e=>{A.tailscale=e.target.checked;$('#tsrow').classList.toggle('hidden',!A.tailscale);$('#tshttps').classList.toggle('hidden',!A.tailscale);tsChk()};
+  $('#i_tsh').onchange=e=>{A.tailscale_https=e.target.checked};
+  $('#i_fs').onchange=e=>{A.flaresolverr=e.target.checked};
   const tsChk=()=>{A.tailscale_authkey=$('#i_tsk').value.trim();const r=!A.tailscale?{status:'ok',messages:[]}:A.tailscale_authkey.startsWith('tskey-')?{status:'ok',messages:['Looks right. After install, open http://scanarr:'+A.scanarr_port+' from any device in your Tailscale network.']}:{status:'error',messages:['Paste an auth key starting with tskey-']};msg($('#m_ts'),r);V.ts=r.status};
   $('#i_tsk').oninput=tsChk;tsChk()},
 review(){
@@ -217,7 +223,7 @@ review(){
     ${row('Indexers',esc(A.indexers.join(', ')),4)}${row('Subtitles',esc(A.languages.join(', ')),4)}
     ${row('TMDb / OpenSubtitles',(A.tmdb_api_key?'TMDb ✓':'TMDb -')+' · '+(A.opensubtitles.api_key?'OpenSubtitles ✓':'OpenSubtitles -'),4)}
     ${row('Time zone',esc(A.tz),5)}${row('Notifications',A.ntfy_url?esc(A.ntfy_url):'off',5)}
-    ${row('Updates from Scanarr',A.updater!==false?'yes':'no (use this wizard)',5)}${row('Jellyfin',A.jellyfin?'yes, port '+A.jellyfin_port:'no',5)}${row('Tailscale',A.tailscale?'yes':'no',5)}
+    ${row('Updates from Scanarr',A.updater!==false?'yes':'no (use this wizard)',5)}${row('Jellyfin',A.jellyfin?'yes, port '+A.jellyfin_port:'no',5)}${row('Tailscale',A.tailscale?(A.tailscale_https?'yes, with HTTPS':'yes'):'no',5)}${row('FlareSolverr',A.flaresolverr?'yes':'no',5)}
    </table><div class="msg" id="m_rev"></div>`;
   $('#next').disabled=!!errs.length},
 install(){
@@ -285,7 +291,7 @@ function finished(j){
    <div class="row" style="align-items:flex-start;gap:20px"><div id="qr" style="background:#fff;padding:10px;border-radius:6px"></div>
     <div><b>On your phone</b><br><span class="rec">Scan to open Scanarr (same Wi-Fi), then menu → <i>Add to Home screen</i>.<br>Login: <b>${esc(A.username)}</b> and the password you set.<br><br>Run this wizard again any time to change settings, update or uninstall.</span></div></div></div>`}
 function drawQR(){const el=$('#qr');if(!el||typeof qrcode==='undefined')return;const q=qrcode(0,'M');q.addData(scanarrURL());q.make();el.innerHTML=q.createSvgTag({cellSize:5,margin:0})}
-function downloadSummary(){const s=`# Scanarr setup summary\n\nOpen: ${scanarrURL()}\nLogin: ${A.username} (password not stored here)\n\nTemp: ${A.temp}\nCompleted: ${A.completed}\nConfig: ${A.config}\nCompose file: ${A.config}/stack/compose.yml\nFile owner: ${A.puid}:${A.pgid}\n\nScanarr port: ${A.scanarr_port}\nTorrent port: ${A.torrent_port} (TCP+UDP) - forward on your router for best speed\nUpload while downloading: ${A.upload_kbps} KB/s\n\nIndexers: ${A.indexers.join(', ')}\nSubtitles: ${A.languages.join(', ')}\nTime zone: ${A.tz}\nJellyfin: ${A.jellyfin?'port '+A.jellyfin_port:'no'}\nTailscale: ${A.tailscale?'yes':'no'}\n\nForgot the password? See the log of the "scanarr" container - it's printed at every start.\n`;
+function downloadSummary(){const s=`# Scanarr setup summary\n\nOpen: ${scanarrURL()}\nLogin: ${A.username} (password not stored here)\n\nTemp: ${A.temp}\nCompleted: ${A.completed}\nConfig: ${A.config}\nCompose file: ${A.config}/stack/compose.yml\nFile owner: ${A.puid}:${A.pgid}\n\nScanarr port: ${A.scanarr_port}\nTorrent port: ${A.torrent_port} (TCP+UDP) - forward on your router for best speed\nUpload while downloading: ${A.upload_kbps} KB/s\n\nIndexers: ${A.indexers.join(', ')}\nSubtitles: ${A.languages.join(', ')}\nTime zone: ${A.tz}\nJellyfin: ${A.jellyfin?'port '+A.jellyfin_port:'no'}\nTailscale: ${A.tailscale?(A.tailscale_https?'yes, https://scanarr.<your-tailnet>.ts.net':'yes, http://scanarr:'+A.scanarr_port):'no'}\nFlareSolverr: ${A.flaresolverr?'yes':'no'}\n\nForgot the password? See the log of the "scanarr" container - it's printed at every start.\n`;
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/markdown'}));a.download='scanarr-setup-summary.md';a.click()}
 async function removeWizard(){if(!confirm('Remove the setup wizard container? Scanarr keeps running. You can start the wizard again later.'))return;await api('/api/finish',{});$('#main').innerHTML='<h2>Setup wizard removed</h2><p class="lead">You can close this tab. Open Scanarr at <a href="'+scanarrURL()+'">'+scanarrURL()+'</a>.</p>'}
 async function showCompose(){

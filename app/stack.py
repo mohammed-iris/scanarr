@@ -1,4 +1,4 @@
-"""The Scanarr stack: Scanarr + qBittorrent + Prowlarr (+ optional Jellyfin / Tailscale).
+"""The Scanarr stack: Scanarr + qBittorrent + Prowlarr (+ optional Jellyfin / Tailscale / FlareSolverr).
 
 Used by:
   - the setup wizard, to turn your answers into ONE compose file;
@@ -25,6 +25,8 @@ QBIT_IMAGE = "lscr.io/linuxserver/qbittorrent:5.3.1"
 PROWLARR_IMAGE = "lscr.io/linuxserver/prowlarr:3.1.0"
 JELLYFIN_IMAGE = "lscr.io/linuxserver/jellyfin:latest"
 TAILSCALE_IMAGE = "tailscale/tailscale:stable"
+FLARESOLVERR_IMAGE = "ghcr.io/flaresolverr/flaresolverr:v3.5.2"
+FLARESOLVERR_PORT = 8191   # inside the network only
 
 SUBNET = "172.31.97.0/24"  # private network the apps trust; the wizard picks another if this one is taken
 QBIT_WEBUI_PORT = 8080      # inside the network only
@@ -53,6 +55,8 @@ DEFAULTS = {
     "jellyfin_port": 8096,
     "tailscale": False,
     "tailscale_authkey": "",
+    "tailscale_https": False,        # https://scanarr.<tailnet>.ts.net via Tailscale Serve
+    "flaresolverr": False,           # for indexers behind Cloudflare
     "subnet": SUBNET,
     "updater": True,                 # allow "Update" from inside Scanarr (small helper with Docker access)
     "version": __version__,          # the stack uses the same version as the wizard that made it
@@ -149,6 +153,15 @@ def prowlarr_xml(api_key):
 WIZARD_OWNED = ("subtitle_languages", "tmdb_api_key", "opensubtitles", "ntfy_url")
 
 
+def tailscale_serve_config():
+    """Tailscale Serve: HTTPS on the tailnet only (never Funnel/public). ${TS_CERT_DOMAIN} is filled in by the
+    Tailscale container. It shares Scanarr's network, so Scanarr is 127.0.0.1:9797 for it."""
+    dom = "${TS_CERT_DOMAIN}:443"
+    return {"TCP": {"443": {"HTTPS": True}},
+            "Web": {dom: {"Handlers": {"/": {"Proxy": "http://127.0.0.1:9797"}}}},
+            "AllowFunnel": {dom: False}}
+
+
 def scanarr_settings(a, qbit_key, prowlarr_key):
     return {
         "prowlarr": {"url": f"http://prowlarr:{PROWLARR_PORT}/prowlarr", "api_key": prowlarr_key},
@@ -161,6 +174,8 @@ def scanarr_settings(a, qbit_key, prowlarr_key):
         "stack": {"managed": True, "upload_kbps": a.get("upload_kbps", 50),
                   "indexers": a.get("indexers") or [], "bootstrap_done": False,
                   "jellyfin": bool(a.get("jellyfin")), "jellyfin_port": a.get("jellyfin_port"),
+                  "flaresolverr": bool(a.get("flaresolverr")),
+                  "tailscale": bool(a.get("tailscale")), "tailscale_https": bool(a.get("tailscale") and a.get("tailscale_https")),
                   "scanarr_port": a.get("scanarr_port"), "torrent_port": a.get("torrent_port"),
                   "wizard_values": {"subtitle_languages": a.get("languages") or ["en"], "tmdb_api_key": a.get("tmdb_api_key", ""),
                                     "opensubtitles": a.get("opensubtitles") or {}, "ntfy_url": a.get("ntfy_url", "")}},
@@ -193,6 +208,11 @@ def init_from_env(root="/config-root", env=None, data="/data"):
         m = re.search(r"<ApiKey>([^<]+)</ApiKey>", open(pconf, encoding="utf-8").read())
         pkey = m.group(1) if m else pkey
         report.append("Prowlarr settings already exist - kept")
+    if a.get("tailscale") and a.get("tailscale_https"):
+        tdir = os.path.join(root, "tailscale")
+        os.makedirs(tdir, exist_ok=True)
+        _write(os.path.join(tdir, "serve.json"), json.dumps(tailscale_serve_config(), indent=2))
+        report.append("Tailscale HTTPS set up (https://scanarr.<your-tailnet>.ts.net)")
     fresh = scanarr_settings(a, qkey, pkey)
     if not os.path.exists(sconf):
         _write(sconf, json.dumps(fresh, indent=2))
@@ -303,6 +323,8 @@ def answers_from_env(env):
     a["updater"] = env.get("SCANARR_UPDATER", "1") == "1"
     a["tailscale"] = env.get("SCANARR_TAILSCALE") == "1"
     a["tailscale_authkey"] = env.get("SCANARR_TS_KEY", "")
+    a["tailscale_https"] = env.get("SCANARR_TS_HTTPS") == "1"
+    a["flaresolverr"] = env.get("SCANARR_FLARESOLVERR") == "1"
     for k in ("puid", "pgid", "torrent_port", "scanarr_port", "jellyfin_port", "upload_kbps"):
         try:
             a[k] = int(a[k])
@@ -337,6 +359,8 @@ def compose(a):
         "SCANARR_JELLYFIN_PORT": a.get("jellyfin_port", 8096),
         "SCANARR_UPDATER": "1" if a.get("updater") else "0",
         "SCANARR_TAILSCALE": "1" if a.get("tailscale") else "0", "SCANARR_TS_KEY": a.get("tailscale_authkey", ""),
+        "SCANARR_TS_HTTPS": "1" if a.get("tailscale") and a.get("tailscale_https") else "0",
+        "SCANARR_FLARESOLVERR": "1" if a.get("flaresolverr") else "0",
     }
     data_vols = [f"      - {_q(temp + ':/data/temp')}", f"      - {_q(done + ':/data/completed')}"]
     lines = [
@@ -464,8 +488,23 @@ def compose(a):
             "      TS_HOSTNAME: \"scanarr\"",
             "      TS_STATE_DIR: \"/var/lib/tailscale\"",
             "      TS_USERSPACE: \"true\"",
+        ] + (["      TS_SERVE_CONFIG: \"/var/lib/tailscale/serve.json\"   # https://scanarr.<your-tailnet>.ts.net (written by init)"]
+             if a.get("tailscale_https") else []) + [
             "    volumes:",
             f"      - {_q(j('tailscale') + ':/var/lib/tailscale')}",
+            "    restart: unless-stopped",
+        ]
+    if a.get("flaresolverr"):
+        lines += [
+            "",
+            "  flaresolverr:   # optional: lets Prowlarr reach indexers behind Cloudflare (no ports, used only when needed)",
+            f"    image: {FLARESOLVERR_IMAGE}",
+            "    container_name: scanarr-flaresolverr",
+            "    hostname: flaresolverr",
+            "    environment:",
+            f"      TZ: {_q(a['tz'])}",
+            "      LOG_LEVEL: \"info\"",
+            "    networks: {scanarr: {aliases: [flaresolverr]}}",
             "    restart: unless-stopped",
         ]
     return "\n".join(lines) + "\n"

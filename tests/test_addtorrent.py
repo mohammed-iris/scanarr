@@ -213,3 +213,68 @@ def test_test_opensubtitles(monkeypatch):
     config.save(cfg)
     r = c.post("/api/test/opensubtitles")
     assert r.status_code == 400 and "username or password" in r.json()["detail"]
+
+
+class FakeQbPrefs:
+    def __init__(self, store):
+        self.s = store
+
+    def preferences(self):
+        return dict(self.s["prefs"])
+
+    def set_preferences(self, p):
+        self.s["prefs"].update(p)
+        self.s["sets"].append(p)
+
+    def speed_limits_mode(self):
+        return self.s["mode"]
+
+    def toggle_speed_limits_mode(self):
+        self.s["mode"] ^= 1
+
+    def close(self):
+        pass
+
+
+def test_qbit_options_read_and_save(monkeypatch):
+    from app import main
+    store = {"mode": 0, "sets": [], "prefs": {
+        "up_limit": 51200, "dl_limit": 0, "alt_up_limit": 10240, "alt_dl_limit": 10240,
+        "scheduler_enabled": False, "schedule_from_hour": 8, "schedule_from_min": 0, "schedule_to_hour": 20,
+        "schedule_to_min": 0, "scheduler_days": 0, "listen_port": 51413, "queueing_enabled": True,
+        "max_active_downloads": 3, "max_active_uploads": 3, "max_active_torrents": 5,
+        "max_ratio_enabled": False, "max_ratio": -1, "max_seeding_time_enabled": False, "max_seeding_time": -1,
+        "max_ratio_act": 0}}
+    monkeypatch.setattr(main, "_qb", lambda: FakeQbPrefs(store))
+    c = client()
+    o = c.get("/api/qbit/options").json()
+    assert o["up_kbps"] == 50 and o["alt_dl_kbps"] == 10 and o["schedule_from"] == "08:00" and o["port"] == 51413
+    o.update(dl_kbps=5000, schedule=True, schedule_from="18:30", schedule_days=1, ratio_on=True, ratio=1.5,
+             port=40000, alt_now=True)
+    r = c.post("/api/qbit/options", json=o)
+    assert r.status_code == 200, r.text
+    p = store["prefs"]
+    assert p["dl_limit"] == 5000 * 1024 and p["scheduler_enabled"] and (p["schedule_from_hour"], p["schedule_from_min"]) == (18, 30)
+    assert p["scheduler_days"] == 1 and p["max_ratio"] == 1.5 and p["listen_port"] == 40000 and store["mode"] == 1
+    assert r.json()["alt_now"] is True
+    assert c.post("/api/qbit/options", json={**o, "schedule_to": "25:00"}).status_code == 400
+    assert c.post("/api/qbit/options", json={**o, "up_kbps": "lots"}).status_code == 400
+    assert c.post("/api/qbit/alt-speed", json={"on": False}).json() == {"alt_now": False}
+
+
+def test_qbit_port_not_changed_on_wizard_stacks(monkeypatch):
+    """Docker publishes the wizard's torrent port: changing it in qBit would cut peers off."""
+    from app import config, main
+    cfg = config.load()
+    cfg.setdefault("stack", {})["managed"] = True
+    config.save(cfg)
+    store = {"mode": 0, "sets": [], "prefs": {"listen_port": 50123}}
+    monkeypatch.setattr(main, "_qb", lambda: FakeQbPrefs(store))
+    c = client()
+    body = {"up_kbps": 50, "dl_kbps": 0, "alt_up_kbps": 10, "alt_dl_kbps": 10, "schedule": False,
+            "schedule_from": "08:00", "schedule_to": "20:00", "schedule_days": 0, "queueing": True,
+            "max_downloads": 3, "max_uploads": 3, "max_torrents": 5, "ratio_on": False, "ratio": -1,
+            "seed_time_on": False, "seed_minutes": -1, "seed_action": 0, "port": 40000}
+    r = c.post("/api/qbit/options", json=body)
+    assert r.status_code == 200 and r.json()["port_locked"] is True
+    assert store["prefs"]["listen_port"] == 50123 and "listen_port" not in store["sets"][0]

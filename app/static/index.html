@@ -153,6 +153,7 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
 .mbox{background:#252526;border:1px solid var(--line2);box-shadow:0 8px 30px #000a;border-radius:6px;padding:18px 20px;width:420px}
 .mbox .mt{font-size:15px;color:var(--bright);margin-bottom:12px}.mfiles{display:flex;gap:8px;align-items:center;margin-bottom:16px}.mbtns{display:flex;justify-content:flex-end;gap:8px}
 .monly{display:none}
+.qchk{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}.set .qchk input{width:auto;height:auto;flex:none}
 #dropzone{position:fixed;inset:0;z-index:20;background:#0009;display:grid;place-items:center;pointer-events:none}#dropzone[hidden]{display:none}
 #dropzone div{border:2px dashed var(--acc2);border-radius:10px;padding:40px 60px;color:var(--bright);font-size:18px;background:#252526}
 #sheetclose{display:none}
@@ -343,7 +344,7 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
           <div class="set"><div class="t">Prowlarr API key</div><div class="d">Prowlarr → Settings → General → Security → API Key.</div><input data-p="prowlarr.api_key" type="password"></div>
           <div class="set"><button class="btn sec2 xs" id="testpr">Test &amp; sync indexers</button> <span id="prres"></span><div id="prlist" class="d" style="margin-top:6px"></div></div>
           <div class="set"><div class="t">Indexer health</div><div class="d">Response time and reliability from your recent searches. An indexer that fails 3 times in a row is skipped for 30 minutes so searches stay fast.</div>
-            <table class="kinds" id="ihtable"><thead><tr><th>Indexer</th><th>Status</th><th>Last response</th><th>Success</th><th></th></tr></thead><tbody></tbody></table>
+            <table class="kinds" id="ihtable"><thead><tr><th>Indexer</th><th>Status</th><th>Last response</th><th>Success</th><th></th></tr></thead><tbody></tbody></table><div id="ihcf"></div>
             <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="dim">Give up on an indexer after</span><input data-p="indexer_timeout" type="number" min="3" style="max-width:80px"><span class="dim">seconds</span></div></div>
           <div class="set"><div class="t">Search preferences</div><div class="d">Used for the <span class="best">★ Best</span> badge and junk flags.</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;max-width:700px"><span class="dim">Preferred quality</span><select data-p="prefs.quality" style="max-width:110px"><option>2160p</option><option>1080p</option><option>720p</option></select>
@@ -360,6 +361,9 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
           <div class="set"><div class="t">Username / password <span>· only for qBittorrent older than 5.2</span></div><div class="d">Leave empty when you use an API key.</div>
             <div style="display:flex;gap:8px;max-width:520px"><input data-p="qbit.username" placeholder="username"><input data-p="qbit.password" type="password" placeholder="password"></div></div>
           <div class="set"><button class="btn sec2 xs" id="testqb">Test connection</button> <span id="qbres"></span></div>
+
+          <h2 id="s-qbopts">qBittorrent options <span style="font-size:13px;color:var(--dim)">· saved in qBittorrent</span></h2>
+          <div id="qbopts"><div class="set dim">Loading from qBittorrent…</div></div>
 
           <h2 id="s-library">Folders &amp; Renaming</h2>
           <div class="set"><div class="t">Folders <span>· read from qBittorrent</span></div>
@@ -399,11 +403,7 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
           <div class="set"><div class="t">Housekeeping</div><div class="d">Scan the <code>Unsorted</code> folder, save subtitles found later, refresh the library index. Missing subtitles are <i>searched</i> daily over the internet using the file's stored fingerprint, and parked on the SSD until the HDD is awake.</div>
             <select data-p="housekeeping"><option value="awake">Only when the HDD is already awake (a download just finished): never wakes it</option><option value="daily">Once a day at a set time (wakes the HDD once a day)</option><option value="off">Only when I press "Check now"</option></select>
             <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="dim">daily at</span><input data-p="housekeeping_time" type="time" style="max-width:130px"></div></div>
-          <div class="set"><div class="t">Slower downloads during set hours</div><div class="d">Keep the internet free for others, e.g. in the evening. Uses qBittorrent's own scheduler; outside these hours downloads run at full speed. Upload stays low either way.</div>
-            <select data-p="speed_schedule.enabled" data-bool style="max-width:220px"><option value="false">Off</option><option value="true">On</option></select>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;max-width:760px"><span class="dim">from</span><input data-p="speed_schedule.start" type="time" style="max-width:130px"><span class="dim">to</span><input data-p="speed_schedule.end" type="time" style="max-width:130px">
-              <select data-p="speed_schedule.days" style="max-width:140px"><option value="all">every day</option><option value="weekdays">weekdays</option><option value="weekends">weekends</option></select>
-              <span class="dim">limit to</span><input data-p="speed_schedule.dl_kbps" type="number" min="0" style="max-width:100px"><span class="dim">KB/s down (0 = no limit) ·</span><input data-p="speed_schedule.up_kbps" type="number" min="1" style="max-width:90px"><span class="dim">KB/s up</span></div></div>
+          <div class="set"><div class="t">Slower downloads during set hours</div><div class="d">Now in <a href="#" onclick="document.getElementById('s-qbopts').scrollIntoView({behavior:'smooth'});return false" style="color:var(--acc2)">qBittorrent options</a> above (saved in qBittorrent itself).</div></div>
           <div class="set"><div class="t">Check qBittorrent every <span>· seconds</span></div><div class="d">Only asks qBittorrent's API, never reads the disk.</div><input data-p="poll_seconds" type="number" min="10" style="max-width:120px"></div>
 
           <h2 id="s-notify">Notifications &amp; Watchlist</h2>
@@ -412,9 +412,10 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
           <div class="set"><div class="t">Re-check the watchlist every <span>· hours</span></div><input data-p="watch_hours" type="number" min="1" style="max-width:120px"></div>
 
           <h2 id="s-phone">Phone &amp; magnet links</h2>
-          <div class="set"><div class="t">Android app</div><div class="d">Tap any magnet link in any browser on your phone and it opens in Scanarr's Add dialog. It opens <code>.torrent</code> files too, and works over plain home Wi-Fi. Install it from the file (allow "Install unknown apps" for your browser when Android asks).</div>
+          <div class="set"><div class="t">Android app</div><div class="d">Tap any magnet link in any browser on your phone and it opens in Scanarr's Add dialog. It opens <code>.torrent</code> files too, and works over plain home Wi-Fi. Install it from the file (allow "Install unknown apps" for your browser when Android asks).<br>
+              <b>Away from home:</b> install <b>Tailscale</b> on the phone too and add the Tailscale address in the app (<code>http://scanarr:9797</code>, or <code>https://scanarr.&lt;your-tailnet&gt;.ts.net</code> with HTTPS on). The app tries the home address first and switches by itself.</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a class="btn sec2" href="https://github.com/mohammed-iris/scanarr/releases/latest/download/scanarr.apk" target="_blank" rel="noopener" style="text-decoration:none">Download Android app (.apk)</a>
-              <button class="btn sec2" id="appserver" hidden>Change server address</button></div></div>
+              <button class="btn sec2" id="appserver" hidden>Change addresses (home / Tailscale)</button></div></div>
           <div class="set"><div class="t">Without the app</div><div class="d">Install Scanarr from the browser (menu → <i>Add to Home screen</i> / <i>Install app</i>). Then long-press a magnet link → <b>Share</b> → <b>Scanarr</b>. Android only offers this when Scanarr is opened over <b>https</b> (e.g. through Tailscale).</div></div>
           <div class="set"><div class="t">This browser</div><div class="d">Open magnet links clicked in this browser with Scanarr. Needs Scanarr opened over https (or as localhost).</div>
             <button class="btn sec2" id="maghandler">Open magnet links with Scanarr</button> <span id="maghres" class="dim"></span></div>
@@ -513,7 +514,7 @@ const sidebars={
   watch:()=>`<div class="sh">Watchlist</div>${sec('How it works',`<div class="sidenote">Search for something, set the filters (quality, junk), then press <b>☆ Watch this search</b>. Scanarr re-checks it every ${S?.watch_hours||12} h and lists new releases here${S?.ntfy_url?' and on your phone':''}.</div>`)}`,
   apps:()=>`<div class="sh">Apps</div>${sec('Open',`<div class="li" onclick="APPS?.qbit?.open&&window.open(APPS.qbit.open)">qBittorrent</div><div class="li" onclick="APPS?.prowlarr?.open&&window.open(APPS.prowlarr.open)">Prowlarr</div>`)}`,
   log:()=>`<div class="sh">Log</div>${sec('Show',['all','renamed','completed','review','subtitles','blocked','dead','error','undone'].map(s=>`<div class="li ${A.f===s?'on':''}" onclick="A.f='${s}';renderAct();drawSide()">${s[0].toUpperCase()+s.slice(1)}<span class="n">${s==='all'?A.rows.length:A.rows.filter(r=>r.status===s).length}</span></div>`).join(''))}`,
-  settings:()=>`<div class="sh">Settings</div>${sec('Sections',[['s-indexers','Prowlarr'],['s-qbit','qBittorrent'],['s-library','Folders & Renaming'],['s-subs','Subtitles'],['s-safety','Safety & Cleanup'],['s-schedule','Schedule'],['s-notify','Notifications'],['s-phone','Phone & magnets'],['s-backup','Backup'],['s-login','Login']].map(([id,l])=>`<div class="li" onclick="document.getElementById('${id}').scrollIntoView({behavior:'smooth'})">${l}</div>`).join(''))}`,
+  settings:()=>`<div class="sh">Settings</div>${sec('Sections',[['s-indexers','Prowlarr'],['s-qbit','qBittorrent'],['s-qbopts','qBittorrent options'],['s-library','Folders & Renaming'],['s-subs','Subtitles'],['s-safety','Safety & Cleanup'],['s-schedule','Schedule'],['s-notify','Notifications'],['s-phone','Phone & magnets'],['s-backup','Backup'],['s-login','Login']].map(([id,l])=>`<div class="li" onclick="document.getElementById('${id}').scrollIntoView({behavior:'smooth'})">${l}</div>`).join(''))}`,
 };
 const closed=new Set();
 function sec(title,body){return`<div class="sec ${closed.has(title)?'closed':''}"><div class="st" onclick="closed.has('${title}')?closed.delete('${title}'):closed.add('${title}');drawSide()">${title}</div><div class="sb">${body}</div></div>`}
@@ -764,8 +765,10 @@ async function loadHealthTable(){try{const d=await api('/api/indexer-health');
   $('#ihtable tbody').innerHTML=d.indexers.map(x=>`<tr><td>${esc(x.name)}</td><td class="${cls[x.status]}" title="${esc(x.last_error||'')}">${x.status==='skipped'?`skipped (${x.skip_mins} min)`:x.status}</td>
     <td class="dim">${x.last_ms!=null?(x.last_ms/1000).toFixed(1)+' s':'—'}</td><td class="dim">${x.success!=null?x.success+'% of '+x.searches:'—'}</td>
     <td>${x.status==='skipped'||x.status==='failing'?`<button class="btn sec2 xs" onclick="api('/api/indexer-health/reset',{method:'POST',body:JSON.stringify({name:'${esc(x.name).replace(/'/g,"\\'")}'})}).then(loadHealthTable)">Retry now</button>`:''}</td></tr>`).join('')
-    ||'<tr><td colspan="5" class="dim">No indexers yet.</td></tr>'}catch{}}
-async function loadSettings(){S=await api('/api/settings');renderKinds();loadHealthTable();api('/api/health').then(h=>showFolders(h.folders,h.qbit?.msg)).catch(()=>{});$$('[data-p]').forEach(el=>{let v=getP(S,el.dataset.p);if(Array.isArray(v))v=v.join(', ');el.value=String(v??'')});renderIdx();pollHealth(true)}
+    ||'<tr><td colspan="5" class="dim">No indexers yet.</td></tr>';
+  const cf=d.indexers.filter(x=>x.cloudflare).map(x=>x.name);
+  $('#ihcf').innerHTML=cf.length?`<div class="warn" style="font-size:12px;margin-top:6px">⚠ ${esc(cf.join(', '))}: blocked by Cloudflare. ${d.flaresolverr?'FlareSolverr is set up; if this continues, FlareSolverr may need an update (Apps → Check for updates).':d.managed?'Run the setup wizard again and tick <b>FlareSolverr</b> under Extras.':'Add FlareSolverr to Prowlarr (Settings → Indexers → Indexer proxies) and give these indexers its tag.'}</div>`:''}catch{}}
+async function loadSettings(){loadQbOpts();S=await api('/api/settings');renderKinds();loadHealthTable();api('/api/health').then(h=>showFolders(h.folders,h.qbit?.msg)).catch(()=>{});$$('[data-p]').forEach(el=>{let v=getP(S,el.dataset.p);if(Array.isArray(v))v=v.join(', ');el.value=String(v??'')});renderIdx();pollHealth(true)}
 function renderIdx(){$('#idxlist').innerHTML=S.indexers.map((x,i)=>`<div class="idxrow">
   <input value="${esc(x.name)}" placeholder="Name" oninput="S.indexers[${i}].name=this.value">
   <input value="${esc(x.url)}" placeholder="http://host:port/api" oninput="S.indexers[${i}].url=this.value">
@@ -845,6 +848,41 @@ $('#testtmdb').onclick=async()=>{await saveSettings(true);$('#tmdbres').innerHTM
 $('#testosub').onclick=async()=>{await saveSettings(true);$('#osubres').innerHTML='<span class="dim">Testing…</span>';
   try{const d=await api('/api/test/opensubtitles',{method:'POST'});$('#osubres').innerHTML=`<span class="${d.ok?'ok':'warn'}">${esc(d.message)}</span>`;pollHealth(true)}catch(e){$('#osubres').innerHTML=`<span class="bad">${esc(e.message)}</span>`}};
 
+
+/* ---------- qBittorrent options (edited here, saved in qBittorrent) ---------- */
+let QO=null;
+const qnum=(k,u,attrs='min="0"')=>`<input data-q="${k}" type="number" ${attrs} style="max-width:110px">${u?`<span class="dim">${u}</span>`:''}`;
+async function loadQbOpts(){try{QO=await api('/api/qbit/options');renderQbOpts()}catch(e){$('#qbopts').innerHTML=`<div class="set"><span class="bad">Couldn't read qBittorrent's options: ${esc(e.message)}</span></div>`}}
+function altLabel(on){return on?'🐢 On now - switch off':'Switch on now'}
+function renderQbOpts(){const o=QO,row='display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:760px';
+  $('#qbopts').innerHTML=`
+  <div class="set"><div class="t">Speed limits <span>· KB/s, 0 = no limit</span></div><div class="d">Keep upload low: you don't seed, and a busy upload slows downloads on most home connections.</div>
+    <div style="${row}"><span class="dim">Download</span>${qnum('dl_kbps','')}<span class="dim">Upload</span>${qnum('up_kbps','')}</div></div>
+  <div class="set"><div class="t">Slower speeds <span>· "alternative" limits, KB/s</span></div><div class="d">Keep the internet free for others, e.g. in the evening: switch them on now, or on a schedule.</div>
+    <div style="${row}"><span class="dim">Download</span>${qnum('alt_dl_kbps','')}<span class="dim">Upload</span>${qnum('alt_up_kbps','')}
+      <button class="btn ${o.alt_now?'':'sec2'} xs" id="altnow" onclick="altSpeed()">${altLabel(o.alt_now)}</button></div>
+    <div style="${row};margin-top:8px"><label class="qchk"><input type="checkbox" data-q="schedule"> Use them automatically</label>
+      <span class="dim">from</span><input data-q="schedule_from" type="time" style="max-width:120px"><span class="dim">to</span><input data-q="schedule_to" type="time" style="max-width:120px">
+      <select data-q="schedule_days" style="max-width:150px">${o.days.map((d,i)=>`<option value="${i}">${esc(d)}</option>`).join('')}</select></div></div>
+  <div class="set"><div class="t">Queue</div><div class="d">How many torrents run at once; the rest wait their turn. -1 = no limit.</div>
+    <label class="qchk" style="margin-bottom:6px"><input type="checkbox" data-q="queueing"> Limit active torrents</label>
+    <div style="${row}"><span class="dim">Downloads</span>${qnum('max_downloads','','min="-1"')}<span class="dim">Uploads</span>${qnum('max_uploads','','min="-1"')}<span class="dim">Total</span>${qnum('max_torrents','','min="-1"')}</div></div>
+  <div class="set"><div class="t">Seeding limits</div><div class="d">${S?.auto_remove!==false?'Scanarr already removes finished torrents (Safety &amp; Cleanup), so these only matter for torrents it doesn\'t handle.':'Stop sharing a finished torrent once one of these is reached.'}</div>
+    <div style="${row}"><label class="qchk"><input type="checkbox" data-q="ratio_on"> Ratio</label>${qnum('ratio','','min="-1" step="0.1"')}
+      <label class="qchk"><input type="checkbox" data-q="seed_time_on"> Time</label>${qnum('seed_minutes','minutes','min="-1"')}</div>
+    <div style="${row};margin-top:6px"><span class="dim">then</span><select data-q="seed_action" style="max-width:260px"><option value="0">Stop the torrent</option><option value="1">Remove the torrent (keep files)</option><option value="3">Remove the torrent and its files</option><option value="2">Super seeding</option></select></div></div>
+  <div class="set"><div class="t">Torrent port</div><div class="d">${o.port_locked?'Set by the setup wizard (Docker publishes this port). To change it, run the wizard again.':'The port other peers connect to. Forward it (TCP+UDP) on your router for the best speed.'}</div>
+    ${qnum('port','',`min="1024" max="65535"${o.port_locked?' disabled':''}`)}</div>
+  <div class="set"><button class="btn" id="qbsave">Save to qBittorrent</button> <span id="qbsres"></span></div>`;
+  $$('[data-q]').forEach(el=>{const v=o[el.dataset.q];if(el.type==='checkbox')el.checked=!!v;else el.value=v??''});
+  $('#qbsave').onclick=saveQbOpts}
+async function saveQbOpts(){const d={};$$('[data-q]').forEach(el=>{const k=el.dataset.q;if(el.disabled)return;d[k]=el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?'':Number(el.value)):el.value});
+  $('#qbsres').innerHTML='<span class="dim">Saving…</span>';
+  try{QO=await api('/api/qbit/options',{method:'POST',body:JSON.stringify(d)});renderQbOpts();$('#qbsres').innerHTML='<span class="ok">Saved in qBittorrent</span>';toast('qBittorrent options saved','ok')}
+  catch(e){$('#qbsres').innerHTML=`<span class="bad">${esc(e.message)}</span>`}}
+async function altSpeed(){try{const cur=QO?QO.alt_now:(await api('/api/qbit/options')).alt_now;const r=await api('/api/qbit/alt-speed',{method:'POST',body:JSON.stringify({on:!cur})});
+  if(QO){QO.alt_now=r.alt_now;const b=$('#altnow');if(b){b.textContent=altLabel(r.alt_now);b.className='btn '+(r.alt_now?'':'sec2')+' xs'}}
+  toast(r.alt_now?'Slower speeds on':'Normal speeds','ok')}catch(e){toast(e.message,'bad')}}
 /* ---------- command palette ---------- */
 const CMDS=()=>[
   ['Add torrent (file or magnet link)','',()=>openAdd()],
@@ -861,6 +899,8 @@ const CMDS=()=>[
   ['Downloads: resume all','',()=>api('/api/downloads/start',{method:'POST',body:JSON.stringify({hashes:D.rows.map(t=>t.hash)})}).then(()=>toast('Resumed all','ok'))],
   ['Settings: Prowlarr','',()=>{show('settings');setTimeout(()=>$('#s-indexers').scrollIntoView(),300)}],
   ['Settings: qBittorrent','',()=>{show('settings');setTimeout(()=>$('#s-qbit').scrollIntoView(),300)}],
+  ['qBittorrent options: speed limits, schedule, queue, seeding','',()=>{show('settings');setTimeout(()=>$('#s-qbopts').scrollIntoView(),300)}],
+  ['Slower speeds: switch on/off now','',()=>altSpeed()],
   ['Settings: Schedule','',()=>{show('settings');setTimeout(()=>$('#s-schedule').scrollIntoView(),300)}],
   ['Download backup','',()=>{location.href='/api/backup'}],
   ['Sign out','',()=>$('#logout').click()],
@@ -898,6 +938,9 @@ function renderApps(){const a=APPS,u=a.update,q=a.qbit,p=a.prowlarr;
     <div class="dim" style="font-size:12px;margin-top:4px">${q.open?'Opens through Scanarr - no separate login.':'Not part of a Scanarr-managed setup - open it at its own address.'}</div></div>
   <div class="card"><div class="ct"><b>Prowlarr</b>${pill(p.ok,p.ok?p.version:p.msg)}<span style="flex:1"></span>${p.open?`<a class="btn sec2 xs" href="${p.open}" target="_blank" rel="noopener" style="text-decoration:none">Open Prowlarr ↗</a>`:''}</div>
     <div class="dim" style="font-size:12px;margin-top:4px">Add or remove indexers there; Scanarr picks them up by itself.</div></div>
+  ${a.flaresolverr?`<div class="card"><div class="ct"><b>FlareSolverr</b>${pill(a.flaresolverr.ok,a.flaresolverr.ok?a.flaresolverr.version:a.flaresolverr.msg)}</div>
+    <div class="dim" style="font-size:12px;margin-top:4px">Gets Prowlarr past Cloudflare's "checking your browser" page. Used only when a site shows it.</div>
+    ${a.flaresolverr.wired?.msg?`<div class="${a.flaresolverr.wired.ok?'ok':'warn'}" style="font-size:12px;margin-top:4px">${a.flaresolverr.wired.ok?'✓':'⏳'} ${esc(a.flaresolverr.wired.msg)}</div>`:''}</div>`:''}
   ${a.jellyfin?`<div class="card"><div class="ct"><b>Jellyfin</b><span style="flex:1"></span><a class="btn sec2 xs" href="${esc(a.jellyfin.open)}" target="_blank" rel="noopener" style="text-decoration:none">Open Jellyfin ↗</a></div></div>`:''}
   <div class="card"><div class="ct"><b>Scanarr</b><span class="dim">${esc(a.scanarr.version)}</span>${!u.available&&u.latest?'<span class="ok" style="font-size:12px">✓ up to date</span>':''}${u.error?`<span class="dim" style="font-size:12px">· update check: ${esc(u.error)}</span>`:''}<span style="flex:1"></span><button class="btn sec2 xs" onclick="this.textContent='Checking…';loadApps(true)">Check for updates</button></div>
     <div class="dim" style="font-size:12px;margin-top:4px">Library: ${(a.library.files??'–').toLocaleString()} videos indexed · change tracking ${a.events.active?'on':'off ('+esc(a.events.reason)+')'}</div>

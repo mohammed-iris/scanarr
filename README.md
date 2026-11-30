@@ -56,6 +56,8 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 - **★ Best:** the result with the best mix of your preferred quality, a sensible size and plenty of seeds. Set preferences in Settings → Prowlarr → Search preferences.
 - **Peek files:** see what's inside before downloading. qBit fetches only the file list, with warnings for program files, archives and "password" files. Untick what you don't want (e.g. pick episodes from a season pack), then download.
 - **Subs:** in Renamed, if a subtitle is wrong or out of sync, pick another. ✓ marks ones made for that exact file.
+- **qBittorrent options** (Settings): speed limits, slower speeds (on now or on a schedule), queue, seeding limits and the torrent port, saved straight into qBittorrent. qBittorrent's own page (Apps → Open qBittorrent) works too.
+- **FlareSolverr** (optional, in the setup wizard): for indexers behind Cloudflare (e.g. 1337x). Scanarr wires it into Prowlarr for every indexer (it's only used when a site shows the Cloudflare check) and shows it in Apps; Indexer health says when a failure looks like a Cloudflare block.
 - **Command palette:** Ctrl+Shift+P or Ctrl+K.
 - **Backup:** Settings → Backup downloads one file with settings and history, and restores from it.
 - **Indexer health:** response time and success rate per indexer. Failing ones are skipped for 30 min, and you can "Retry now".
@@ -92,8 +94,8 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 
 ## Phone: magnet links straight to Scanarr
 
-- **Android app** (`scanarr.apk` on each [release](https://github.com/mohammed-iris/scanarr/releases/latest), also linked in Settings → Phone & magnet links). Tap a magnet link in any browser, open a `.torrent` file, or *Share → Scanarr*, and it opens Scanarr's Add dialog. It works over plain `http://` on home Wi-Fi. On first start, enter the address you use in the browser (e.g. `http://192.168.1.20:9797`). Install it by allowing "Install unknown apps" for your browser.
-- **Without the app:** install Scanarr from the browser (*Add to Home screen*), then long-press a magnet link → *Share* → *Scanarr*. Android only offers this when Scanarr is opened over **https** (e.g. through Tailscale).
+- **Android app** (`scanarr.apk` on each [release](https://github.com/mohammed-iris/scanarr/releases/latest), also linked in Settings → Phone & magnet links). Tap a magnet link in any browser, open a `.torrent` file, or *Share → Scanarr*, and it opens Scanarr's Add dialog. It works over plain `http://` on home Wi-Fi. On first start, enter the address you use at home (e.g. `http://192.168.1.20:9797`) and, optionally, your Tailscale address for when you're out (`http://scanarr:9797`, or `https://scanarr.<your-tailnet>.ts.net` with Tailscale HTTPS on; needs the Tailscale app on the phone). The app tries home first and switches by itself, with an *Open Tailscale* button if neither answers. Install it by allowing "Install unknown apps" for your browser.
+- **Without the app:** install Scanarr from the browser (*Add to Home screen*), then long-press a magnet link → *Share* → *Scanarr*. Android only offers this when Scanarr is opened over **https**: tick *Tailscale → HTTPS* in the setup wizard and open `https://scanarr.<your-tailnet>.ts.net` (turn on MagicDNS and HTTPS Certificates once in the Tailscale admin console).
 - **Desktop browsers:** Settings → Phone & magnet links → *Open magnet links with Scanarr* (needs https or localhost).
 
 ## Releases

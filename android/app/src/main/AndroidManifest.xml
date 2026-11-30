@@ -5,6 +5,11 @@
     <!-- only for saving backups to Downloads on Android 9 and older -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
+    <!-- to offer "Open Tailscale" (Android 11+ hides other apps unless they're listed here) -->
+    <queries>
+        <package android:name="com.tailscale.ipn" />
+    </queries>
+
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"

@@ -35,7 +35,7 @@ Every field has a recommendation, and is checked before anything is installed.
 | Login | One username and password for all three apps | Press **Generate** for a strong, readable password. |
 | Ports | Scanarr's web page (**9797**) and the torrent port (random) | qBittorrent and Prowlarr get **no** ports of their own: you open them through Scanarr. |
 | Indexers & subtitles | Where to search (YTS, The Pirate Bay, Knaben preselected), subtitle languages, optional TMDb / OpenSubtitles keys | Keys can be added later in Scanarr → Settings. |
-| Extras | Time zone, phone notifications (ntfy), updates from inside Scanarr, Jellyfin, Tailscale | All optional. |
+| Extras | Time zone, phone notifications (ntfy), updates from inside Scanarr, Jellyfin, Tailscale (optionally with HTTPS), FlareSolverr | All optional. |
 
 Press **Install**. The wizard downloads the apps, starts them and runs a test search. At the end you get a QR code to open Scanarr on your phone, and a button to remove the wizard.
 
