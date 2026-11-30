@@ -3,7 +3,13 @@
 With Docker access (the Docker socket mounted), it validates folders/ports with tiny helper containers,
 deploys the stack and runs an end-to-end check. Without it (some NAS UIs block the socket), it still
 validates what it can and gives you ONE compose file to paste into your Docker UI.
+
+It can create and remove containers, so it's protected: every start makes a random login, printed in the
+container's log (Docker -> Containers -> scanarr-setup -> Logs). After a successful install it removes
+itself, so it isn't left running.
 """
+import base64
+import hmac
 import json
 import os
 import re
@@ -11,16 +17,58 @@ import secrets
 import subprocess
 import threading
 import time
+from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import Body, FastAPI, HTTPException
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi import Body, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import stack
 
-app = FastAPI(title="Scanarr setup")
+
+# ---------------------------------------------------------------- login (new on every start, shown in the log)
+LOGIN = {"user": os.environ.get("SETUP_USERNAME") or "setup-" + "".join(secrets.choice("abcdefghijkmnpqrstuvwxyz23456789") for _ in range(4)),
+         "password": os.environ.get("SETUP_PASSWORD") or secrets.token_urlsafe(12)}
+OPEN_PATHS = {"/api/ping"}   # answers only {"ok": true}; the Windows script uses it to wait for the wizard
+AUTO_STOP_MINUTES = max(0, int(os.environ.get("SETUP_AUTO_STOP_MINUTES", "10") or 0))
+
+
+def show_login():
+    line = "=" * 64
+    print(f"\n{line}\n  Scanarr setup wizard - login (new every time it starts)\n"
+          f"  SETUP LOGIN  user: {LOGIN['user']}  password: {LOGIN['password']}\n{line}\n", flush=True)
+
+
+@asynccontextmanager
+async def _lifespan(_app):
+    show_login()
+    yield
+
+
+app = FastAPI(title="Scanarr setup", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_lifespan)
 STATIC = os.path.join(os.path.dirname(__file__), "static")
+
+
+def _authorized(header):
+    if not header or not header.lower().startswith("basic "):
+        return False
+    try:
+        user, _, pw = base64.b64decode(header[6:].strip()).decode("utf-8").partition(":")
+    except ValueError:
+        return False
+    return hmac.compare_digest(user.encode(), LOGIN["user"].encode()) & hmac.compare_digest(pw.encode(), LOGIN["password"].encode())
+
+
+@app.middleware("http")
+async def require_login(request: Request, call_next):
+    if request.url.path not in OPEN_PATHS and not _authorized(request.headers.get("authorization")):
+        return Response("Login required. The setup wizard's login is in its container log "
+                        "(Docker -> Containers -> scanarr-setup -> Logs).", status_code=401,
+                        headers={"WWW-Authenticate": 'Basic realm="Scanarr setup", charset="UTF-8"'})
+    return await call_next(request)
+
+
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 PROJECT = "scanarr"
 INDEXERS = [  # popular public indexers available in Prowlarr (definition names)
@@ -451,7 +499,7 @@ def _engine_answers(a, kind):
 
 
 # ---------------------------------------------------------------- install job
-JOB = {"running": False, "steps": [], "done": False, "ok": None, "result": None}
+JOB = {"auto_stop_at": None, "running": False, "steps": [], "done": False, "ok": None, "result": None}
 _lock = threading.Lock()
 
 
@@ -503,6 +551,7 @@ def _install(a, kind, mode):
         res = _verify(a, b)
         _step("Connect apps and test", "ok" if res["ok"] else "warn", res["summary"])
         JOB.update(ok=res["ok"], result=res)
+        _auto_stop()
     except Exception as e:
         for s in JOB["steps"]:
             if s["status"] == "run":
@@ -578,7 +627,7 @@ def api_install(a: dict = Body(...)):
         raise HTTPException(400, " ".join(errs))
     if not has_docker():
         raise HTTPException(400, "No Docker access - use 'Copy compose file' instead.")
-    JOB.update(running=True, steps=[], done=False, ok=None, result=None)
+    JOB.update(running=True, steps=[], done=False, ok=None, result=None, auto_stop_at=None)
     threading.Thread(target=_install, args=(a, kind, mode), daemon=True).start()
     return {"ok": True}
 
@@ -606,11 +655,26 @@ def api_uninstall(p: dict = Body(...)):
     return {"ok": True, "removed": removed, "kept": "Your Completed folder (movies, TV, everything downloaded) is never touched."}
 
 
+def _remove_self(delay=2):
+    def later():
+        time.sleep(delay)
+        if JOB.get("running"):          # someone started another install meanwhile: stay
+            return
+        docker("rm", "-f", os.environ.get("HOSTNAME", ""), timeout=60)
+    threading.Thread(target=later, daemon=True).start()
+
+
+def _auto_stop():
+    """After a successful install the wizard removes itself (default: 10 minutes later, so you can still read
+    the last page and save the summary). SETUP_AUTO_STOP_MINUTES=0 keeps it running."""
+    if not AUTO_STOP_MINUTES or not JOB.get("ok"):
+        return
+    JOB["auto_stop_at"] = time.time() + AUTO_STOP_MINUTES * 60
+    _remove_self(AUTO_STOP_MINUTES * 60)
+
+
 @app.post("/api/finish")
 def api_finish():
     """Remove this setup wizard container (the stack keeps running)."""
-    def later():
-        time.sleep(2)
-        docker("rm", "-f", os.environ.get("HOSTNAME", ""), timeout=60)
-    threading.Thread(target=later, daemon=True).start()
+    _remove_self()
     return {"ok": True}

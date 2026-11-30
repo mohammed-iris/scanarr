@@ -1,9 +1,11 @@
 # Starts the Scanarr SETUP WIZARD. Paste this into your Docker UI as a Project/Stack (UGREEN: Docker ->
 # Project -> Create), or run `docker compose up -d` here. Then open http://<this-machine>:9700
+# and log in with the user and password shown in the container's log (new every time it starts).
 #
 # The wizard asks for your folders, login and ports, checks everything, and installs
 # Scanarr + qBittorrent + Prowlarr already connected to each other. You can remove the wizard
-# afterwards (button on its last page) and start it again any time to change settings, update or uninstall.
+# afterwards (button on its last page; it also removes itself 10 minutes after a successful install).
+# Updates install from inside Scanarr; start the wizard again only for a fresh setup, other folders/ports, or to uninstall.
 #
 # It needs the Docker socket to create the containers. Nothing else gets it, except the optional
 # updater you can switch on in the wizard.

@@ -29,6 +29,8 @@ docker run -d --name scanarr-setup -p 9700:9700 --user 0:0 -v /var/run/docker.so
 
 Then open **`http://<that-machine>:9700`** in a browser (for example `http://localhost:9700` on the laptop, or `http://192.168.1.50:9700` for the NAS).
 
+**Wizard login:** the wizard can create and remove containers, so it asks for a login. A new random user and password are made every time it starts and printed in its log: on the NAS, **Docker → Containers → scanarr-setup → Logs** (look for `SETUP LOGIN`); on a computer, `docker logs scanarr-setup`. The Windows one-line setup shows it for you and copies the password. After a successful install the wizard removes itself after 10 minutes (or right away with its button); Scanarr keeps running.
+
 > If your NAS's Docker UI won't let a container use `/var/run/docker.sock`, the wizard still works: at the end it hands you one compose file to paste into **Project → Create** yourself.
 
 ## 2. Answer the wizard
@@ -53,8 +55,9 @@ For best download speed, forward the torrent port (shown under Apps) on your rou
 
 ## Later
 
-- **Change settings, repair, update or uninstall:** start the wizard again (step 1). It finds your installation and offers those options. Uninstall never deletes your Completed folder.
-- **Update from inside Scanarr:** Apps → **Update now** appears when a new version is out (if you allowed updates in the wizard). Your settings are backed up first, and if the new version doesn't start, the old one comes back by itself.
+- **Updates:** from inside Scanarr. Apps → **Update now** appears when a new version is out (if you allowed updates in the wizard, which is the default). Your settings are backed up first, and if the new version doesn't start, the old one comes back by itself.
+- **Most settings** (API keys, indexers, renaming, subtitles, schedule, login) are in Scanarr → Settings.
+- **Different folders or ports, repair, a fresh setup or uninstall:** start the wizard again (step 1). It finds your installation and offers those options. Uninstall never deletes your Completed folder.
 - **Forgot the password:** it's printed at every start in the log of the `scanarr` container (Docker Desktop: Containers → scanarr → Logs; UGREEN: Docker → Container → scanarr → Log). You can also run the wizard → *Change settings* and set a new one.
 
 ## Where things are

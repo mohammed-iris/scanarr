@@ -93,6 +93,18 @@ for ($i = 0; $i -lt 30; $i++) {
 }
 if (-not $up) { Fail "The wizard didn't answer at $url. See: docker logs scanarr-setup" }
 
+# The wizard makes a new random login every time it starts and prints it in its log
+$login = (docker logs scanarr-setup 2>&1 | Select-String "SETUP LOGIN" | Select-Object -Last 1)
+if ($login -and $login.Line -match "user:\s*(\S+)\s+password:\s*(\S+)") {
+    $wizUser, $wizPass = $Matches[1], $Matches[2]
+    Say "`nSetup wizard login (asked by your browser):" Cyan
+    Say "   user:     $wizUser" White
+    Say "   password: $wizPass" White
+    try { Set-Clipboard -Value $wizPass; Say "   (password copied to the clipboard)" DarkGray } catch {}
+} else {
+    Say "`nThe wizard's login is in its log: docker logs scanarr-setup" Yellow
+}
+
 Start-Process $url
 Say "`nDone. The wizard is open at $url - your folders are already filled in." Green
 Say "Finish the steps there. Afterwards Scanarr is at http://localhost:9797`n"
