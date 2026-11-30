@@ -60,11 +60,14 @@ async def http_proxy(name, request: Request, path: str):
             headers[h] = origin + (up_path if h == "referer" else "")
     headers["x-forwarded-prefix"] = prefix
     safe = request.method in ("GET", "HEAD", "OPTIONS")
+    # Send bodies whole, with Content-Length: qBittorrent rejects chunked request bodies (HTTP 400),
+    # which made Save in its Options (and other POSTs) fail through Scanarr.
+    body_bytes = None if safe else await request.body()
     up = None
     for attempt in (1, 2):   # GETs are retried once: a stale pooled connection or an app restart shouldn't show an error
         try:
             up = await _http().send(_http().build_request(request.method, url, headers=headers,
-                                                         content=None if safe else request.stream()), stream=True)
+                                                         content=body_bytes), stream=True)
             break
         except httpx.HTTPError as e:
             log.warning("%s proxy %s %s failed (try %d): %r", name, request.method, up_path, attempt, e)

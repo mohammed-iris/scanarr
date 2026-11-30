@@ -406,3 +406,31 @@ def test_rescan_skips_unchanged_folders(tmp_path, monkeypatch):
     processor.library_scan(cfg)
     assert [c for c in calls if str(c).startswith(str(mv))] == [str(mv / "Film 3 (2001)")]
     assert activity.kv_json("library_stats")["files"] == 51
+
+
+# qBittorrent answers HTTP 400 to chunked request bodies: Save in its Options failed through Scanarr's gateway
+def test_qbit_gateway_sends_bodies_with_content_length(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import auth, main, proxy
+    main._fails.clear()
+    cfg = config.load()
+    cfg["qbit"]["url"] = "http://qbittorrent:9090"
+    config.save(cfg)
+    seen = {}
+
+    def handler(req):
+        seen.update(path=req.url.path, length=req.headers.get("content-length"),
+                    chunked=req.headers.get("transfer-encoding"), body=req.read())
+        if seen["chunked"] or not seen["length"]:   # what qBittorrent does
+            return httpx.Response(400, stream=httpx.ByteStream(b"Bad Request"))
+        return httpx.Response(200, stream=httpx.ByteStream(b"Ok."))
+    monkeypatch.setitem(proxy._client, "c", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    a = auth.ensure(announce=False)
+    c = TestClient(main.app)
+    c.post("/api/login", json={"username": a["username"], "password": a["password"]})
+    body = 'json={"alt_up_limit":20480}'
+    r = c.post("/qbit/api/v2/app/setPreferences", content=body,
+               headers={"Content-Type": "application/x-www-form-urlencoded"})
+    assert r.status_code == 200
+    assert seen["path"] == "/api/v2/app/setPreferences" and seen["chunked"] is None
+    assert seen["length"] == str(len(body)) and seen["body"] == body.encode()
