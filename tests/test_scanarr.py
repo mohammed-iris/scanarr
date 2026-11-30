@@ -104,7 +104,7 @@ def test_categories_mapped():
     from collections import Counter
     from app.indexers import parse_torznab
     c = Counter(r["category"] for r in parse_torznab((FIX / "tpb.xml").read_text(encoding="utf-8"), "tpb"))
-    assert c == {"TV": 38, "Audio": 9, "XXX": 3}
+    assert c == {"TV": 38, "Audio": 9, "Extras": 3}
 
 
 # ---------- Prowlarr discovery, qBit API key, type routing ----------

@@ -478,7 +478,8 @@ def finished_downloads(cfg, live_names, days=30, limit=300):
     except Exception:
         dirs = []
     labels = {v.lower(): k for k, v in [("movies", "Movies"), ("tv", "TV"), ("audio", "Audio"), ("books", "Books"),
-                                        ("software", "Software"), ("games", "Games"), ("xxx", "XXX"), ("other", "Other")]}
+                                        ("software", "Software"), ("games", "Games"), ("xxx", "Extras"), ("other", "Other")]}
+    labels["xxx"] = "xxx"   # history written before 1.2.0
     cutoff = time.time() - days * 86400
     out, seen = [], set()
     for r in activity.recent(3000):
@@ -517,7 +518,7 @@ def folders_view(kind: str = ""):
 @app.get("/api/downloads")
 def downloads():
     cfg = config.load()
-    rev = {v: k for k, v in cfg["categories"].items()}
+    rev = config.categories_rev(cfg)
     qb = _qb()
     try:
         ts, tr = qb.list(), qb.transfer()

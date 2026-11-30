@@ -19,21 +19,21 @@ DEFAULTS = {
     # api_key (qBittorrent 5.2+, Options > Web UI > API Key) or username/password
     "qbit": {"url": "http://qbittorrent:8080", "api_key": "", "username": "", "password": ""},
     # qBittorrent category per download type
-    "categories": {k: k for k in KINDS},
+    "categories": {**{k: k for k in KINDS}, "xxx": "extras"},   # adult downloads use a discreet name everywhere
     # Folders are read from qBittorrent (Options > Downloads):
     #   Default Save Path = Completed, "another path for incomplete torrents" = Temp.
     # Scanarr must see the same paths as qBit (same /data mount in Docker; same drive on Windows).
     # Sub-folders inside "completed"
     "subfolders": {
         "movies": "Movies", "tv": "TV", "audio": "Audio", "books": "Books",
-        "software": "Software", "games": "Games", "xxx": "XXX", "other": "Other",
+        "software": "Software", "games": "Games", "xxx": "Extras", "other": "Other",
         "incoming": "Incoming",   # where qBit puts movie/TV downloads before renaming
         "unsorted": "Unsorted",   # drop files here by hand and Scanarr renames them
     },
     # If qBit reports paths differently from how Scanarr sees them (rarely needed)
     "path_map": {"from": "", "to": ""},
     "movie_folders": True,  # Movies/Title (Year)/Title (Year).mkv vs flat
-    "tidy_names": True,     # XXX and Other get readable names (no format tags); other types keep the release name
+    "tidy_names": True,     # Extras (adult) and Other get readable names (no format tags); other types keep the release name
     "tmdb_api_key": "",
     "opensubtitles": {"api_key": "", "username": "", "password": ""},
     "subtitle_languages": ["en"],
@@ -79,6 +79,14 @@ def _merge(base, override):
     return out
 
 
+def _migrate(d):
+    """Settings saved by older versions: the adult folder was 'XXX' by default; it's 'Extras' now."""
+    sf = d.get("subfolders") or {}
+    if sf.get("xxx") == "XXX":
+        sf["xxx"] = "Extras"
+    return d
+
+
 def load():
     """Fresh copy of the settings (callers may modify it). Cached until settings.json changes."""
     with _lock:
@@ -89,7 +97,7 @@ def load():
         if _cache["mtime"] != (SETTINGS_FILE, mtime):
             try:
                 with open(SETTINGS_FILE, encoding="utf-8") as f:
-                    data = _merge(DEFAULTS, json.load(f))
+                    data = _migrate(_merge(DEFAULTS, json.load(f)))
             except ValueError:  # half-written or hand-edited badly: keep last good copy
                 if _cache["data"] is not None:
                     return copy.deepcopy(_cache["data"])
@@ -113,6 +121,17 @@ def save(data):
 def completed_dir(cfg):
     """cfg["folders"] is filled in from qBittorrent by folders.attach()."""
     return os.path.normpath(cfg["folders"]["completed"])
+
+
+LEGACY_CATEGORIES = {"xxx": "xxx"}   # category used before 1.2.0, still recognised for torrents added back then
+
+
+def categories_rev(cfg):
+    """qBittorrent category -> download type (current names, plus the old 'xxx' one)."""
+    rev = {v: k for k, v in cfg["categories"].items()}
+    for cat, kind in LEGACY_CATEGORIES.items():
+        rev.setdefault(cat, kind)
+    return rev
 
 
 def kind_dir(cfg, kind):

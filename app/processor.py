@@ -314,7 +314,7 @@ TIDY_KINDS = ("xxx", "other")
 
 
 def tidy_rename(label, path, cfg):
-    """Readable name for a finished XXX/Other download (no database): the file, or the folder and its single
+    """Readable name for a finished Extras/Other download (no database): the file, or the folder and its single
     main video. Never overwrites, stays inside Completed, and every step can be undone. Returns the new path."""
     completed = config.completed_dir(cfg)
     tops = {os.path.normcase(os.path.abspath(p)) for p in [completed] + [config.kind_dir(cfg, k) for k in config.KINDS + ["unsorted"]]}
@@ -594,7 +594,7 @@ def _notify(cfg, title, msg, tags):
 
 def kindlabel(k):
     return {"audio": "Audio", "books": "Books", "software": "Software", "games": "Games",
-            "xxx": "XXX", "other": "Other"}.get(k, k)
+            "xxx": "Extras", "other": "Other"}.get(k, k)
 
 
 # ---------------------------------------------------------------- Unsorted drop folder
@@ -835,6 +835,29 @@ def unsorted_due(now=None):
     return _events["unsorted_dirty"] and now - _events["last"] >= STABLE_SECONDS + 5
 
 
+def move_legacy_xxx(cfg):
+    """Before 1.2.0 adult downloads went to Completed/XXX. Move them into the new folder (Extras) once,
+    while the HDD is awake anyway. Never overwrites: anything with a name clash stays where it is."""
+    old, new = os.path.join(config.completed_dir(cfg), "XXX"), config.kind_dir(cfg, "xxx")
+    if os.path.normcase(os.path.abspath(old)) == os.path.normcase(os.path.abspath(new)) or not os.path.isdir(old):
+        return 0
+    moved = 0
+    os.makedirs(new, exist_ok=True)
+    for n in os.listdir(old):
+        src, dst = os.path.join(old, n), os.path.join(new, n)
+        if os.path.exists(dst):
+            continue
+        try:
+            shutil.move(src, dst)
+            moved += 1
+        except OSError as e:
+            log.warning("couldn't move %s: %s", src, e)
+    _cleanup_empty(old)
+    if moved:
+        activity.log("Folder renamed", "completed", new, f"moved {moved} item(s) from XXX to {os.path.basename(new)}")
+    return moved
+
+
 def awake_housekeeping(osub, tmdb, cfg):
     """Everything that needs the HDD but isn't urgent. Runs only when the HDD is already spinning
     (a download just finished), on "Check now", or at the daily time if you chose that."""
@@ -849,6 +872,10 @@ def awake_housekeeping(osub, tmdb, cfg):
         if not watching or time.time() - last_full > 7 * 86400 or not activity.kv_get("library_scan_day"):
             library_scan(cfg)
         activity.kv_set("library_scan_day", today)
+    try:
+        move_legacy_xxx(cfg)
+    except Exception as e:
+        log.warning("moving the old XXX folder: %s", e)
     try:
         folder_index(cfg)          # 8 folder listings: real counts for the Downloads view
     except Exception as e:
@@ -963,7 +990,7 @@ def run_once(cfg, manual=False):
             except Exception as e:
                 log.warning("setup step will retry: %s", e)
             folders.attach(cfg, qb)              # qBit API
-            rev = {v: k for k, v in cfg["categories"].items()}
+            rev = config.categories_rev(cfg)
             torrents = qb.list()                 # qBit API - fetched once, shared by every pass
             try:
                 disk_guard_pass(qb, cfg, torrents)

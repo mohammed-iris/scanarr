@@ -42,7 +42,7 @@ def matches(r, f):
         return False
     if r.get("seeders", 0) < int(f.get("min_seeds") or 0):
         return False
-    if f.get("hidden_cats") and r.get("category") in f["hidden_cats"]:
+    if f.get("hidden_cats") and r.get("category") in [("Extras" if c == "XXX" else c) for c in f["hidden_cats"]]:
         return False
     words = (f.get("must") or "").lower().split()
     return all(w in r["title"].lower() for w in words)

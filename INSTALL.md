@@ -67,7 +67,7 @@ Config/
 Temp/                    unfinished downloads
 Completed/
   Movies/  TV/           clean names + subtitles
-  Audio/ Books/ Software/ Games/ XXX/ Other/
+  Audio/ Books/ Software/ Games/ Extras/ Other/
   Unsorted/              drop files here by hand; Scanarr renames them too
 ```
 

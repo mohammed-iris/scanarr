@@ -4,7 +4,7 @@ One search box for every indexer in Prowlarr: movies, TV, music, software, books
 
 - **Movies and TV** get subtitles and a clean name, with no artwork or metadata files:
   `Movies/Inception (2010)/Inception (2010).mkv` + `.en.srt`, and `TV/Breaking Bad/Season 01/Breaking Bad S01E01.mkv` + `.en.srt`
-- **Everything else** lands in its own folder with the original name: `Audio/`, `Books/`, `Software/`, `Games/`, `XXX/`, `Other/`
+- **Everything else** lands in its own folder with the original name: `Audio/`, `Books/`, `Software/`, `Games/`, `Extras/` (adult), `Other/`
 - **No seeding.** Finished torrents are removed from qBittorrent and the files are kept.
 
 ## Install
@@ -25,7 +25,7 @@ Temp/                         <- unfinished downloads (SSD)
 Completed/                    <- finished files (HDD); Scanarr renames them here
   Incoming/                   <- raw movie/TV downloads waiting to be renamed
   Movies/  TV/                <- clean names + subtitles
-  Audio/ Books/ Software/ Games/ XXX/ Other/
+  Audio/ Books/ Software/ Games/ Extras/ Other/
   Unsorted/                   <- drop files here by hand; Scanarr renames them too
 ```
 
@@ -58,10 +58,11 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 
 ## Extras
 
-- **Readable names for XXX and Other:** format tags are dropped when a download finishes: `Studio.2023.Title.XXX.1080p.HEVC.x265-GRP` becomes `Studio - Title (2023)`, dates like `24.11.05` become `(2024-11-05)`. No database needed, every rename can be undone, and it can be turned off in Settings → Folders & Renaming.
+- **Extras:** adult downloads use the discreet name *Extras* everywhere: the folder, the qBittorrent category and the app's labels. Downloads saved in an old `XXX` folder are moved into it once.
+- **Readable names for Extras and Other:** format tags are dropped when a download finishes: `Studio.2023.Title.XXX.1080p.HEVC.x265-GRP` becomes `Studio - Title (2023)`, dates like `24.11.05` become `(2024-11-05)`. No database needed, every rename can be undone, and it can be turned off in Settings → Folders & Renaming.
 - **Filters you can see:** active filters show as chips above the results (✕ removes one, *Reset all* clears them), and the filters panel can be hidden with ☰ Filters. On a phone they open as a drawer.
 - **Language filter:** English, Malayalam, Tamil, Hindi, Telugu and more, read from the release name.
-- **Downloads shows your real folders:** Movies, TV, XXX and the rest with what's actually in them (counted while the HDD is awake after a download, so it's never woken just to count). Finished downloads stay listed under *Completed* with their new name, even after they're removed from qBittorrent. No seeding states or ratios, since nothing seeds.
+- **Downloads shows your real folders:** Movies, TV, Extras and the rest with what's actually in them (counted while the HDD is awake after a download, so it's never woken just to count). Finished downloads stay listed under *Completed* with their new name, even after they're removed from qBittorrent. No seeding states or ratios, since nothing seeds.
 - **One row per release:** the same torrent found by several indexers is shown once, with `+2` and the indexer names.
 - **Quality** is read from the release name (2160p / 1080p / 720p, otherwise "SD / ?"); ⚠ small catches files far too small for what they claim.
 - **Junk filter:** CAM, TS and screener releases are hidden by default. Results that are far too small for their claimed quality get a ⚠ flag (hide them too if you like).
@@ -82,7 +83,7 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 
 ## Using it
 
-- **Search:** press `/`, type, hit Enter. Filter by category (XXX hidden by default), quality, seeders or indexer. `↑ ↓` selects, and `Enter` or double-click downloads. The details panel shows the final name, warns if you **already have it**, and lets you change the type.
+- **Search:** press `/`, type, hit Enter. Filter by category (Extras hidden by default), quality, seeders or indexer. `↑ ↓` selects, and `Enter` or double-click downloads. The details panel shows the final name, warns if you **already have it**, and lets you change the type.
 - **Downloads:** pause, resume, recheck and remove (optionally with files). Ctrl- or Shift-click selects several, Ctrl+A selects all, `Del` removes.
 - **Needs review:** anything Scanarr isn't sure about. Fix the name and approve. Nothing is touched until you do.
 - **Renamed:** every rename, each with **Undo**.

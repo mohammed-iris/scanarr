@@ -398,7 +398,7 @@ XREV = {"xxx": "xxx", "other": "other", "audio": "audio"}
 
 
 def test_xxx_folder_gets_tidy_name_and_undo(tmp_path):
-    d = tmp_path / "completed/XXX"
+    d = tmp_path / "completed/Extras"
     name = "Ersties.2023.Oral.Sex.Workshop.3.Action.1.XXX.1080p.HEVC.x265.PRT[XvX]"
     mk(d / name / f"{name}.mp4", 300 * MB)
     mk(d / name / "cover.jpg", 1000)
@@ -415,7 +415,7 @@ def test_xxx_folder_gets_tidy_name_and_undo(tmp_path):
 
 
 def test_xxx_single_file_and_audio_untouched(tmp_path):
-    d = tmp_path / "completed/XXX"
+    d = tmp_path / "completed/Extras"
     mk(d / "PureTaboo.26.11.24.Some.Girl.XXX.720p.HEVC.x265.PRT.mkv", 200 * MB)
     a = tmp_path / "completed/Audio"
     mk(a / "Artist.-.Album.2020.FLAC/01.flac", 30 * MB)
@@ -432,7 +432,7 @@ def test_xxx_single_file_and_audio_untouched(tmp_path):
 
 
 def test_tidy_never_renames_category_folder(tmp_path):
-    d = tmp_path / "completed/XXX"
+    d = tmp_path / "completed/Extras"
     mk(d / "a.mkv", 200 * MB)
     cfg = cfg_for(FakeQB(tmp_path))
     assert processor.tidy_rename("x", str(d), cfg) is None and (d / "a.mkv").exists()
@@ -440,7 +440,7 @@ def test_tidy_never_renames_category_folder(tmp_path):
 
 def test_folder_index_and_finished_history(tmp_path):
     from app import main
-    d = tmp_path / "completed/XXX"
+    d = tmp_path / "completed/Extras"
     name = "Studio.2023.Some.Title.XXX.1080p.HEVC.x265-GRP"
     mk(d / f"{name}.mkv", 200 * MB)
     mk(tmp_path / "completed/Movies/Inception (2010)/Inception (2010).mkv", 200 * MB)
@@ -455,3 +455,26 @@ def test_folder_index_and_finished_history(tmp_path):
     assert [i["name"] for i in fi["movies"]["items"]] == ["Inception (2010)"]
     done = main.finished_downloads(cfg, set())
     assert done and done[0]["name"] == name and done[0]["kind"] == "xxx" and done[0]["finished"]
+
+
+def test_extras_is_the_adult_folder_and_old_xxx_moves(tmp_path):
+    cfg = cfg_for(FakeQB(tmp_path))
+    assert config.kind_dir(cfg, "xxx") == str(tmp_path / "completed" / "Extras")
+    assert cfg["categories"]["xxx"] == "extras"
+    rev = config.categories_rev(cfg)
+    assert rev["extras"] == "xxx" and rev["xxx"] == "xxx"        # torrents added before 1.2.0 still handled
+    mk(tmp_path / "completed/XXX/Old Thing.mkv", 10 * MB)
+    mk(tmp_path / "completed/Extras/Clash.mkv", 10 * MB)
+    mk(tmp_path / "completed/XXX/Clash.mkv", 10 * MB)
+    assert processor.move_legacy_xxx(cfg) == 1
+    assert (tmp_path / "completed/Extras/Old Thing.mkv").exists()
+    assert (tmp_path / "completed/XXX/Clash.mkv").exists()           # never overwritten
+
+
+def test_old_settings_migrate_to_extras(tmp_path):
+    import json
+    os.makedirs(config.CONFIG_DIR, exist_ok=True)
+    with open(config.SETTINGS_FILE, "w") as f:
+        json.dump({"subfolders": {"xxx": "XXX"}, "categories": {"xxx": "xxx"}}, f)
+    c = config.load()
+    assert c["subfolders"]["xxx"] == "Extras" and c["categories"]["xxx"] == "xxx"   # category kept for running torrents

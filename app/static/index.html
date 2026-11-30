@@ -249,7 +249,7 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
     <form id="cmd" autocomplete="off">
       <svg class="i" style="width:15px;height:15px;color:var(--dim)" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>
       <input id="q" placeholder="Search all indexers…  (Inception 2010, Tracker S04E01)">
-      <select id="cat" title="Search in category"><option value="all">All</option><option value="movies">Movies</option><option value="tv">TV</option><option value="audio">Audio</option><option value="books">Books</option><option value="pc">PC</option><option value="console">Console</option><option value="xxx">XXX</option><option value="other">Other</option></select>
+      <select id="cat" title="Search in category"><option value="all">All</option><option value="movies">Movies</option><option value="tv">TV</option><option value="audio">Audio</option><option value="books">Books</option><option value="pc">PC</option><option value="console">Console</option><option value="xxx">Extras</option><option value="other">Other</option></select>
       <kbd>/</kbd>
     </form>
     <button id="madd" class="monly" onclick="openAdd()" title="Add torrent" aria-label="Add torrent">+</button>
@@ -382,7 +382,7 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
             <table class="kinds"><thead><tr><th>Type</th><th>qBittorrent category</th><th>Folder inside Completed</th></tr></thead><tbody id="kindrows"></tbody></table></div>
           <div class="set"><div class="t">Torrents added directly in qBittorrent</div><div class="d">Rename finished movies/episodes from those too (type guessed from the file name). Anything else is left where qBit saved it.</div>
             <select data-p="process_external" data-bool><option value="true">Handle them too</option><option value="false">Ignore them</option></select></div>
-          <div class="set"><div class="t">Readable names for XXX and Other</div><div class="d">When a download finishes, drop the format tags: <code>Studio.2023.Title.XXX.1080p.HEVC.x265-GRP</code> becomes <code>Studio - Title (2023)</code>. Every rename can be undone.</div><select data-p="tidy_names" data-bool><option value="true">On</option><option value="false">Off - keep the release name</option></select></div>
+          <div class="set"><div class="t">Readable names for Extras and Other</div><div class="d">When a download finishes, drop the format tags: <code>Studio.2023.Title.XXX.1080p.HEVC.x265-GRP</code> becomes <code>Studio - Title (2023)</code>. Every rename can be undone.</div><select data-p="tidy_names" data-bool><option value="true">On</option><option value="false">Off - keep the release name</option></select></div>
           <div class="set"><div class="t">Movie folder layout</div><select data-p="movie_folders" data-bool><option value="true">Movies/Title (Year)/Title (Year).mkv</option><option value="false">Movies/Title (Year).mkv</option></select></div>
           <div class="set"><div class="t">TMDb API key</div><div class="d">Free at themoviedb.org. Confirms the title and year — no artwork or metadata is saved. Without it, unclear names go to Needs review more often.</div><div style="display:flex;gap:8px;max-width:620px;align-items:center"><input data-p="tmdb_api_key" type="password"><button class="btn sec2 xs" id="testtmdb" style="white-space:nowrap">Test key</button></div><div id="tmdbres" class="d" style="margin-top:4px"></div></div>
           <div class="set"><div class="t">Path map <span>· optional</span></div><div class="d">Only if qBittorrent sees the folders under different paths than Scanarr (e.g. qBit in Docker, Scanarr on Windows).</div>
@@ -493,7 +493,7 @@ const ago=iso=>{if(!iso)return'—';const s=(Date.now()-new Date(iso))/1e3;if(s<
 const eta=s=>!s||s>=8640000?'∞':s<60?s+'s':s<3600?(s/60|0)+'m':s<86400?(s/3600|0)+'h '+((s%3600)/60|0)+'m':(s/86400|0)+'d';
 const quality=t=>/2160p|4k|uhd/i.test(t)?'2160p':/1080p/i.test(t)?'1080p':/720p/i.test(t)?'720p':'SD';
 const qtag=q=>q==='SD'?'':`<span class="tag ${q==='2160p'?'q4k':q==='1080p'?'q1080':'q720'}">${q}</span>`;
-const KINDS=[['movies','Movies'],['tv','TV'],['audio','Audio'],['books','Books'],['software','Software'],['games','Games'],['xxx','XXX'],['other','Other']];
+const KINDS=[['movies','Movies'],['tv','TV'],['audio','Audio'],['books','Books'],['software','Software'],['games','Games'],['xxx','Extras'],['other','Other']];
 const kindLabel=k=>(KINDS.find(x=>x[0]===k)||[,k])[1];
 const renamed=k=>k==='movies'||k==='tv';
 
@@ -572,8 +572,8 @@ $('#sidetoggle').onclick=()=>{const off=document.body.classList.toggle('noside')
 function setCat(c){$('#cat').value=c;drawSide();if($('#q').value.trim())$('#cmd').requestSubmit()}
 function toggleQ(q){F.q.has(q)?F.q.delete(q):F.q.add(q);render();drawSide()}
 function toggleIdx(n){F.idx.has(n)?F.idx.delete(n):F.idx.add(n);render();drawSide()}
-const CATLIST=['Movies','TV','Audio','Books','PC','Console','XXX','Other'];
-let hiddenCats=new Set(['XXX']);try{const h=localStorage.getItem('scanarr.hiddenCats');if(h)hiddenCats=new Set(JSON.parse(h))}catch{}
+const CATLIST=['Movies','TV','Audio','Books','PC','Console','Extras','Other'];
+let hiddenCats=new Set(['Extras']);try{const h=localStorage.getItem('scanarr.hiddenCats');if(h)hiddenCats=new Set(JSON.parse(h).map(c=>c==='XXX'?'Extras':c))}catch{}
 function toggleCat(c){hiddenCats.has(c)?hiddenCats.delete(c):hiddenCats.add(c);try{localStorage.setItem('scanarr.hiddenCats',JSON.stringify([...hiddenCats]))}catch{};render();drawSide()}
 function catCounts(){const c={};rows.forEach(r=>c[r.category]=(c[r.category]||0)+1);
   return CATLIST.filter(k=>!rows.length||c[k]).map(k=>`<label class="li"><input type="checkbox" ${hiddenCats.has(k)?'':'checked'} onchange="toggleCat('${k}')">${k}${rows.length?`<span class="n">${c[k]||0}</span>`:''}</label>`).join('')}
