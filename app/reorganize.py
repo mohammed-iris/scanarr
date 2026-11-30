@@ -13,7 +13,7 @@ import shutil
 import threading
 import time
 
-from . import activity, config, naming, processor
+from . import activity, config, processor
 
 log = logging.getLogger("scanarr.reorganize")
 
