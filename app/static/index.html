@@ -239,6 +239,7 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
   .mbox{width:calc(100vw - 32px)}
   .empty{padding:30px 16px}.keys{display:none}
 }
+a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
 </style>
 </head>
 <body>
@@ -523,7 +524,7 @@ const sidebars={
   review:()=>`<div class="sh">Needs review</div>${sec('Why',`<div class="sidenote">Unclear names, no TMDb match, or the target already exists. Nothing is touched until you approve.</div>`)}`,
   renamed:()=>`<div class="sh">Renamed</div>${sec('Show',[['all','All'],['active','Current'],['undone','Undone']].map(([s,l])=>`<div class="li ${N.f===s?'on':''}" onclick="N.f='${s}';renderRen();drawSide()">${l}<span class="n">${s==='all'?N.rows.length:N.rows.filter(r=>s==='undone'?r.undone:!r.undone).length}</span></div>`).join(''))}`,
   watch:()=>`<div class="sh">Watchlist</div>${sec('How it works',`<div class="sidenote">Search for something, set the filters (quality, junk), then press <b>☆ Watch this search</b>. Scanarr re-checks it every ${S?.watch_hours||12} h and lists new releases here${S?.ntfy_url?' and on your phone':''}.</div>`)}`,
-  apps:()=>`<div class="sh">Apps</div>${sec('Open',`<div class="li" onclick="APPS?.qbit?.open&&window.open(APPS.qbit.open)">qBittorrent</div><div class="li" onclick="APPS?.prowlarr?.open&&window.open(APPS.prowlarr.open)">Prowlarr</div>`)}`,
+  apps:()=>`<div class="sh">Apps</div>${sec('Open',`<div class="li" onclick="APPS?.qbit?.open&&window.open(APPS.qbit.open)">qBittorrent</div><div class="li" onclick="APPS?.prowlarr?.open&&window.open(APPS.prowlarr.open)">Prowlarr</div>`)}${sec('Scanarr',`<div class="li" onclick="document.getElementById('about')?.scrollIntoView({behavior:'smooth'})">About</div>`)}`,
   log:()=>`<div class="sh">Log</div>${sec('Show',['all','renamed','completed','review','subtitles','blocked','dead','error','undone'].map(s=>`<div class="li ${A.f===s?'on':''}" onclick="A.f='${s}';renderAct();drawSide()">${s[0].toUpperCase()+s.slice(1)}<span class="n">${s==='all'?A.rows.length:A.rows.filter(r=>r.status===s).length}</span></div>`).join(''))}`,
   settings:()=>`<div class="sh">Settings</div>${sec('Sections',[['s-indexers','Prowlarr'],['s-qbit','qBittorrent'],['s-qbopts','qBittorrent options'],['s-library','Folders & Renaming'],['s-subs','Subtitles'],['s-safety','Safety & Cleanup'],['s-schedule','Schedule'],['s-notify','Notifications'],['s-phone','Phone & magnets'],['s-backup','Backup'],['s-login','Login']].map(([id,l])=>`<div class="li" onclick="document.getElementById('${id}').scrollIntoView({behavior:'smooth'})">${l}</div>`).join(''))}`,
 };
@@ -981,6 +982,20 @@ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&(e.key==='k'|
 let APPS=null;
 const pill=(ok,t)=>`<span class="${ok?'ok':'bad'}">${ok?'●':'✕'} ${esc(t)}</span>`;
 async function loadApps(refresh){try{APPS=await api('/api/apps'+(refresh?'?refresh=1':''))}catch(e){$('#appsbox').innerHTML=`<div class="bad">${esc(e.message)}</div>`;return}renderApps()}
+function aboutCard(a){const repo=`https://github.com/${a.scanarr.repo||'mohammed-iris/scanarr'}`;
+  const credit=(n,u,d)=>`<div style="font-size:12px;margin-top:3px"><a class="lnk" href="${u}" target="_blank" rel="noopener">${n}</a> <span class="dim">- ${d}</span></div>`;
+  return `<div class="card" id="about"><div class="ct"><b>About Scanarr</b><span class="dim">version ${esc(a.scanarr.version)}</span></div>
+    <div style="font-size:12px;margin-top:6px">One search for every indexer, then clean names, subtitles and tidy folders.</div>
+    <div style="font-size:12px;margin-top:6px">© 2026 Mohammed Iris · Open source under the <a class="lnk" href="${repo}/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a></div>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><a class="btn sec2 xs" href="${repo}" target="_blank" rel="noopener" style="text-decoration:none">GitHub ↗</a><a class="btn sec2 xs" href="${repo}/releases" target="_blank" rel="noopener" style="text-decoration:none">Release notes ↗</a><a class="btn sec2 xs" href="${repo}/issues" target="_blank" rel="noopener" style="text-decoration:none">Report a problem ↗</a></div>
+    <div style="margin-top:10px"><b style="font-size:12px">Built with</b>
+    ${credit('qBittorrent','https://www.qbittorrent.org','downloads (GPL-2.0)')}
+    ${credit('Prowlarr','https://prowlarr.com','indexer search (GPL-3.0)')}
+    ${credit('FlareSolverr','https://github.com/FlareSolverr/FlareSolverr','Cloudflare pages (MIT)')}
+    ${credit('OpenSubtitles','https://www.opensubtitles.com','subtitles')}
+    ${credit('TMDB','https://www.themoviedb.org','movie and TV details')}
+    ${credit('FastAPI','https://fastapi.tiangolo.com','web server (MIT)')}</div>
+    <div class="dim" style="font-size:11px;margin-top:8px">This product uses the TMDB API but is not endorsed or certified by TMDB. Scanarr is not affiliated with qBittorrent, Prowlarr or OpenSubtitles.</div></div>`}
 function renderApps(){const a=APPS,u=a.update,q=a.qbit,p=a.prowlarr;
   const conn={connected:['ok','Reachable from the internet - best speed'],firewalled:['warn',`Not reachable from outside: downloads still work, but slower. Forward port ${q.torrent_port||'(your torrent port)'} (TCP+UDP) on your router to this machine.`],disconnected:['bad','No internet connection']}[q.connection]||null;
   const rep=a.setup?Object.entries(a.setup.report||{}).filter(([k])=>k!=='done').map(([k,v])=>`<div class="${v.ok?'ok':'warn'}" style="font-size:12px">${v.ok?'✓':'⚠'} ${esc(k)}: ${esc(v.msg)}</div>`).join(''):'';
@@ -1004,7 +1019,8 @@ function renderApps(){const a=APPS,u=a.update,q=a.qbit,p=a.prowlarr;
     ${a.setup?`<div style="margin-top:8px"><b style="font-size:12px">Setup</b> ${a.setup.done?'<span class="ok" style="font-size:12px">✓ complete</span>':'<span class="warn" style="font-size:12px">⏳ still finishing - retries by itself</span>'}${rep}</div>`:''}</div>
   <div class="card"><div class="ct"><b>Open on your phone</b></div><div style="display:flex;gap:16px;align-items:center;margin-top:8px;flex-wrap:wrap">
     <div id="appqr" style="background:#fff;padding:8px;border-radius:6px;line-height:0"></div>
-    <div class="dim" style="font-size:12px">${local?'You opened Scanarr as <b>localhost</b>, which only works on this machine. Open it with this computer\'s network address (e.g. http://192.168.1.20:'+esc(location.port)+') and the code here will work on your phone.':`Scan with the camera (same Wi-Fi): <b>${esc(url)}</b><br>Then browser menu → <i>Add to Home screen</i> for an app icon.`}</div></div></div>`;
+    <div class="dim" style="font-size:12px">${local?'You opened Scanarr as <b>localhost</b>, which only works on this machine. Open it with this computer\'s network address (e.g. http://192.168.1.20:'+esc(location.port)+') and the code here will work on your phone.':`Scan with the camera (same Wi-Fi): <b>${esc(url)}</b><br>Then browser menu → <i>Add to Home screen</i> for an app icon.`}</div></div></div>
+  ${aboutCard(a)}`;
   if(!local&&typeof qrcode!=='undefined'){const g=qrcode(0,'M');g.addData(url);g.make();$('#appqr').innerHTML=g.createSvgTag({cellSize:4,margin:0})}else $('#appqr').hidden=true;
   $('#upbadge').hidden=!u.available;drawSide()}
 async function doUpdate(v){if(!confirm(`Update Scanarr to ${v}? Downloads continue in qBittorrent; Scanarr is unavailable for a minute.`))return;

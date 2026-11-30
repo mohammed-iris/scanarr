@@ -691,7 +691,7 @@ def setup_status():
 async def apps(request: Request, refresh: bool = False):
     """Apps panel: qBittorrent/Prowlarr (opened through Scanarr), Jellyfin, versions, setup report, updates."""
     from . import bootstrap, fswatch, updates
-    from .version import __version__
+    from .version import REPO, __version__
     cfg = config.load()
     st = cfg.get("stack") or {}
     host = request.url.hostname or "localhost"
@@ -734,7 +734,7 @@ async def apps(request: Request, refresh: bool = False):
 
     q, pr, fs = await asyncio.gather(asyncio.to_thread(qbit_part), prowlarr_part(), flaresolverr_part())
     out = {
-        "scanarr": {"version": __version__, "managed": bool(st.get("managed"))},
+        "scanarr": {"version": __version__, "repo": REPO, "managed": bool(st.get("managed"))},
         "qbit": {**q, "open": "/qbit/" if "qbit" in tg else None, "torrent_port": st.get("torrent_port")},
         "prowlarr": {**pr, "open": "/prowlarr/" if "prowlarr" in tg else None},
         "flaresolverr": ({**fs, "wired": (bootstrap.report().get("flaresolverr") or {})} if fs else None),

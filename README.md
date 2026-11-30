@@ -132,3 +132,20 @@ python -m app setup                           # setup wizard on :9700 (needs Doc
 pytest -q
 cd android && ./gradlew assembleRelease    # Android app (needs the Android SDK and JDK 17)
 ```
+
+## About
+
+Scanarr is made by **Mohammed Iris** and is open source under the [MIT License](LICENSE). In the app, **Apps → About** shows the version, links and credits.
+
+### Credits
+
+Scanarr sets up and talks to these projects; each keeps its own license:
+
+- [qBittorrent](https://www.qbittorrent.org): downloads (GPL-2.0)
+- [Prowlarr](https://prowlarr.com): indexer search (GPL-3.0)
+- [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr): Cloudflare pages (MIT)
+- [OpenSubtitles](https://www.opensubtitles.com): subtitles
+- [TMDB](https://www.themoviedb.org): movie and TV details
+- [FastAPI](https://fastapi.tiangolo.com): web server (MIT)
+
+This product uses the TMDB API but is not endorsed or certified by TMDB. Scanarr is not affiliated with qBittorrent, Prowlarr or OpenSubtitles.
