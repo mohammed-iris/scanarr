@@ -781,6 +781,26 @@ def process_now():
     return {"ok": True}
 
 
+# ---------------- re-organize library (preview, then apply) ----------------
+@app.get("/api/reorganize")
+def reorganize_status():
+    from . import reorganize
+    return reorganize.status()
+
+
+@app.post("/api/reorganize/{phase}")
+def reorganize_start(phase: str):
+    from . import reorganize
+    if phase not in ("preview", "apply"):
+        raise HTTPException(404, "unknown step")
+    try:
+        if not reorganize.start(phase, config.load()):
+            raise HTTPException(409, "Re-organize is already running.")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
 # ---------------- health (status bar) ----------------
 _health_cache = {"ts": 0, "val": None}
 _disk_cache = {"ts": 0, "key": None, "val": None}  # free-space checks every 10 min, not every poll

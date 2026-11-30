@@ -379,12 +379,15 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
           <div class="set"><div class="t">Folders <span>· read from qBittorrent</span></div>
             <div class="d">Set them in qBittorrent → Options → Downloads: <b>Default Save Path</b> = Completed, <b>Use another path for incomplete torrents</b> = Temp. Point them at local folders for testing or NAS folders later — nothing changes here.</div>
             <div class="kv" id="fldinfo" style="max-width:700px"><div class="k">Completed</div><div class="v dim">click Test connection above</div></div></div>
-          <div class="set"><div class="t">Download types</div><div class="d">Type is picked from the indexer's category. <b>Movies</b> and <b>TV</b> download to <code>Incoming</code>, then get subtitles and a clean name (<span class="clean">Title (Year).mkv</span>, <span class="clean">Show S01E01.mkv</span>). Other types go straight to their folder with the original name. Drop files into <code>Unsorted</code> by hand and they're renamed too.</div>
+          <div class="set"><div class="t">Download types</div><div class="d">Type is picked from the indexer's category. <b>Movies</b> and <b>TV</b> download to <code>Incoming</code>, then get subtitles and a clean name (<span class="clean">Title (Year).mkv</span>, <span class="clean">Show S01E01 - Episode Title.mkv</span>). Other types go straight to their folder with the original name. Drop files into <code>Unsorted</code> by hand and they're renamed too.</div>
             <table class="kinds"><thead><tr><th>Type</th><th>qBittorrent category</th><th>Folder inside Completed</th></tr></thead><tbody id="kindrows"></tbody></table></div>
           <div class="set"><div class="t">Torrents added directly in qBittorrent</div><div class="d">Rename finished movies/episodes from those too (type guessed from the file name). Anything else is left where qBit saved it.</div>
             <select data-p="process_external" data-bool><option value="true">Handle them too</option><option value="false">Ignore them</option></select></div>
           <div class="set"><div class="t">Readable names for Extras and Other</div><div class="d">When a download finishes, drop the format tags: <code>Studio.2023.Title.XXX.1080p.HEVC.x265-GRP</code> becomes <code>Studio - Title (2023)</code>. Every rename can be undone.</div><select data-p="tidy_names" data-bool><option value="true">On</option><option value="false">Off - keep the release name</option></select></div>
           <div class="set"><div class="t">Movie folder layout</div><select data-p="movie_folders" data-bool><option value="true">Movies/Title (Year)/Title (Year).mkv</option><option value="false">Movies/Title (Year).mkv</option></select></div>
+          <div class="set"><div class="t">Re-organize library</div><div class="d">Give files already in <b>Movies</b> and <b>TV</b> the same clean names as new downloads, e.g. add episode titles to older episodes, or tidy files you copied in by hand. <b>Preview</b> first: nothing changes until you press Apply. Files Scanarr isn't sure about are left alone, and every rename can be undone in Renamed. Reads the whole library, so it wakes the HDD.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec2" id="reorgprev">Preview changes</button><button class="btn" id="reorgapply" hidden>Apply</button></div>
+            <div id="reorgbox" style="margin-top:8px;max-width:900px"></div></div>
           <div class="set"><div class="t">TMDb API key</div><div class="d">Free at themoviedb.org. Confirms the title and year — no artwork or metadata is saved. Without it, unclear names go to Needs review more often.</div><div style="display:flex;gap:8px;max-width:620px;align-items:center"><input data-p="tmdb_api_key" type="password"><button class="btn sec2 xs" id="testtmdb" style="white-space:nowrap">Test key</button></div><div id="tmdbres" class="d" style="margin-top:4px"></div></div>
           <div class="set"><div class="t">Path map <span>· optional</span></div><div class="d">Only if qBittorrent sees the folders under different paths than Scanarr (e.g. qBit in Docker, Scanarr on Windows).</div>
             <div style="display:flex;gap:8px;max-width:520px"><input data-p="path_map.from" placeholder="qBittorrent path"><input data-p="path_map.to" placeholder="Scanarr path"></div></div>
@@ -826,7 +829,7 @@ async function loadHealthTable(){try{const d=await api('/api/indexer-health');
     ||'<tr><td colspan="5" class="dim">No indexers yet.</td></tr>';
   const cf=d.indexers.filter(x=>x.cloudflare).map(x=>x.name);
   $('#ihcf').innerHTML=cf.length?`<div class="warn" style="font-size:12px;margin-top:6px">⚠ ${esc(cf.join(', '))}: blocked by Cloudflare. ${d.flaresolverr?'FlareSolverr is set up; if this continues, FlareSolverr may need an update (Apps → Check for updates).':d.managed?'Run the setup wizard again and tick <b>FlareSolverr</b> under Extras.':'Add FlareSolverr to Prowlarr (Settings → Indexers → Indexer proxies) and give these indexers its tag.'}</div>`:''}catch{}}
-async function loadSettings(){loadQbOpts();S=await api('/api/settings');renderKinds();loadHealthTable();api('/api/health').then(h=>showFolders(h.folders,h.qbit?.msg)).catch(()=>{});$$('[data-p]').forEach(el=>{let v=getP(S,el.dataset.p);if(Array.isArray(v))v=v.join(', ');el.value=String(v??'')});renderIdx();pollHealth(true)}
+async function loadSettings(){loadQbOpts();reorgPoll();S=await api('/api/settings');renderKinds();loadHealthTable();api('/api/health').then(h=>showFolders(h.folders,h.qbit?.msg)).catch(()=>{});$$('[data-p]').forEach(el=>{let v=getP(S,el.dataset.p);if(Array.isArray(v))v=v.join(', ');el.value=String(v??'')});renderIdx();pollHealth(true)}
 function renderIdx(){$('#idxlist').innerHTML=S.indexers.map((x,i)=>`<div class="idxrow">
   <input value="${esc(x.name)}" placeholder="Name" oninput="S.indexers[${i}].name=this.value">
   <input value="${esc(x.url)}" placeholder="http://host:port/api" oninput="S.indexers[${i}].url=this.value">
@@ -847,6 +850,22 @@ function showFolders(f,warn){$('#fldinfo').innerHTML=f?`<div class="k">Completed
 $('#testqb').onclick=async()=>{await saveSettings(true);try{const d=await api('/api/test/qbit',{method:'POST'});$('#qbres').innerHTML=`<span class="ok">Connected — qBittorrent ${esc(d.version)}</span>`+(d.warning?` <span class="warn">${esc(d.warning)}</span>`:'');showFolders(d.folders,d.warning);pollStatus();pollHealth(true)}catch(e){$('#qbres').innerHTML=`<span class="bad">${esc(e.message)}</span>`}};
 
 $('#testntfy').onclick=async()=>{await saveSettings(true);try{await api('/api/test/notify',{method:'POST'});toast('Test notification sent','ok')}catch(e){toast(e.message,'bad')}};
+function reorgRender(j){const b=$('#reorgbox'),ap=$('#reorgapply'),pv=$('#reorgprev');if(!b)return;
+  const run=j.state==='running';pv.disabled=run;ap.disabled=run;
+  if(run){b.innerHTML=`<div class="dim" style="font-size:12px">${j.phase==='apply'?'Renaming':'Checking'} ${j.done.toLocaleString()} of ${(j.total||0).toLocaleString()}… <span title="${esc(j.item)}">${esc(j.item)}</span></div>`;ap.hidden=true;return}
+  if(j.state==='error'){b.innerHTML=`<div class="bad">${esc(j.error)}</div>`;ap.hidden=true;return}
+  if(j.state!=='done'){b.innerHTML='';ap.hidden=true;return}
+  const row=(x,y)=>`<div style="font-size:12px;padding:2px 0;border-bottom:1px solid var(--line)"><span class="dim">${esc(x)}</span><br>→ <span class="clean">${esc(y)}</span></div>`;
+  const skip=j.skipped.length?`<details style="margin-top:6px"><summary class="dim" style="font-size:12px;cursor:pointer">${j.skipped.length} left alone (not sure)</summary>${j.skipped.map(x=>`<div style="font-size:12px" class="dim">${esc(x.path)} - ${esc(x.why)}</div>`).join('')}</details>`:'';
+  if(j.phase==='apply'){b.innerHTML=`<div class="ok" style="font-size:12px">✓ Renamed ${j.applied}. Undo any of them in Renamed.</div>${j.failed.length?`<div class="warn" style="font-size:12px;margin-top:4px">${j.failed.length} not renamed:</div>${j.failed.map(x=>`<div class="dim" style="font-size:12px">${esc(x.path)} - ${esc(x.why)}</div>`).join('')}`:''}`;ap.hidden=true;return}
+  const n=j.changes.length;
+  b.innerHTML=`<div style="font-size:12px;margin-bottom:6px">${n?`<b>${n}</b> file${n>1?'s':''} would be renamed`:'<span class="ok">✓ Everything already has a clean name</span>'} <span class="dim">· ${j.unchanged.toLocaleString()} already fine</span></div>
+    ${n?`<div style="max-height:320px;overflow:auto">${j.changes.map(c=>row(c.from,c.to)).join('')}</div>`:''}${skip}`;
+  ap.hidden=!n;ap.textContent=`Apply ${n} rename${n>1?'s':''}`}
+async function reorgPoll(){let j;try{j=await api('/api/reorganize')}catch{return}reorgRender(j);if(j.state==='running')setTimeout(reorgPoll,1500);else if(j.phase==='apply'&&j.state==='done')loadRen()}
+async function reorgStart(phase){try{await api('/api/reorganize/'+phase,{method:'POST'})}catch(e){toast(e.message,'bad');return}setTimeout(reorgPoll,300)}
+$('#reorgprev').onclick=()=>reorgStart('preview');
+$('#reorgapply').onclick=()=>{if(confirm($('#reorgapply').textContent+'? Each one can be undone in Renamed.'))reorgStart('apply')};
 $('#restorefile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   if(!await confirmBox('Restore this backup?',`${f.name} will replace your current settings and history.`,'Restore'))return;
   try{const r=await fetch('/api/restore',{method:'POST',body:f});const d=await r.json();if(!r.ok)throw new Error(d.detail);

@@ -3,7 +3,8 @@
 One search box for every indexer in Prowlarr: movies, TV, music, software, books, anything. Press **Download**, and Scanarr sends the torrent to qBittorrent and files the result in the right place.
 
 - **Movies and TV** get subtitles and a clean name, with no artwork or metadata files:
-  `Movies/Inception (2010)/Inception (2010).mkv` + `.en.srt`, and `TV/Breaking Bad/Season 01/Breaking Bad S01E01.mkv` + `.en.srt`
+  `Movies/Inception (2010)/Inception (2010).mkv` + `.en.srt`, and `TV/Breaking Bad/Season 01/Breaking Bad S01E01 - Pilot.mkv` + `.en.srt`
+  (the episode title comes from TMDB; without a TMDB key or a known title it's just `Breaking Bad S01E01.mkv`)
 - **Everything else** lands in its own folder with the original name: `Audio/`, `Books/`, `Software/`, `Games/`, `Extras/` (adult), `Other/`
 - **No seeding.** Finished torrents are removed from qBittorrent and the files are kept.
 
@@ -87,6 +88,7 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 - **Downloads:** pause, resume, recheck and remove (optionally with files). Ctrl- or Shift-click selects several, Ctrl+A selects all, `Del` removes.
 - **Needs review:** anything Scanarr isn't sure about. Fix the name and approve. Nothing is touched until you do.
 - **Renamed:** every rename, each with **Undo**.
+- **Re-organize library** (Settings → Folders & Renaming): gives files already in Movies and TV the current clean names, e.g. adds episode titles to older episodes. Preview first, then Apply; unsure files are left alone and every rename can be undone.
 - **Log:** blocked fakes, dead torrents, subtitle retries, errors.
 - **Status bar:** qBittorrent, Prowlarr, free space in Temp and Completed, OpenSubtitles quota, review count.
 

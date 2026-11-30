@@ -10,6 +10,7 @@ import logging
 import os
 import re
 import shutil
+import threading
 import time
 
 from . import fswatch, activity, config, folders, naming
@@ -29,6 +30,8 @@ MIN_VIDEO = 50 * 1024 * 1024  # smaller videos are samples/extras
 STABLE_SECONDS = 120          # files in Unsorted must be untouched this long
 BATCH_ITEMS = 25              # big catch-ups run part by part so new downloads never wait long
 BATCH_SECONDS = 120
+
+WORK_LOCK = threading.Lock()  # one file-moving job at a time (the worker cycle, or "Re-organize library")
 
 # what the worker is busy with right now (shown in the status bar)
 PROGRESS = {}
@@ -160,15 +163,21 @@ def plan_videos(label, rel_files, kind, cfg, tmdb):
                 except Exception as e:
                     log.warning("TMDb lookup failed: %s", e)
                     match = "error"
+            titles = {}
             if match and match != "error":
                 show = match["title"]
+                if eps:
+                    try:   # episode titles are a nice-to-have: without them the name is just "Show S01E01"
+                        titles = tmdb.episode_titles(match.get("id"), season)
+                    except Exception as e:
+                        log.warning("TMDb episode titles failed: %s", e)
             if not show:
                 problems.append("couldn't read a show name")
             elif not eps:
                 problems.append(f"no episode number in {os.path.basename(f['name'])}")
             elif tmdb.key and match is None:
                 problems.append(f"no TMDb match for '{show}'")
-            target = naming.episode_target(config.kind_dir(cfg, "tv"), show or naming.tidy(label), season, eps or [0], ext)
+            target = naming.episode_target(config.kind_dir(cfg, "tv"), show or naming.tidy(label), season, eps or [0], ext, titles)
             meta.update(query=show, season=season, episode=(eps or [None])[0])
         items.append({"src_rel": f["name"], "dst": target, "meta": meta})
     if problems:
@@ -979,6 +988,11 @@ def run_once(cfg, manual=False):
     - a download finished (qBit has just woken the HDD to move it there), or
     - you pressed "Check now" / approved a review / pressed Undo, or
     - the daily housekeeping time, if you chose "daily" instead of "when the HDD is awake"."""
+    with WORK_LOCK:
+        return _run_once(cfg, manual)
+
+
+def _run_once(cfg, manual):
     osub, tmdb = make_clients(cfg)
     done = 0
     try:
