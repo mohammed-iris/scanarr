@@ -88,6 +88,7 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 - **Downloads:** pause, resume, recheck and remove (optionally with files). Ctrl- or Shift-click selects several, Ctrl+A selects all, `Del` removes.
 - **Needs review:** anything Scanarr isn't sure about. Fix the name and approve. Nothing is touched until you do.
 - **Renamed:** every rename, each with **Undo**.
+- **Re-organize library** (Settings → Folders & Renaming): gives files already in Movies and TV the current clean names, e.g. adds episode titles to older episodes. Preview first, then Apply; unsure files are left alone and every rename can be undone.
 - **Log:** blocked fakes, dead torrents, subtitle retries, errors.
 - **Status bar:** qBittorrent, Prowlarr, free space in Temp and Completed, OpenSubtitles quota, review count.
 
