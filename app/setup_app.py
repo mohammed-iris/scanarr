@@ -182,6 +182,10 @@ def _display_path(p):
 
 # ---------------------------------------------------------------- validation
 def suggestions(kind):
+    # The Windows setup script passes the folders the user picked, so the wizard opens with them filled in.
+    env = {k: os.environ.get(f"SCANARR_{k.upper()}", "").strip() for k in ("temp", "completed", "config")}
+    if all(env.values()):
+        return env
     if kind in ("windows", "desktop"):
         return {"temp": "C:\\Scanarr\\temp", "completed": "C:\\Scanarr\\completed", "config": "C:\\Scanarr\\config"}
     if kind == "nas":

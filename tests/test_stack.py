@@ -269,3 +269,20 @@ def test_compose_optional_flaresolverr_and_tailscale_https(tmp_path):
     assert serve["AllowFunnel"] == {"${TS_CERT_DOMAIN}:443": False}
     s = __import__("json").load(open(root / "scanarr" / "settings.json"))["stack"]
     assert s["flaresolverr"] and s["tailscale_https"]
+
+
+def test_wizard_suggestions_from_setup_script(monkeypatch):
+    from app import setup_app
+    monkeypatch.setenv("SCANARR_TEMP", r"C:\My Data\Docker\Temp")
+    monkeypatch.setenv("SCANARR_COMPLETED", r"C:\My Data\Docker\Completed")
+    monkeypatch.setenv("SCANARR_CONFIG", r"C:\My Data\Docker\Config")
+    s = setup_app.suggestions("windows")
+    assert s == {"temp": r"C:\My Data\Docker\Temp", "completed": r"C:\My Data\Docker\Completed", "config": r"C:\My Data\Docker\Config"}
+    assert setup_app.path_format_problem(s["temp"], "windows") is None
+    monkeypatch.delenv("SCANARR_CONFIG")
+    assert setup_app.suggestions("windows")["temp"] == "C:\\Scanarr\\temp"
+
+
+def test_compose_quotes_paths_with_spaces():
+    from app import setup_app
+    assert setup_app.engine_path(r"C:\My Data\Docker\Temp").endswith("/c/My Data/Docker/Temp")

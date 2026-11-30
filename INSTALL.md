@@ -8,7 +8,13 @@ It works the same everywhere: a Windows laptop, a Linux PC or a NAS.
 
 Pick the one that matches your machine.
 
-**Windows / Mac (Docker Desktop)** - open PowerShell or Terminal and paste:
+**Windows (easiest)** - open PowerShell and paste this one line. It asks you for a parent folder (e.g. `C:\My Data\Docker`), creates `Config`, `Temp` and `Completed` in it, offers to remove an old install, downloads the newest Scanarr and opens the wizard with your folders already filled in:
+
+```
+irm https://raw.githubusercontent.com/mohammed-iris/scanarr/main/scripts/setup-windows.ps1 | iex
+```
+
+**Windows / Mac (Docker Desktop), by hand** - open PowerShell or Terminal and paste:
 
 ```
 docker run -d --name scanarr-setup -p 9700:9700 --user 0:0 -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/mohammed-iris/scanarr setup
