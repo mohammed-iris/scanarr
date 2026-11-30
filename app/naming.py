@@ -1,4 +1,4 @@
-"""Release-name parsing and clean target names (Title (Year) / Show S01E01)."""
+"""Release-name parsing and clean target names (Title (Year) / Show S01E01 - Episode Title)."""
 import os
 import time
 import re
@@ -72,6 +72,9 @@ class TMDb:
         return val
 
     def _get(self, path, params):
+        return self._raw(path, params).get("results") or []
+
+    def _raw(self, path, params):
         headers = {}
         params = dict(params)
         if len(self.key) > 40:  # v4 read access token
@@ -81,7 +84,7 @@ class TMDb:
         r = httpx.get(f"https://api.themoviedb.org/3/{path}", params=params,
                       headers=headers, timeout=15)
         r.raise_for_status()
-        return r.json().get("results") or []
+        return r.json()
 
     def movie(self, title, year):
         if not self.key or not title:
@@ -113,7 +116,30 @@ class TMDb:
         res = self._get("search/tv", params) or self._get("search/tv", {"query": title})
         if not res:
             return None
-        return {"title": res[0].get("name") or title}
+        return {"title": res[0].get("name") or title, "id": res[0].get("id")}
+
+    def episode_titles(self, show_id, season):
+        """{episode number: title} for one season. Placeholder titles like "Episode 5" are left out."""
+        if not self.key or not show_id:
+            return {}
+        return self._cached("season", str(show_id), season, lambda: self._season(show_id, season))
+
+    def _season(self, show_id, season):
+        try:
+            d = self._raw(f"tv/{show_id}/season/{season}", {})
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code == 404:   # season not on TMDb (yet)
+                return {}
+            raise
+        out = {}
+        for ep in d.get("episodes") or []:
+            n, name = ep.get("episode_number"), (ep.get("name") or "").strip()
+            if isinstance(n, int) and name and not _PLACEHOLDER.match(name):
+                out[n] = name
+        return out
+
+
+_PLACEHOLDER = re.compile(r"^(episode|ep\.?|chapter)\s*\d+$", re.I)
 
 
 def check_tmdb(key):
@@ -139,9 +165,19 @@ def movie_name(title, year):
     return f"{t} ({year})" if year else t
 
 
-def episode_name(show, season, episodes):
+def episode_name(show, season, episodes, titles=None):
+    """"Show S01E01 - Pilot". titles: {episode number: title}; left out when unknown.
+    Two-part episodes: "Show S01E01E02 - Part One + Part Two" (one title when both are the same)."""
     eps = "".join(f"E{e:02d}" for e in episodes)
-    return f"{clean(show)} S{season:02d}{eps}"
+    base = f"{clean(show)} S{season:02d}{eps}"
+    names = list(dict.fromkeys(t for t in ((titles or {}).get(e) for e in episodes) if t))
+    if not names:
+        return base
+    t = ILLEGAL.sub("", fix_mojibake(" + ".join(names)))
+    t = re.sub(r"\s+", " ", t).strip().rstrip(". ")
+    if len(t) > 80:   # keep paths well under Windows/SMB limits
+        t = t[:80].rsplit(" ", 1)[0].rstrip(" ,;-+")
+    return f"{base} - {t}" if t else base
 
 
 def movie_target(root, title, year, ext, folders=True):
@@ -149,9 +185,9 @@ def movie_target(root, title, year, ext, folders=True):
     return os.path.join(root, base, base + ext) if folders else os.path.join(root, base + ext)
 
 
-def episode_target(root, show, season, episodes, ext):
+def episode_target(root, show, season, episodes, ext, titles=None):
     return os.path.join(root, clean(show), f"Season {season:02d}",
-                        episode_name(show, season, episodes) + ext)
+                        episode_name(show, season, episodes, titles) + ext)
 
 
 # ---------------------------------------------------------------- tidy names (no database needed)

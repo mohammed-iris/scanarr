@@ -280,3 +280,25 @@ def test_merge_duplicates_keeps_sources():
          {"title": "Other", "size": 5, "seeders": 1, "indexer": "TPB", "infohash": ""}]
     out = merge_duplicates(r)
     assert [(x["title"], x["seeders"], x["sources"]) for x in out] == [("A B 1080p", 9, ["TPB", "Knaben", "YTS"]), ("Other", 1, ["TPB"])]
+
+
+def test_episode_names_with_titles():
+    from app import naming
+    assert naming.episode_name("Breaking Bad", 1, [1], {1: "Pilot"}) == "Breaking Bad S01E01 - Pilot"
+    assert naming.episode_name("Breaking Bad", 1, [2], {1: "Pilot"}) == "Breaking Bad S01E02"   # unknown -> plain
+    assert naming.episode_name("Show", 1, [1, 2], {1: "Part One", 2: "Part Two"}) == "Show S01E01E02 - Part One + Part Two"
+    assert naming.episode_name("Show", 1, [1, 2], {1: "Finale", 2: "Finale"}) == "Show S01E01E02 - Finale"
+    assert naming.episode_name("Show", 2, [3], {3: 'What: "Now"?'}) == "Show S02E03 - What Now"   # illegal chars dropped
+    long = naming.episode_name("Show", 1, [1], {1: "word " * 40})
+    assert len(long) <= len("Show S01E01 - ") + 80 and not long.endswith(" ")
+    assert naming.episode_target("/tv", "Show", 1, [1], ".mkv", {1: "Pilot"}).replace("\\", "/") == "/tv/Show/Season 01/Show S01E01 - Pilot.mkv"
+
+
+def test_tmdb_episode_titles_skip_placeholders(monkeypatch):
+    from app import naming
+    t = naming.TMDb("k" * 32)
+    monkeypatch.setattr(t, "_raw", lambda path, params: {"episodes": [
+        {"episode_number": 1, "name": "Pilot"}, {"episode_number": 2, "name": "Episode 2"}, {"episode_number": 3, "name": ""}]})
+    naming._TMDB_CACHE.clear()
+    assert t.episode_titles(1396, 1) == {1: "Pilot"}
+    assert naming.TMDb("").episode_titles(1396, 1) == {}

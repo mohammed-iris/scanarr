@@ -160,15 +160,21 @@ def plan_videos(label, rel_files, kind, cfg, tmdb):
                 except Exception as e:
                     log.warning("TMDb lookup failed: %s", e)
                     match = "error"
+            titles = {}
             if match and match != "error":
                 show = match["title"]
+                if eps:
+                    try:   # episode titles are a nice-to-have: without them the name is just "Show S01E01"
+                        titles = tmdb.episode_titles(match.get("id"), season)
+                    except Exception as e:
+                        log.warning("TMDb episode titles failed: %s", e)
             if not show:
                 problems.append("couldn't read a show name")
             elif not eps:
                 problems.append(f"no episode number in {os.path.basename(f['name'])}")
             elif tmdb.key and match is None:
                 problems.append(f"no TMDb match for '{show}'")
-            target = naming.episode_target(config.kind_dir(cfg, "tv"), show or naming.tidy(label), season, eps or [0], ext)
+            target = naming.episode_target(config.kind_dir(cfg, "tv"), show or naming.tidy(label), season, eps or [0], ext, titles)
             meta.update(query=show, season=season, episode=(eps or [None])[0])
         items.append({"src_rel": f["name"], "dst": target, "meta": meta})
     if problems:

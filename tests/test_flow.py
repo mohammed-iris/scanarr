@@ -478,3 +478,21 @@ def test_old_settings_migrate_to_extras(tmp_path):
         json.dump({"subfolders": {"xxx": "XXX"}, "categories": {"xxx": "xxx"}}, f)
     c = config.load()
     assert c["subfolders"]["xxx"] == "Extras" and c["categories"]["xxx"] == "xxx"   # category kept for running torrents
+
+
+class TMDbWithTitles:
+    key = "x"
+    def movie(self, t, y): return None
+    def show(self, t, y): return {"title": "The Bear", "id": 136315}
+    def episode_titles(self, show_id, season): return {3: "Sundae"} if (show_id, season) == (136315, 2) else {}
+
+
+def test_episode_title_added_from_tmdb(tmp_path):
+    qb = FakeQB(tmp_path)
+    cfg = cfg_for(qb)
+    f = tmp_path / "completed/Unsorted/The.Bear.S02E03.1080p.WEB.mkv"
+    mk(f, 80 * MB)
+    old = time.time() - 600
+    os.utime(f, (old, old))
+    assert processor.unsorted_pass(NoSubs(), TMDbWithTitles(), cfg) == 1
+    assert (tmp_path / "completed/TV/The Bear/Season 02/The Bear S02E03 - Sundae.mkv").exists()
