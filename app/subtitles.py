@@ -145,3 +145,32 @@ class OpenSubtitles:
         with open(dest_srt, "wb") as f:
             f.write(content)
         return f"{'hash match' if best.get('moviehash_match') else 'title match'}: {best.get('release', '')[:80]}"
+
+
+def check_opensubtitles(api_key, username="", password=""):
+    """Test the API key, and the login if given. Returns (status, message); status is ok / error / warn."""
+    key = (api_key or "").strip()
+    if not key:
+        return "error", "No OpenSubtitles API key entered."
+    o = OpenSubtitles(key, username or "", password or "")
+    try:
+        if not (username and password):
+            r = o.c.get(f"{API}/infos/formats")
+            if r.status_code == 200:
+                return "ok", "API key works. Add your username and password for more downloads per day."
+            return "error", f"OpenSubtitles rejected the API key (HTTP {r.status_code})."
+        o.login(force=True)
+        sess = o._session()
+        sess.pop("quota_ts", None)  # fresh number, not the cached one
+        q = o.quota()
+        return "ok", f"API key and login work - {q if q is not None else '?'} downloads left today."
+    except httpx.HTTPStatusError as e:
+        code = e.response.status_code
+        what = "username or password" if "/login" in str(e.request.url) and code in (400, 401) else "API key"
+        return "error", f"OpenSubtitles rejected the {what} (HTTP {code})."
+    except httpx.HTTPError as e:
+        return "warn", f"Couldn't reach OpenSubtitles ({e.__class__.__name__}) - check the internet connection."
+    except Exception as e:
+        return "error", f"OpenSubtitles: {str(e)[:150]}"
+    finally:
+        o.close()

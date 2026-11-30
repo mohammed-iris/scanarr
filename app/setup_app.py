@@ -393,37 +393,23 @@ def api_suggest():
 
 @app.post("/api/check/tmdb")
 def api_check_tmdb(p: dict = Body(...)):
+    from .naming import check_tmdb
     key = (p.get("key") or "").strip()
     if not key:
         return {"status": "ok", "messages": ["Skipped - you can add it later in Scanarr's Settings."]}
-    h, params = ({"Authorization": f"Bearer {key}"}, {}) if len(key) > 40 else ({}, {"api_key": key})
-    try:
-        r = httpx.get("https://api.themoviedb.org/3/configuration", headers=h, params=params, timeout=15)
-        return {"status": "ok", "messages": ["Key works."]} if r.status_code == 200 else \
-            {"status": "error", "messages": [f"TMDb rejected the key (HTTP {r.status_code})."]}
-    except httpx.HTTPError as e:
-        return {"status": "warn", "messages": [f"Couldn't reach TMDb ({e.__class__.__name__}) - check internet; you can continue."]}
+    status, msg = check_tmdb(key)
+    if status == "warn" and "reach" in msg:
+        msg += " You can continue."
+    return {"status": status, "messages": [msg]}
 
 
 @app.post("/api/check/opensubtitles")
 def api_check_osub(p: dict = Body(...)):
-    from .subtitles import OpenSubtitles
-    key = (p.get("api_key") or "").strip()
-    if not key:
+    from .subtitles import check_opensubtitles
+    if not (p.get("api_key") or "").strip():
         return {"status": "ok", "messages": ["Skipped - subtitles can be set up later in Scanarr."]}
-    o = OpenSubtitles(key, p.get("username", ""), p.get("password", ""))
-    try:
-        if not p.get("username"):
-            r = o.c.get("https://api.opensubtitles.com/api/v1/infos/formats")
-            return {"status": "ok" if r.status_code == 200 else "error",
-                    "messages": ["API key works. Add your username/password for more downloads per day."] if r.status_code == 200
-                    else [f"OpenSubtitles rejected the API key (HTTP {r.status_code})."]}
-        q = o.quota()
-        return {"status": "ok", "messages": [f"Logged in - {q} downloads left today."]}
-    except Exception as e:
-        return {"status": "error", "messages": [f"OpenSubtitles: {str(e)[:150]}"]}
-    finally:
-        o.close()
+    status, msg = check_opensubtitles(p["api_key"], p.get("username", ""), p.get("password", ""))
+    return {"status": status, "messages": [msg]}
 
 
 @app.post("/api/check/ntfy")

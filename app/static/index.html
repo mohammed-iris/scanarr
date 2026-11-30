@@ -153,6 +153,8 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
 .mbox{background:#252526;border:1px solid var(--line2);box-shadow:0 8px 30px #000a;border-radius:6px;padding:18px 20px;width:420px}
 .mbox .mt{font-size:15px;color:var(--bright);margin-bottom:12px}.mfiles{display:flex;gap:8px;align-items:center;margin-bottom:16px}.mbtns{display:flex;justify-content:flex-end;gap:8px}
 .monly{display:none}
+#dropzone{position:fixed;inset:0;z-index:20;background:#0009;display:grid;place-items:center;pointer-events:none}#dropzone[hidden]{display:none}
+#dropzone div{border:2px dashed var(--acc2);border-radius:10px;padding:40px 60px;color:var(--bright);font-size:18px;background:#252526}
 #sheetclose{display:none}
 @media (max-width:820px){
   html,body{height:100dvh}
@@ -166,6 +168,7 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
   #titlebar .brand b{display:none}
   #cmd{height:38px;border-radius:8px}#cmd input{font-size:16px;height:36px}#cmd kbd{display:none}
   #titlebar>div:last-child #whoami{display:none}
+  #madd{background:var(--acc,#0e639c);border:0;border-radius:8px;height:38px;width:42px;color:#fff;font-size:22px;line-height:1}
   #mfilter{background:none;border:1px solid var(--line2);border-radius:8px;height:38px;width:42px;display:grid;place-items:center;color:var(--text)}
   #logout{display:none}
   /* bottom tab bar */
@@ -240,7 +243,8 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
       <select id="cat" title="Search in category"><option value="all">All</option><option value="movies">Movies</option><option value="tv">TV</option><option value="audio">Audio</option><option value="books">Books</option><option value="pc">PC</option><option value="console">Console</option><option value="xxx">XXX</option><option value="other">Other</option></select>
       <kbd>/</kbd>
     </form>
-    <div style="justify-self:end;display:flex;gap:10px;align-items:center"><button class="btn sec2 xs" onclick="openPalette()" title="Command palette (Ctrl+Shift+P)">⌘ Commands</button><span class="dim" id="whoami" style="font-size:12px"></span><button class="btn sec2 xs" id="logout">Sign out</button></div>
+    <button id="madd" class="monly" onclick="openAdd()" title="Add torrent" aria-label="Add torrent">+</button>
+    <div style="justify-self:end;display:flex;gap:10px;align-items:center"><button class="btn xs" onclick="openAdd()" title="Add a .torrent file or magnet link (you can also drop a .torrent file anywhere)">+ Add torrent</button><button class="btn sec2 xs donly" onclick="openPalette()" title="Command palette (Ctrl+Shift+P)">⌘ Commands</button><span class="dim" id="whoami" style="font-size:12px"></span><button class="btn sec2 xs" id="logout">Sign out</button></div>
   </div>
 
   <div id="work">
@@ -283,6 +287,7 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
       <div class="view" id="v-downloads">
         <div class="tabs"><div class="tab">Downloads <span class="sub">qBittorrent</span></div></div>
         <div class="toolbar">
+          <button class="btn xs" onclick="openAdd()" title="Add a .torrent file or magnet link">+ Add</button>
           <button class="btn sec2 xs dact" data-a="start" title="Resume">▶ Resume</button>
           <button class="btn sec2 xs dact" data-a="stop" title="Pause">❚❚ Pause</button>
           <button class="btn sec2 xs dact" data-a="recheck" title="Force recheck">↻ Recheck</button>
@@ -365,7 +370,7 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
           <div class="set"><div class="t">Torrents added directly in qBittorrent</div><div class="d">Rename finished movies/episodes from those too (type guessed from the file name). Anything else is left where qBit saved it.</div>
             <select data-p="process_external" data-bool><option value="true">Handle them too</option><option value="false">Ignore them</option></select></div>
           <div class="set"><div class="t">Movie folder layout</div><select data-p="movie_folders" data-bool><option value="true">Movies/Title (Year)/Title (Year).mkv</option><option value="false">Movies/Title (Year).mkv</option></select></div>
-          <div class="set"><div class="t">TMDb API key</div><div class="d">Free at themoviedb.org. Confirms the title and year — no artwork or metadata is saved. Without it, unclear names go to Needs review more often.</div><input data-p="tmdb_api_key" type="password"></div>
+          <div class="set"><div class="t">TMDb API key</div><div class="d">Free at themoviedb.org. Confirms the title and year — no artwork or metadata is saved. Without it, unclear names go to Needs review more often.</div><div style="display:flex;gap:8px;max-width:620px;align-items:center"><input data-p="tmdb_api_key" type="password"><button class="btn sec2 xs" id="testtmdb" style="white-space:nowrap">Test key</button></div><div id="tmdbres" class="d" style="margin-top:4px"></div></div>
           <div class="set"><div class="t">Path map <span>· optional</span></div><div class="d">Only if qBittorrent sees the folders under different paths than Scanarr (e.g. qBit in Docker, Scanarr on Windows).</div>
             <div style="display:flex;gap:8px;max-width:520px"><input data-p="path_map.from" placeholder="qBittorrent path"><input data-p="path_map.to" placeholder="Scanarr path"></div></div>
 
@@ -374,6 +379,7 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
           <div class="set"><div class="t">OpenSubtitles API key</div><div class="d">opensubtitles.com → Profile → API consumers → New consumer.</div><input data-p="opensubtitles.api_key" type="password"></div>
           <div class="set"><div class="t">OpenSubtitles login <span>· username / password</span></div><div class="d">A free account gives a daily download allowance.</div>
             <div style="display:flex;gap:8px;max-width:520px"><input data-p="opensubtitles.username" placeholder="username"><input data-p="opensubtitles.password" type="password" placeholder="password"></div></div>
+          <div class="set"><button class="btn sec2 xs" id="testosub">Test OpenSubtitles</button> <span id="osubres"></span></div>
           <div class="set"><div class="t">Retry missing subtitles <span>· days</span></div><div class="d">New releases often have no subtitles yet. Scanarr retries once a day.</div><input data-p="subtitle_retry_days" type="number" min="0" style="max-width:120px"></div>
 
           <h2 id="s-safety">Safety &amp; Cleanup</h2>
@@ -404,6 +410,14 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
           <div class="set"><div class="t">Phone notifications <span>· optional, via ntfy</span></div><div class="d">Install the free <b>ntfy</b> app on your phone, subscribe to a long random topic name, and paste its URL here (e.g. <code>https://ntfy.sh/scanarr-k3j9x2q7</code>). You'll be told about new watchlist releases, items needing review and blocked fakes.</div>
             <div style="display:flex;gap:8px;max-width:620px"><input data-p="ntfy_url" placeholder="https://ntfy.sh/your-secret-topic"><button class="btn sec2 xs" id="testntfy">Send test</button></div></div>
           <div class="set"><div class="t">Re-check the watchlist every <span>· hours</span></div><input data-p="watch_hours" type="number" min="1" style="max-width:120px"></div>
+
+          <h2 id="s-phone">Phone &amp; magnet links</h2>
+          <div class="set"><div class="t">Android app</div><div class="d">Tap any magnet link in any browser on your phone and it opens in Scanarr's Add dialog. It opens <code>.torrent</code> files too, and works over plain home Wi-Fi. Install it from the file (allow "Install unknown apps" for your browser when Android asks).</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a class="btn sec2" href="https://github.com/mohammed-iris/scanarr/releases/latest/download/scanarr.apk" target="_blank" rel="noopener" style="text-decoration:none">Download Android app (.apk)</a>
+              <button class="btn sec2" id="appserver" hidden>Change server address</button></div></div>
+          <div class="set"><div class="t">Without the app</div><div class="d">Install Scanarr from the browser (menu → <i>Add to Home screen</i> / <i>Install app</i>). Then long-press a magnet link → <b>Share</b> → <b>Scanarr</b>. Android only offers this when Scanarr is opened over <b>https</b> (e.g. through Tailscale).</div></div>
+          <div class="set"><div class="t">This browser</div><div class="d">Open magnet links clicked in this browser with Scanarr. Needs Scanarr opened over https (or as localhost).</div>
+            <button class="btn sec2" id="maghandler">Open magnet links with Scanarr</button> <span id="maghres" class="dim"></span></div>
 
           <h2 id="s-backup">Backup</h2>
           <div class="set"><div class="t">Backup &amp; restore</div><div class="d">One file with all settings (API keys and login included, so keep it private) and the rename history. Restoring replaces the current ones.</div>
@@ -437,6 +451,15 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
   <div class="pwarn"></div><div class="pbody"></div>
   <div class="mbtns" style="margin-top:12px;align-items:center"><span class="psum dim" style="margin-right:auto"></span>
     <button class="btn sec2" onclick="peekCancel()">Cancel</button><button class="btn pgo" onclick="peekGo()" disabled>Download selected</button></div></div></div>
+<div id="amodal" class="modal" hidden><div class="mbox big">
+  <div style="display:flex;align-items:center;gap:8px"><div class="mt" style="flex:1;margin:0">Add torrent</div><button class="btn sec2 xs" onclick="closeAdd()">✕</button></div>
+  <div class="d dim" style="margin:8px 0">Paste a magnet link, or choose / drop a <code>.torrent</code> file.</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="amag" placeholder="magnet:?xt=urn:btih:…" style="flex:1;min-width:220px" autocomplete="off">
+    <label class="btn sec2" style="cursor:pointer">Choose .torrent…<input type="file" accept=".torrent,application/x-bittorrent" id="afile" hidden></label></div>
+  <div id="ainfo" style="margin-top:12px"></div>
+  <div class="mbtns" style="margin-top:14px;align-items:center"><select id="akind" title="Download type" style="margin-right:auto;max-width:160px"></select>
+    <button class="btn sec2" onclick="closeAdd()">Cancel</button><button class="btn" id="ago" disabled>Add</button></div></div></div>
+<div id="dropzone" hidden><div>Drop the .torrent file to add it</div></div>
 <div id="palette" class="modal" hidden style="padding-top:8vh"><div class="mbox big" style="padding:8px">
   <input placeholder="Type a command…  (Ctrl+Shift+P / Ctrl+K)" style="width:100%;font-size:15px;padding:8px 10px">
   <div class="plist"></div></div></div>
@@ -490,7 +513,7 @@ const sidebars={
   watch:()=>`<div class="sh">Watchlist</div>${sec('How it works',`<div class="sidenote">Search for something, set the filters (quality, junk), then press <b>☆ Watch this search</b>. Scanarr re-checks it every ${S?.watch_hours||12} h and lists new releases here${S?.ntfy_url?' and on your phone':''}.</div>`)}`,
   apps:()=>`<div class="sh">Apps</div>${sec('Open',`<div class="li" onclick="APPS?.qbit?.open&&window.open(APPS.qbit.open)">qBittorrent</div><div class="li" onclick="APPS?.prowlarr?.open&&window.open(APPS.prowlarr.open)">Prowlarr</div>`)}`,
   log:()=>`<div class="sh">Log</div>${sec('Show',['all','renamed','completed','review','subtitles','blocked','dead','error','undone'].map(s=>`<div class="li ${A.f===s?'on':''}" onclick="A.f='${s}';renderAct();drawSide()">${s[0].toUpperCase()+s.slice(1)}<span class="n">${s==='all'?A.rows.length:A.rows.filter(r=>r.status===s).length}</span></div>`).join(''))}`,
-  settings:()=>`<div class="sh">Settings</div>${sec('Sections',[['s-indexers','Prowlarr'],['s-qbit','qBittorrent'],['s-library','Folders & Renaming'],['s-subs','Subtitles'],['s-safety','Safety & Cleanup'],['s-schedule','Schedule'],['s-notify','Notifications'],['s-backup','Backup'],['s-login','Login']].map(([id,l])=>`<div class="li" onclick="document.getElementById('${id}').scrollIntoView({behavior:'smooth'})">${l}</div>`).join(''))}`,
+  settings:()=>`<div class="sh">Settings</div>${sec('Sections',[['s-indexers','Prowlarr'],['s-qbit','qBittorrent'],['s-library','Folders & Renaming'],['s-subs','Subtitles'],['s-safety','Safety & Cleanup'],['s-schedule','Schedule'],['s-notify','Notifications'],['s-phone','Phone & magnets'],['s-backup','Backup'],['s-login','Login']].map(([id,l])=>`<div class="li" onclick="document.getElementById('${id}').scrollIntoView({behavior:'smooth'})">${l}</div>`).join(''))}`,
 };
 const closed=new Set();
 function sec(title,body){return`<div class="sec ${closed.has(title)?'closed':''}"><div class="st" onclick="closed.has('${title}')?closed.delete('${title}'):closed.add('${title}');drawSide()">${title}</div><div class="sb">${body}</div></div>`}
@@ -572,6 +595,7 @@ async function sendR(r,kind,force=false){
 document.addEventListener('keydown',e=>{
   const typing=/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
   if(e.key==='/'&&!typing){e.preventDefault();$('#q').focus();$('#q').select();return}
+  if(e.key==='Escape'&&!$('#amodal').hidden){closeAdd();return}
   if(e.key==='Escape'&&typing){document.activeElement.blur();return}
   if(typing||view!=='search'||!shown.length)return;
   if(e.key==='ArrowDown'){e.preventDefault();select(Math.min(selIdx+1,shown.length-1))}
@@ -767,8 +791,63 @@ $('#restorefile').onchange=async e=>{const f=e.target.files[0];e.target.value=''
   try{const r=await fetch('/api/restore',{method:'POST',body:f});const d=await r.json();if(!r.ok)throw new Error(d.detail);
     toast(d.relogin?'Restored - the login changed to the one in the backup':'Restored','ok');loadSettings()}catch(err){toast(err.message,'bad')}};
 
+
+/* ---------- add torrent by hand (dialog, drag & drop, ?add= links, phone app) ---------- */
+const AD={payload:null,info:null};
+$('#akind').innerHTML=KINDS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
+function openAdd(pre){AD.payload=null;AD.info=null;$('#amag').value='';$('#ainfo').innerHTML='';$('#ago').disabled=true;$('#amodal').hidden=false;
+  if(pre&&pre.magnet){$('#amag').value=pre.magnet;inspectAdd({magnet:pre.magnet})}else if(pre&&pre.torrent)inspectAdd(pre);else if(!mobile())$('#amag').focus()}
+function closeAdd(){$('#amodal').hidden=true}
+async function inspectAdd(payload){AD.payload=payload;AD.info=null;$('#ago').disabled=true;$('#ainfo').innerHTML='<span class="dim">Reading…</span>';
+  try{const d=await api('/api/add/inspect',{method:'POST',body:JSON.stringify(payload)});if(AD.payload!==payload)return;AD.info=d;$('#akind').value=d.kind;
+    $('#ainfo').innerHTML=`<div class="kv"><div class="k">Name</div><div class="v big" style="word-break:break-word">${esc(d.name)}</div>
+      <div class="k">Size</div><div class="v">${d.size?size(d.size):'unknown until qBittorrent gets the file list'}${d.files?` · ${d.files} file${d.files===1?'':'s'}`:''}</div>
+      ${d.top_files.length>1?`<div class="k">Biggest files</div><div class="v" style="font-size:12px">${d.top_files.map(f=>`${esc(f.name.split('/').pop())} <span class="dim">${size(f.size)}</span>`).join('<br>')}</div>`:''}
+      <div class="k">Will be saved as</div><div class="v" id="apv"></div></div>`;
+    $('#ago').disabled=false;previewAdd()}
+  catch(e){if(AD.payload===payload)$('#ainfo').innerHTML=`<span class="bad">${esc(e.message)}</span>`}}
+async function previewAdd(){if(!AD.info)return;const k=$('#akind').value;
+  try{const p=await api(`/api/preview?title=${encodeURIComponent(AD.info.name)}&kind=${k}`);
+    $('#apv').innerHTML=(renamed(k)?`<span class="clean">${esc(p.name||'')}</span> <span class="dim">+ subtitles</span>`:`<span class="dim">original name, in</span> ${esc(kindLabel(k))}`)+
+      (p.exists?`<div class="warn" style="font-size:12px">⚠ You already have it: ${esc(p.exists)}</div>`:'')}catch{$('#apv').textContent='—'}}
+$('#akind').onchange=previewAdd;
+$('#amag').oninput=debounceAdd(()=>{const v=$('#amag').value.trim();if(v)inspectAdd({magnet:v});else{AD.payload=null;$('#ainfo').innerHTML='';$('#ago').disabled=true}},400);
+function debounceAdd(f,ms){let t;return()=>{clearTimeout(t);t=setTimeout(f,ms)}}
+function fileToB64(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(new Error("Couldn't read the file"));r.readAsDataURL(f)})}
+async function addFile(f){if(!f)return;if($('#amodal').hidden)openAdd();$('#amag').value='';
+  try{inspectAdd({torrent:await fileToB64(f),filename:f.name})}catch(e){toast(e.message,'bad')}}
+$('#afile').onchange=e=>{const f=e.target.files[0];e.target.value='';addFile(f)};
+async function goAdd(force=false){if(!AD.payload)return;const k=$('#akind').value;$('#ago').disabled=true;
+  try{const d=await api('/api/add',{method:'POST',body:JSON.stringify({...AD.payload,kind:k,force})});closeAdd();toast(`Sent to qBittorrent → ${kindLabel(d.kind)}`,'ok');pollStatus();if(view==='downloads')loadDl()}
+  catch(e){$('#ago').disabled=false;if(e.status===409&&!force){if(await confirmBox('Not enough free space',e.message,'Download anyway'))goAdd(true)}else toast(e.message,'bad')}}
+$('#ago').onclick=()=>goAdd();
+$('#amodal').onclick=e=>{if(e.target.id==='amodal')closeAdd()};
+$('#amag').onkeydown=e=>{if(e.key==='Enter'&&!$('#ago').disabled)goAdd()};
+// drop a .torrent file anywhere
+let dragN=0;const isFileDrag=e=>[...(e.dataTransfer?.types||[])].includes('Files');
+addEventListener('dragenter',e=>{if(!isFileDrag(e))return;e.preventDefault();dragN++;$('#dropzone').hidden=false});
+addEventListener('dragover',e=>{if(isFileDrag(e))e.preventDefault()});
+addEventListener('dragleave',e=>{if(!isFileDrag(e))return;dragN=Math.max(0,dragN-1);if(!dragN)$('#dropzone').hidden=true});
+addEventListener('drop',e=>{if(!isFileDrag(e))return;e.preventDefault();dragN=0;$('#dropzone').hidden=true;
+  const f=[...e.dataTransfer.files].find(f=>/\.torrent$/i.test(f.name));if(f)addFile(f);else toast('Only .torrent files can be dropped here','bad')});
+// links: /?add=magnet:... (Android Share, browser magnet handler, phone app)
+(()=>{const u=new URL(location.href),a=u.searchParams.get('add');if(a===null)return;
+  u.searchParams.delete('add');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);
+  if(a==='none'||!a)toast("No magnet link found in what was shared",'bad');else openAdd({magnet:a})})();
+// the Android app hands over .torrent files it was opened with
+window.scanarrAddTorrent=(b64,name)=>{openAdd({torrent:b64,filename:name||'shared.torrent'});return true};
+// settings: phone app & magnet handler
+if(window.ScanarrApp){$('#appserver').hidden=false;$('#appserver').onclick=()=>window.ScanarrApp.changeServer()}
+$('#maghandler').onclick=()=>{if(!window.isSecureContext||!navigator.registerProtocolHandler){$('#maghres').textContent='Not possible here: open Scanarr over https (or as localhost) first.';return}
+  try{navigator.registerProtocolHandler('magnet',location.origin+'/?add=%s');$('#maghres').textContent='Confirm in the prompt your browser shows (sometimes an icon in the address bar).'}catch(e){$('#maghres').textContent=e.message}};
+$('#testtmdb').onclick=async()=>{await saveSettings(true);$('#tmdbres').innerHTML='<span class="dim">Testing…</span>';
+  try{const d=await api('/api/test/tmdb',{method:'POST'});$('#tmdbres').innerHTML=`<span class="${d.ok?'ok':'warn'}">${esc(d.message)}</span>`}catch(e){$('#tmdbres').innerHTML=`<span class="bad">${esc(e.message)}</span>`}};
+$('#testosub').onclick=async()=>{await saveSettings(true);$('#osubres').innerHTML='<span class="dim">Testing…</span>';
+  try{const d=await api('/api/test/opensubtitles',{method:'POST'});$('#osubres').innerHTML=`<span class="${d.ok?'ok':'warn'}">${esc(d.message)}</span>`;pollHealth(true)}catch(e){$('#osubres').innerHTML=`<span class="bad">${esc(e.message)}</span>`}};
+
 /* ---------- command palette ---------- */
 const CMDS=()=>[
+  ['Add torrent (file or magnet link)','',()=>openAdd()],
   ['Search: focus search box','/',()=>{show('search');setTimeout(()=>{$('#q').focus();$('#q').select()},50)}],
   ['Go to Downloads','',()=>show('downloads')],['Go to Needs review','',()=>show('review')],['Go to Renamed','',()=>show('renamed')],
   ['Go to Watchlist','',()=>show('watch')],['Go to Log','',()=>show('log')],['Go to Settings','',()=>show('settings')],

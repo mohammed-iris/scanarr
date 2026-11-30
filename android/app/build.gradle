@@ -1,0 +1,48 @@
+plugins {
+    id "com.android.application"
+}
+
+// Version comes from the release (app/version.py), e.g. -PappVersion=1.1.0
+def appVersion = (project.findProperty("appVersion") ?: "0.0.1").toString()
+def parts = appVersion.tokenize(".").collect { it.replaceAll("[^0-9]", "") ?: "0" } + ["0", "0", "0"]
+def code = parts[0].toInteger() * 10000 + parts[1].toInteger() * 100 + parts[2].toInteger()
+
+// Release signing key from the environment (GitHub secrets). Without one, the debug key is used:
+// fine for trying it out, but each build then has a different key and Android won't update over it.
+def ks = System.getenv("ANDROID_KEYSTORE_FILE")
+
+android {
+    namespace "io.scanarr.app"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "io.scanarr.app"
+        minSdk 24
+        targetSdk 34
+        versionCode Math.max(code, 1)
+        versionName appVersion
+    }
+
+    signingConfigs {
+        release {
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

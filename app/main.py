@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
-from . import activity, auth, config, folders, indexers, naming, processor, proxy, watch
+from . import activity, addtorrent, auth, config, folders, indexers, naming, processor, proxy, watch
 from .qbit import QBit, QBitError
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -92,6 +92,9 @@ async def require_login(request: Request, call_next):
     if p not in OPEN_EXACT and not p.startswith("/static/") and not auth.valid(request.cookies.get(auth.COOKIE)):
         if p.startswith("/api/"):
             return JSONResponse({"detail": "login required"}, status_code=401)
+        if p in ("/", "/share") and request.url.query:  # e.g. a magnet link from the phone: keep it through the login
+            from urllib.parse import quote
+            return RedirectResponse("/login?next=" + quote(f"{p}?{request.url.query}", safe=""))
         return RedirectResponse("/login")
     return await call_next(request)
 
@@ -277,15 +280,14 @@ def preview(title: str, kind: str = "movies"):
             "exists": os.path.relpath(found, config.completed_dir(cfg)) if found else None}
 
 
-@app.post("/api/send")
-def send(payload: dict = Body(...)):
+def _add_to_qbit(kind, size=0, force=False, url=None, torrent=None):
+    """Send a magnet/link (url) or a .torrent file (torrent=(filename, bytes)) to qBittorrent
+    into the folder for its type, after checking there's room for it."""
     cfg = _cfg_with_folders()
-    kind = payload.get("kind")
     if kind not in config.KINDS:
         raise HTTPException(400, f"kind must be one of {', '.join(config.KINDS)}")
-    size = int(payload.get("size") or 0)
-    if not payload.get("force"):
-        need = size + float(cfg.get("min_free_gb") or 0) * 1024 ** 3
+    if not force:
+        need = int(size or 0) + float(cfg.get("min_free_gb") or 0) * 1024 ** 3
         fs = free_space(cfg)
         for label, key in (("Temp", "temp"), ("Completed", "completed")):
             free = fs.get(key)
@@ -297,12 +299,69 @@ def send(payload: dict = Body(...)):
     savepath = config.kind_dir(cfg, "incoming" if kind in config.VIDEO_KINDS else kind)
     qb = _qb()
     try:
-        qb.add(payload["download"], cat, _qpath(cfg, savepath), _qpath(cfg, cfg["folders"]["temp"]) or None)
+        args = (url, cat, _qpath(cfg, savepath), _qpath(cfg, cfg["folders"]["temp"]) or None)
+        qb.add(*args, torrent=torrent) if torrent else qb.add(*args)
     except QBitError as e:
         raise HTTPException(502, str(e))
     finally:
         qb.close()
     return {"ok": True, "savepath": savepath}
+
+
+@app.post("/api/send")
+def send(payload: dict = Body(...)):
+    return _add_to_qbit(payload.get("kind"), payload.get("size"), payload.get("force"), url=payload["download"])
+
+
+# ---------------- adding torrents by hand (file, magnet, phone share, magnet handler) ----------------
+def _torrent_from(payload):
+    """-> (info, url, torrent) from {"magnet": ...} or {"torrent": base64, "filename": ...}."""
+    try:
+        if payload.get("torrent"):
+            import base64
+            import binascii
+            try:
+                data = base64.b64decode(payload["torrent"], validate=False)
+            except (binascii.Error, ValueError):
+                raise addtorrent.BadTorrent("couldn't read the file")
+            fn = os.path.basename(payload.get("filename") or "upload.torrent") or "upload.torrent"
+            return addtorrent.read_torrent(data), None, (fn, data)
+        link = (payload.get("magnet") or "").strip()
+        if not link:
+            raise addtorrent.BadTorrent("Paste a magnet link or choose a .torrent file.")
+        if link.lower().startswith(("http://", "https://")):
+            name = os.path.basename(link.split("?")[0]) or link
+            return {"name": name, "size": 0, "files": [], "infohash": None}, link, None
+        return addtorrent.read_magnet(link), link, None
+    except addtorrent.BadTorrent as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/add/inspect")
+def add_inspect(payload: dict = Body(...)):
+    """Name, size, files and guessed type of a torrent before adding it."""
+    info, _url, _t = _torrent_from(payload)
+    files = info["files"]
+    return {"name": info["name"], "size": info["size"], "infohash": info["infohash"],
+            "files": len(files), "kind": addtorrent.guess_kind(info["name"], files),
+            "top_files": sorted(files, key=lambda f: -f["size"])[:5]}
+
+
+@app.post("/api/add")
+def add_torrent(payload: dict = Body(...)):
+    info, url, torrent = _torrent_from(payload)
+    kind = payload.get("kind") or addtorrent.guess_kind(info["name"], info["files"])
+    r = _add_to_qbit(kind, info["size"], payload.get("force"), url=url, torrent=torrent)
+    activity.log(info["name"], "added", r["savepath"], "added by hand" + (" (.torrent file)" if torrent else ""))
+    return {**r, "name": info["name"], "kind": kind}
+
+
+@app.get("/share")
+def share_target(title: str = "", text: str = "", url: str = ""):
+    """Android Share menu -> installed Scanarr web app. Opens the Add dialog with the shared link."""
+    from urllib.parse import quote
+    link = addtorrent.find_link(url, text, title)
+    return RedirectResponse(f"/?add={quote(link, safe='')}" if link else "/?add=none", status_code=303)
 
 
 # ---------------- peek (file list before downloading) ----------------
@@ -853,6 +912,24 @@ def test_qbit():
         raise HTTPException(502, str(e))
     finally:
         qb.close()
+
+
+@app.post("/api/test/tmdb")
+def test_tmdb():
+    status, msg = naming.check_tmdb(config.load().get("tmdb_api_key"))
+    if status == "error":
+        raise HTTPException(400, msg)
+    return {"ok": status == "ok", "status": status, "message": msg}
+
+
+@app.post("/api/test/opensubtitles")
+def test_opensubtitles():
+    from .subtitles import check_opensubtitles
+    o = config.load().get("opensubtitles") or {}
+    status, msg = check_opensubtitles(o.get("api_key"), o.get("username"), o.get("password"))
+    if status == "error":
+        raise HTTPException(400, msg)
+    return {"ok": status == "ok", "status": status, "message": msg}
 
 
 @app.post("/api/test/prowlarr")

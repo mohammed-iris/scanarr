@@ -54,9 +54,13 @@ class QBit:
             if "409" not in str(e):
                 raise
 
-    def add(self, url, category, savepath=None, download_path=None, metadata_only=False, tags=None):
+    def add(self, url, category, savepath=None, download_path=None, metadata_only=False, tags=None,
+            torrent=None):
+        """url: magnet/http link, or None with torrent=(filename, bytes) to upload a .torrent file."""
         self.ensure_category(category)
-        data = {"urls": url, "category": category}
+        data = {"category": category}
+        if url:
+            data["urls"] = url
         if metadata_only:  # fetch the file list, then stop (nothing is downloaded)
             data["stopCondition"] = "MetadataReceived"
         if tags:
@@ -65,7 +69,8 @@ class QBit:
             data.update(savepath=savepath, autoTMM="false")
         if download_path:  # keep unfinished data in Temp (qBit 4.4+)
             data.update(useDownloadPath="true", downloadPath=download_path)
-        r = self._req("POST", "torrents/add", data=data)
+        files = {"torrents": (torrent[0], torrent[1], "application/x-bittorrent")} if torrent else None
+        r = self._req("POST", "torrents/add", data=data, files=files)
         if r.text.strip().lower().startswith("fail"):
             raise QBitError("qBittorrent rejected the torrent")
 

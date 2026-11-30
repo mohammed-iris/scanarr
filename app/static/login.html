@@ -37,7 +37,8 @@ document.getElementById('f').onsubmit = async e => {
   e.preventDefault();
   const r = await fetch('/api/login', {method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({username: u.value, password: p.value})});
-  if (r.ok) location.href = '/';
+  if (r.ok) { const n = new URLSearchParams(location.search).get('next') || '/';
+    location.href = /^\/(?![\/\\])/.test(n) ? n : '/'; }
   else { const d = await r.json().catch(() => ({})); err.textContent = d.detail || 'Sign in failed'; p.select(); }
 };
 </script>

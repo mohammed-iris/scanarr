@@ -116,6 +116,24 @@ class TMDb:
         return {"title": res[0].get("name") or title}
 
 
+def check_tmdb(key):
+    """Test a TMDb key with a real search. Returns (status, message); status is ok / error / warn."""
+    t = TMDb(key)
+    if not t.key:
+        return "error", "No TMDb key entered."
+    try:
+        res = t._get("search/movie", {"query": "Inception", "year": 2010})
+    except httpx.HTTPStatusError as e:
+        code = e.response.status_code
+        return "error", ("TMDb rejected the key." if code in (401, 403) else f"TMDb answered HTTP {code}.")
+    except httpx.HTTPError as e:
+        return "warn", f"Couldn't reach TMDb ({e.__class__.__name__}) - check the internet connection."
+    if not res:
+        return "warn", "Key accepted, but the test search found nothing."
+    m = res[0]
+    return "ok", f"Key works - test search found \"{m.get('title')} ({(m.get('release_date') or '')[:4]})\"."
+
+
 def movie_name(title, year):
     t = clean(title)
     return f"{t} ({year})" if year else t

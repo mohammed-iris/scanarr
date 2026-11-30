@@ -62,6 +62,8 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 - **Apps:** open qBittorrent and Prowlarr (no extra login), see versions, whether your torrent port is reachable, update notices with **Update now**, and a QR code to open Scanarr on your phone.
 - **Disk-full guard:** downloads pause before Temp or Completed fills up, and resume by themselves when there's room.
 - **Slower downloads during set hours:** e.g. keep the internet free in the evening (Settings → Schedule).
+- **Add torrent:** **+ Add torrent** (or drop a `.torrent` file anywhere on the page): paste a magnet link or pick a `.torrent` file. Scanarr shows the name, size and biggest files, guesses the type (you can change it) and the clean name, then sends it to qBit like a search result.
+- **Test buttons** for the TMDb key and the OpenSubtitles key and login (shows how many subtitle downloads are left today).
 - **Watchlist:** search, set filters, then **☆ Watch this search**. It's re-checked every 12 h (internet only). New releases appear under Watchlist and, if you set an **ntfy** URL, on your phone. Nothing downloads by itself.
 
 ## Using it
@@ -88,9 +90,23 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 
 **Torrents added directly in qBittorrent** are handled too (switchable in Settings). Movies and episodes are detected from the file name and renamed. Anything else is left where qBit saved it, and the torrent is removed so it stops seeding.
 
+## Phone: magnet links straight to Scanarr
+
+- **Android app** (`scanarr.apk` on each [release](https://github.com/mohammed-iris/scanarr/releases/latest), also linked in Settings → Phone & magnet links). Tap a magnet link in any browser, open a `.torrent` file, or *Share → Scanarr*, and it opens Scanarr's Add dialog. It works over plain `http://` on home Wi-Fi. On first start, enter the address you use in the browser (e.g. `http://192.168.1.20:9797`). Install it by allowing "Install unknown apps" for your browser.
+- **Without the app:** install Scanarr from the browser (*Add to Home screen*), then long-press a magnet link → *Share* → *Scanarr*. Android only offers this when Scanarr is opened over **https** (e.g. through Tailscale).
+- **Desktop browsers:** Settings → Phone & magnet links → *Open magnet links with Scanarr* (needs https or localhost).
+
 ## Releases
 
-Push a tag `vX.Y.Z` matching `app/version.py`: GitHub Actions runs the tests, builds the image for Intel/AMD and ARM, publishes `ghcr.io/mohammed-iris/scanarr:X.Y.Z` and `:latest`, and creates a release. Each release pins the qBittorrent and Prowlarr versions it was tested with (`app/stack.py`), and updates move to those together.
+Push a tag `vX.Y.Z` matching `app/version.py`: GitHub Actions runs the tests, builds the image for Intel/AMD and ARM, publishes `ghcr.io/mohammed-iris/scanarr:X.Y.Z` and `:latest`, and creates a release with the Android app attached. Each release pins the qBittorrent and Prowlarr versions it was tested with (`app/stack.py`), and updates move to those together.
+
+**Android signing key** (once, so app updates install over the previous version): create a key and add it as repository secrets (Settings → Secrets and variables → Actions):
+
+```bash
+keytool -genkeypair -keystore scanarr.jks -alias scanarr -keyalg RSA -keysize 2048 -validity 10000
+```
+
+`ANDROID_KEYSTORE_B64` = output of `base64 -w0 scanarr.jks`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` = `scanarr`, and `ANDROID_KEY_PASSWORD` (if different). Keep `scanarr.jks` safe: a lost key means uninstalling the app to update it. Without the secrets, the APK is signed with a throwaway key.
 
 ## Development
 
@@ -99,4 +115,5 @@ pip install -r requirements.txt pytest
 CONFIG_DIR=./config python -m app serve      # Scanarr on :9797
 python -m app setup                           # setup wizard on :9700 (needs Docker)
 pytest -q
+cd android && ./gradlew assembleRelease    # Android app (needs the Android SDK and JDK 17)
 ```
