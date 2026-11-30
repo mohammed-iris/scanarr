@@ -42,6 +42,10 @@ DEFAULTS = {
               "hide_cam": True, "hide_suspicious": False},
     "indexer_timeout": 15,     # seconds; slow indexers are cut off so searches stay fast
     "ntfy_url": "",            # optional push notifications, e.g. https://ntfy.sh/your-secret-topic
+    "notify_done": True,       # also push "Ready: <name>" when a download is renamed and on disk (never for Extras)
+    # Completed as seen from your computer, for "Copy path" in Files, e.g. \\UGREEN-NAS\Media or C:\My Data\Completed
+    "host_path": "",
+    "search_presets": [],      # saved filter sets: [{"name": "Movies 1080p", "filters": {...}}]
     "watch_hours": 12,         # how often saved searches (watchlist) are re-checked
     "subtitle_retry_days": 7,
     "auto_remove": True,       # remove finished torrents from qBit (no seeding)

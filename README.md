@@ -57,13 +57,25 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 
 **Big libraries (8-16 TB):** Scanarr keeps an index of your Movies/TV on the SSD. On a NAS (Linux) it follows file changes as they happen, so it rarely rescans; elsewhere, rescans only re-read folders that changed. A large `Unsorted/` catch-up runs in batches with progress in the status bar, and new downloads are still handled in between.
 
+## What's new in 1.3
+
+- **New look:** quieter, Obsidian-style layout. A slim icon rail (Search, Watchlist, Downloads, Needs review, Files), no title bar, the search box at the top of the results, and a status bar with the essentials: Prowlarr and qBittorrent, speeds, active/done downloads, free space, version.
+- **Filter sidebar:** category, quality, size range, when it was added, hide switches (CAM/TS, too small, no seeders, already in library), indexers and language. On a phone it opens as a bottom sheet.
+- **In library:** results you already have are marked (from the index on the SSD, so the HDD stays asleep), and can be hidden.
+- **Grouped versions:** all releases of the same title fold into one row, best first; `▸ 9 more` opens the rest. Turn it off under Results.
+- **Presets:** save a set of filters (e.g. "Movies 1080p, under 5 GB") and apply it with one click. Stored in settings, so the phone and the laptop share them.
+- **Files:** browse Completed. Category folders and what's in them come from the index (no HDD wake-up); deeper folders are read when you open them. **Copy path** gives the folder as your computer sees it (set *Path on your computer* in Settings → Library, e.g. `\\UGREEN-NAS\Media`) to paste into File Explorer.
+- **"Ready" on your phone:** with ntfy set up, you get *Ready: Inception (2010) · subs EN* when a download is renamed and on disk. Never for Extras. Settings → Notifications.
+- **Settings in tabs:** Connections, Library, Automation, Notifications, System. Explanations hide behind a small ⓘ.
+- **Downloads:** progress bars only while downloading; finished ones just say *On disk*.
+
 ## Extras
 
 - **Extras:** adult downloads use the discreet name *Extras* everywhere: the folder, the qBittorrent category and the app's labels. Downloads saved in an old `XXX` folder are moved into it once.
 - **Readable names for Extras and Other:** format tags are dropped when a download finishes: `Studio.2023.Title.XXX.1080p.HEVC.x265-GRP` becomes `Studio - Title (2023)`, dates like `24.11.05` become `(2024-11-05)`. No database needed, every rename can be undone, and it can be turned off in Settings → Folders & Renaming.
-- **Filters you can see:** active filters show as chips above the results (✕ removes one, *Reset all* clears them), and the filters panel can be hidden with ☰ Filters. On a phone they open as a drawer.
+- **Filters you can see:** active filters show as chips above the results (✕ removes one, *Reset* clears them), and the filters panel can be hidden with ☰ Filters.
 - **Language filter:** English, Malayalam, Tamil, Hindi, Telugu and more, read from the release name.
-- **Downloads shows your real folders:** Movies, TV, Extras and the rest with what's actually in them (counted while the HDD is awake after a download, so it's never woken just to count). Finished downloads stay listed under *Completed* with their new name, even after they're removed from qBittorrent. No seeding states or ratios, since nothing seeds.
+- **Finished downloads stay listed** in Downloads with their new name, even after they're removed from qBittorrent. No seeding states or ratios, since nothing seeds. Your folders are under **Files**.
 - **One row per release:** the same torrent found by several indexers is shown once, with `+2` and the indexer names.
 - **Quality** is read from the release name (2160p / 1080p / 720p, otherwise "SD / ?"); ⚠ small catches files far too small for what they claim.
 - **Junk filter:** CAM, TS and screener releases are hidden by default. Results that are far too small for their claimed quality get a ⚠ flag (hide them too if you like).
