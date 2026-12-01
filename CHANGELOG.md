@@ -5,7 +5,10 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-01
+
 ### Added
+- **Double-click setup checks your computer first** (Windows version, memory, virtualization, WSL, Docker, internet, ports, free space) and **offers to install Docker** when it's missing: WSL 2 + Docker Desktop on Windows, Docker Desktop on a Mac, Docker Engine on Linux. One administrator prompt; Windows may need a restart, then double-click again.
 - **Settings → Library → Your folders:** move Temp or Collection to another folder or disk without the setup wizard. Scanarr checks the folder, restarts the apps with it and rolls back if anything fails.
 - "Completed" is now called **Collection**. New installs create a `Collection` folder; existing installs keep their folder as it is.
 - Double-click setup for Windows, Mac and Linux, attached to every release.
@@ -73,7 +76,8 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 First release: search every Prowlarr indexer in one place, send to qBittorrent, clean names and subtitles for movies and TV, no seeding, and a setup wizard for Scanarr + qBittorrent + Prowlarr.
 
-[Unreleased]: https://github.com/mohammed-iris/scanarr/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/mohammed-iris/scanarr/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/mohammed-iris/scanarr/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/mohammed-iris/scanarr/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/mohammed-iris/scanarr/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/mohammed-iris/scanarr/compare/v1.1.0...v1.2.0

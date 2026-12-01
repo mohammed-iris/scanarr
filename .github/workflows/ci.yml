@@ -13,3 +13,5 @@ jobs:
       - run: pip install -r requirements.txt pytest pyyaml pyflakes
       - run: python -m pyflakes app
       - run: python -m pytest -q
+      - name: Check the Mac/Linux setup scripts
+        run: pip install shellcheck-py && shellcheck -S warning scripts/setup-unix.sh launchers/scanarr-setup.sh "launchers/Scanarr Setup.command"
