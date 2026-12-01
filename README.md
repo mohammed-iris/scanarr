@@ -101,7 +101,7 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 - **Search:** press `/`, type, hit Enter. Filter by category (Extras hidden by default), quality, seeders or indexer. `↑ ↓` selects, and `Enter` or double-click downloads. The details panel shows the final name, warns if you **already have it**, and lets you change the type.
 - **Downloads:** pause, resume, recheck and remove (optionally with files). Ctrl- or Shift-click selects several, Ctrl+A selects all, `Del` removes.
 - **Needs review:** anything Scanarr isn't sure about. Fix the name and approve. Nothing is touched until you do.
-- **Renamed:** every rename, each with **Undo**.
+- **Renamed:** every rename, each with **Undo**. An undone movie or episode goes to Unsorted and waits in Needs review, so you can give it the right name.
 - **Re-organize library** (Settings → Library → Organizing): gives files already in Movies and TV the current clean names, e.g. adds episode titles to older episodes. Preview first, then Apply; unsure files are left alone and every rename can be undone.
 - **Log:** blocked fakes, dead torrents, subtitle retries, errors. **Clear log** forgets every download name (Log, finished downloads, Renamed history, recent searches) whenever you like.
 - **Status bar:** qBittorrent, Prowlarr, free space in Temp and Collection, OpenSubtitles quota, review count.

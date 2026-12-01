@@ -146,7 +146,7 @@ def test_undo_and_approve_update_the_files_overview(tmp_path, monkeypatch):
     activity._gen[0] += 1
     done = threading.Event()
     monkeypatch.setattr(processor, "refresh_index", lambda cfg=None: done.set())
-    monkeypatch.setattr(processor, "undo", lambda rid: None)
+    monkeypatch.setattr(processor, "undo", lambda rid: True)
     monkeypatch.setattr(processor, "approve_review", lambda rid, targets, cfg: None)
     a = auth.ensure(announce=False)
     c = TestClient(main.app)

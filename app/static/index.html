@@ -913,8 +913,8 @@ async function subsFor(id,lang){const langs=(S?.subtitle_languages||['en']);lang
       ||'<div class="dim" style="padding:16px">No subtitles found for this language yet.</div>'}
   catch(e){m.querySelector('.pbody').innerHTML=`<div class="bad" style="padding:16px">${esc(e.message)}</div>`}}
 async function pickSub(id,lang,fid){try{await api(`/api/renames/${id}/subs`,{method:'POST',body:JSON.stringify({lang,file_id:fid})});$('#pmodal').hidden=true;toast('Subtitle replaced','ok');loadRen()}catch(e){toast(e.message,'bad')}}
-async function undoRen(id){if(!await confirmBox('Undo rename?','The file gets its original name and location back (subtitles too).','Undo'))return;
-  try{await api(`/api/renames/${id}/undo`,{method:'POST'});toast('Restored original name','ok');loadRen()}catch(e){toast(e.message,'bad')}}
+async function undoRen(id){if(!await confirmBox('Undo rename?','The file gets its original name back (subtitles too). A movie or episode goes to Unsorted and waits in Needs review, so you can give it the right name; anything else goes back where it was.','Undo'))return;
+  try{const r=await api(`/api/renames/${id}/undo`,{method:'POST'});toast(r.review?'Original name restored - fix the name in Needs review':'Original name restored','ok');loadRen();pollHealth(true)}catch(e){toast(e.message,'bad')}}
 $('#frefresh').onclick=async()=>{const b=$('#frefresh');b.disabled=true;
   try{const d=await api('/api/folders/refresh',{method:'POST'});FO.list=d.folders;FO.ts=d.ts;FO.items={};await loadFiles();toast('Up to date','ok')}
   catch(e){toast(e.message,'bad')}finally{b.disabled=false}};

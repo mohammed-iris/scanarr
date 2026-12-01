@@ -175,10 +175,15 @@ def test_undo_restores_original(tmp_path):
     cfg["subtitle_languages"] = ["en"]
     processor.completed_pass(qb, FakeSubs(), NoTMDb(), cfg, REV)
     rid = activity.renames()[0]["id"]
-    processor.undo(rid)
-    orig = tmp_path / "completed/Incoming/Inception.2010.1080p.BluRay.x264-GRP/Inception.2010.1080p.BluRay.x264-GRP.mkv"
-    assert orig.exists() and orig.with_suffix(".en.srt").exists()
+    processor.undo(rid, cfg)
+    # from Incoming: back to its original name, but in Unsorted, where Organize now / Needs review can handle it
+    back = tmp_path / "completed/Unsorted/Inception.2010.1080p.BluRay.x264-GRP.mkv"
+    assert back.exists() and back.with_suffix(".en.srt").exists()
     assert not (tmp_path / "completed/Movies/Inception (2010)").exists()  # empty folder cleaned up
+    rev = activity.reviews()
+    assert len(rev) == 1 and rev[0]["items"][0]["src"] == str(back) and rev[0]["items"][0]["dst"].endswith("Inception (2010).mkv")
+    assert activity.review_exists_for(str(back))          # Unsorted won't rename it again behind your back
+    assert activity.renames()[0]["undone"]
 
 
 def test_season_pack(tmp_path):
@@ -496,3 +501,15 @@ def test_episode_title_added_from_tmdb(tmp_path):
     os.utime(f, (old, old))
     assert processor.unsorted_pass(NoSubs(), TMDbWithTitles(), cfg) == 1
     assert (tmp_path / "completed/TV/The Bear/Season 02/The Bear S02E03 - Sundae.mkv").exists()
+
+
+def test_undo_outside_incoming_restores_in_place(tmp_path):
+    from app import processor as p
+    cfg = {"subfolders": {"incoming": "Incoming", "unsorted": "Unsorted"}}
+    assert p._undo_target("/data/completed/Movies/Old Name (2010)/Old Name (2010).mkv", cfg)[1] is False   # re-organize
+    assert p._undo_target("/data/completed/Extras/Studio.2023.Title.XXX.mkv", cfg)[1] is False              # tidied name
+    assert p._undo_target("/data/completed/Incoming/x/y.mkv", cfg) == ("/data/completed/Unsorted/y.mkv", True)
+    assert p._undo_target("/data/completed/Incoming/y.mkv", cfg) == ("/data/completed/Unsorted/y.mkv", True)
+    cfg["subfolders"]["incoming"] = "Arrivals"
+    assert p._undo_target("/data/completed/Incoming/y.mkv", cfg)[1] is False
+    assert p._undo_target("/data/completed/Arrivals/y.mkv", cfg)[1] is True

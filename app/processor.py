@@ -358,25 +358,48 @@ def tidy_rename(label, path, cfg):
     return dst
 
 
-def undo(rid):
+def _undo_target(src, cfg):
+    """Where an undone file goes. A movie/episode that came from Incoming goes to Unsorted (same name), so
+    Organize now - or Needs review - can handle it again; nothing processes Incoming once its torrent is gone.
+    Anything else (a re-organized library file, a tidied Extras name) goes back exactly where it was."""
+    subs = cfg.get("subfolders") or {}
+    incoming, unsorted = subs.get("incoming") or "Incoming", subs.get("unsorted") or "Unsorted"
+    parts = re.split(r"[\\/]", os.path.normpath(src))
+    for i in range(len(parts) - 2, 0, -1):
+        if parts[i].lower() == incoming.lower():
+            root = os.sep.join(parts[:i]) or os.sep
+            return os.path.join(root, unsorted, os.path.basename(src)), True
+    return src, False
+
+
+def undo(rid, cfg=None):
     r = activity.get_rename(rid)
     if not r or r["undone"]:
         raise ValueError("nothing to undo")
     if not os.path.exists(r["dst"]):
         raise ValueError("renamed file no longer exists")
-    if os.path.exists(r["src"]):
-        raise ValueError("original path is occupied")
-    os.makedirs(os.path.dirname(r["src"]), exist_ok=True)
-    shutil.move(r["dst"], r["src"])
+    target, to_unsorted = _undo_target(r["src"], cfg if cfg is not None else config.load())
+    if os.path.exists(target):
+        raise ValueError(f"{'Unsorted already has' if to_unsorted else 'the original path is occupied by'} a file with that name")
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    shutil.move(r["dst"], target)
     for s in r["subs"]:
         if os.path.exists(s):
             lang = s.rsplit(".", 2)[-2]
-            shutil.move(s, f"{os.path.splitext(r['src'])[0]}.{lang}.srt")
+            shutil.move(s, f"{os.path.splitext(target)[0]}.{lang}.srt")
     _cleanup_empty(os.path.dirname(r["dst"]))
-    activity.move_subs_queue(r["dst"], r["src"])
+    activity.move_subs_queue(r["dst"], target)
     activity.library_remove(r["dst"])
     activity.mark_undone(rid)
-    activity.log(r["label"], "undone", r["src"], f"restored from {os.path.basename(r['dst'])}")
+    if to_unsorted:
+        # waits in Needs review with the old name filled in: fix it and approve. While it waits, Unsorted
+        # leaves it alone - otherwise it would get the same (wrong) name straight back.
+        kind = "tv" if re.search(r"S\d\dE\d\d", os.path.basename(r["dst"]), re.I) else "movies"
+        activity.add_review(os.path.basename(target), "", kind, "undone: fix the name and approve",
+                            [{"src": target, "dst": r["dst"]}])
+    activity.log(r["label"], "undone", target, f"restored from {os.path.basename(r['dst'])}" +
+                 (" - in Unsorted and Needs review" if to_unsorted else ""))
+    return to_unsorted
 
 
 def _cleanup_empty(d, stop_at=None):

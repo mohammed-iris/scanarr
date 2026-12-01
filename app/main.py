@@ -736,11 +736,11 @@ def get_renames():
 @app.post("/api/renames/{rid}/undo")
 def undo(rid: int):
     try:
-        processor.undo(rid)
+        review = processor.undo(rid)
     except (ValueError, OSError) as e:
         raise HTTPException(409, str(e))
     threading.Thread(target=processor.refresh_index, daemon=True).start()
-    return {"ok": True}
+    return {"ok": True, "review": bool(review)}
 
 
 @app.get("/api/renames/{rid}/subs")
