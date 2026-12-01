@@ -532,7 +532,8 @@ def completed_pass(qb, osub, tmdb, cfg, rev, torrents=None, removed=()):
                 items = plan_videos(t["name"], files, kind, cfg, tmdb)
                 for it in items:
                     it["src"] = _abs(base, it["src_rel"])
-                execute(items, t["name"], cfg, osub, files, base)
+                ready = execute(items, t["name"], cfg, osub, files, base)
+                _notify_done(cfg, t["name"], ready)
                 if cfg.get("auto_remove", True):
                     qb.delete(t["hash"], delete_files=True)  # videos already moved out; clears junk
                 else:
@@ -545,11 +546,13 @@ def completed_pass(qb, osub, tmdb, cfg, rev, torrents=None, removed=()):
                     qb.delete(t["hash"], delete_files=False)  # keep the files, stop seeding
                     if kind in TIDY_KINDS and cfg.get("tidy_names", True) and t.get("content_path"):
                         try:
-                            tidy_rename(t["name"], where, cfg)   # only once qBit has let go of the files
+                            where = tidy_rename(t["name"], where, cfg) or where   # only once qBit has let go of the files
                         except Exception as e:
                             activity.log(t["name"], "error", where, f"couldn't tidy the name: {e}"[:200])
                 else:
                     qb.add_tag(t["hash"], DONE_TAG)
+                if kind not in ("external-other", "xxx"):   # Extras stay discreet: no titles on the lock screen
+                    _notify_done(cfg, t["name"], [where], kindlabel(kind))
             done += 1
         except NeedsReview as e:
             items = e.args[1] if len(e.args) > 1 else []
@@ -599,6 +602,26 @@ def kind_of(t, files, cfg, rev):
 def _notify(cfg, title, msg, tags):
     from .watch import notify
     notify(cfg, title, msg, tags)
+
+
+def _notify_done(cfg, label, paths, kind_label=None):
+    """Push "ready" to the phone once a download is renamed and on disk (the HDD is awake right now anyway)."""
+    if not cfg.get("notify_done", True) or not paths:
+        return
+    try:
+        names = [os.path.splitext(os.path.basename(p))[0] if os.path.isfile(p) else os.path.basename(p) for p in paths if p]
+        langs = set()
+        for p in paths:
+            if p and os.path.isfile(p):
+                stem = os.path.splitext(p)[0]
+                for lang in cfg.get("subtitle_languages") or []:
+                    if os.path.exists(f"{stem}.{lang}.srt"):
+                        langs.add(lang.upper())
+        title = names[0] if len(names) == 1 else f"{names[0]} +{len(names) - 1} more"
+        bits = [b for b in (kind_label, f"subs {', '.join(sorted(langs))}" if langs else None) if b]
+        _notify(cfg, f"Ready: {title}"[:200], " · ".join(bits) or "Downloaded and renamed", "white_check_mark")
+    except Exception as e:  # a notification must never break processing
+        log.warning("ready notification failed for %s: %s", label, e)
 
 
 def kindlabel(k):

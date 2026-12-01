@@ -223,8 +223,31 @@ async def search(q: str, cat: str = "all"):
         raise HTTPException(400, msg)
     out = await indexers.search_all(idx, q.strip(), cat, timeout=float(cfg.get("indexer_timeout") or 15))
     indexers.annotate(out["results"], cfg.get("prefs") or {})
+    await asyncio.to_thread(_mark_library, out["results"], cfg)
     out["errors"] = errors + out["errors"]
     return out
+
+
+def _mark_library(results, cfg):
+    """Give each movie/TV result its clean name ("group": same title and year/episode = one group) and
+    "in_library" when you already have it. SSD database only - never reads the HDD."""
+    try:
+        cfg = folders.attach(dict(cfg))
+    except Exception:
+        cfg = None
+    for r in results:
+        kind = r.get("kind")
+        if kind not in config.VIDEO_KINDS:
+            continue
+        try:
+            if cfg:
+                name, target = _target_for(r.get("title") or "", kind, cfg)
+                r["in_library"] = bool(activity.library_find(target))
+            else:
+                name, _ = _target_for(r.get("title") or "", kind, {**config.load(), "folders": {"completed": "", "temp": ""}})
+            r["group"] = f"{kind}:{name.lower()}"
+        except Exception:
+            pass
 
 
 @app.get("/api/indexer-health")
@@ -513,6 +536,45 @@ def folders_view(kind: str = ""):
             e["items"] = sorted(f["items"], key=lambda x: -x.get("mtime", 0))
         res.append(e)
     return {"ts": fi.get("ts"), "folders": res}
+
+
+@app.get("/api/browse")
+def browse(path: str = ""):
+    """List one folder inside Completed (reads the disk, so it can wake the HDD - only on request)."""
+    cfg = _cfg_with_folders()
+    root = os.path.realpath(config.completed_dir(cfg))
+    full = os.path.realpath(os.path.join(root, path.replace("\\", "/").lstrip("/")))
+    if full != root and not full.startswith(root + os.sep):
+        raise HTTPException(400, "outside Completed")
+    if not os.path.isdir(full):
+        raise HTTPException(404, "folder not found")
+    items = []
+    try:
+        with os.scandir(full) as it:
+            for e in it:
+                if e.name.startswith("."):
+                    continue
+                try:
+                    st = e.stat()
+                    d = e.is_dir()
+                except OSError:
+                    continue
+                items.append({"name": e.name, "dir": d, "size": 0 if d else st.st_size, "mtime": int(st.st_mtime)})
+    except OSError as e:
+        raise HTTPException(500, str(e))
+    items.sort(key=lambda x: (not x["dir"], x["name"].lower()))
+    rel = os.path.relpath(full, root)
+    rel = "" if rel == "." else rel.replace(os.sep, "/")
+    return {"path": rel, "full": full, "host": _host_path(cfg, rel), "items": items}
+
+
+def _host_path(cfg, rel):
+    """The same folder as your computer sees it (Settings > Library > Path on your computer)."""
+    hp = (cfg.get("host_path") or "").strip()
+    if not hp:
+        return os.path.join(config.completed_dir(cfg), rel) if rel else config.completed_dir(cfg)
+    sep = "\\" if ("\\" in hp or re.match(r"^[A-Za-z]:", hp)) else "/"
+    return hp.rstrip("\\/") + (sep + rel.replace("/", sep) if rel else "")
 
 
 @app.get("/api/downloads")
@@ -856,6 +918,9 @@ async def health():
         return res
     out.update(await asyncio.to_thread(qbit_part))
     out["min_free_gb"] = cfg.get("min_free_gb")
+    from .version import __version__ as _ver
+    out["version"] = _ver
+    out["watch_hours"] = cfg.get("watch_hours")
     out["schedule"] = {"renaming_now": processor.in_window(cfg), "mode": cfg.get("rename_mode"),
                        "window": cfg.get("rename_window"), "housekeeping": cfg.get("housekeeping_time")}
 
