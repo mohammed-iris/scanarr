@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting guide
+    url: https://github.com/mohammed-iris/scanarr/blob/main/docs/TROUBLESHOOTING.md
+    about: Quick fixes for install, login, renaming, subtitles and updates.
+  - name: Report a security problem
+    url: https://github.com/mohammed-iris/scanarr/security/advisories/new
+    about: Please report security issues privately, not as a public issue.

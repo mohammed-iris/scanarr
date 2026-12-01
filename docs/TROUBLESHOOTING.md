@@ -1,0 +1,99 @@
+# Troubleshooting
+
+Short answers to the problems people run into most. If yours isn't here, [open an issue](https://github.com/mohammed-iris/scanarr/issues/new/choose) and include your Scanarr version, your device and the log (see [Getting the log](#getting-the-log)).
+
+- [Installing](#installing)
+- [Logging in](#logging-in)
+- [Downloads and renaming](#downloads-and-renaming)
+- [Searching](#searching)
+- [Subtitles](#subtitles)
+- [Updates](#updates)
+- [Getting the log](#getting-the-log)
+
+## Installing
+
+**`docker` isn't recognised, or "Cannot connect to the Docker daemon"**
+Docker isn't installed or isn't running. Follow [step 0 in INSTALL.md](../INSTALL.md#0-install-docker-once), then start Docker Desktop (Windows / Mac) and wait until it says *Engine running*. `docker run --rm hello-world` must work before the wizard can.
+
+**Windows: Docker Desktop says WSL or virtualization is missing**
+Open PowerShell as administrator, run `wsl --install --no-distribution` (or `wsl --update`) and restart. If it still fails, turn on *Intel VT-x* or *AMD-V / SVM* in the BIOS/UEFI; Task Manager → Performance → CPU shows *Virtualization: Enabled* when it's on.
+
+**The wizard picked the wrong device**
+Change it on the wizard's first page (**This device**: Windows, Mac, NAS / Linux). The folder suggestions change with it.
+
+**Mac: "Docker Desktop can't see this folder"**
+Docker Desktop only shares `/Users` and `/Volumes` by default. Keep Scanarr's folders under your home folder or on a drive, or add the folder in Docker Desktop → Settings → Resources → **File sharing**.
+
+**"That location doesn't exist on this machine"**
+The drive or volume in the path isn't there. On a NAS check the volume number in Storage Manager (`/volume1`, `/volume2` ...). On a Mac, an external drive must be plugged in and is `/Volumes/<its name>`. The wizard never creates a missing drive on purpose, so a typo can't fill up the system disk.
+
+**"Port 9797 is already in use"**
+Another app uses that port. Pick a different one in the wizard's Ports step (any number from 1024 to 65535), then open Scanarr at `http://<machine>:<that port>`.
+
+**The NAS's Docker app won't give the wizard `/var/run/docker.sock`**
+The wizard still works: at the end it hands you one compose file. Paste it into Docker → **Project → Create** yourself.
+
+## Logging in
+
+**Wizard login**
+A new user and password are made every time the wizard starts. They're in its log: look for `SETUP LOGIN` (see [Getting the log](#getting-the-log), container `scanarr-setup`).
+
+**Forgot Scanarr's password**
+It's printed in the log of the `scanarr` container at every start. Or start the wizard again → *Change settings / repair* and set a new one.
+
+## Downloads and renaming
+
+**A movie or episode wasn't renamed**
+Look under **Needs review**: Scanarr parks anything it isn't sure about there. Fix the name and approve. Adding a free TMDb key (Settings → Connections) makes matching much better.
+
+**I pressed Undo and now the file is stuck in `Incoming`**
+Undo puts the file back exactly as it was, and nothing renames `Incoming` on its own once the torrent is gone. Move the file into **`Completed/Unsorted`** and press **Check now**: Scanarr renames it and files it again.
+
+**I copied a file into Movies/ or TV/ and nothing happened**
+Movies and TV are your finished library, and Scanarr never scans them by itself (so the HDD can sleep). Either drop the file into **Unsorted** and press **Check now**, or use Settings → Folders & Renaming → **Re-organize library** (Preview, then Apply).
+
+**Files dropped into Unsorted aren't picked up**
+On Windows, Mac and network folders Docker doesn't pass on file-change events, so Scanarr notices Unsorted when a download finishes, at the daily housekeeping time, or when you press **Check now**. On a NAS with local disks it notices right away.
+
+**Downloads are slow, or the status bar says "Not reachable from outside"**
+Forward the torrent port shown under Apps (TCP and UDP) on your router to the machine running Scanarr. Downloads still work without it, just slower.
+
+**A download is marked "dead"**
+It made no progress for the time set in Settings (default 6 hours), usually because nobody is sharing it. Pick another result with more seeds.
+
+**A download was "blocked as a fake release"**
+The movie/TV torrent contained a program (`.exe`, `.scr`, ...), a classic malware trick. Scanarr removed it. Pick a different result.
+
+**Downloads paused by themselves**
+Temp or Completed dropped below the free space set in Settings (*disk guard*, default 10 GB). Free up space and they resume automatically.
+
+## Searching
+
+**No results, or an indexer shows an error**
+Open Apps → **Open Prowlarr** and test the indexer there. Some sites block certain countries or networks. Sites behind Cloudflare need **FlareSolverr** (turn it on in the wizard). Searches give up on an indexer after 15 seconds so one slow site doesn't hold up the rest (Settings → Prowlarr).
+
+## Subtitles
+
+**No subtitles were downloaded**
+Add your OpenSubtitles API key and account in Settings → Connections. If no good subtitle exists yet, Scanarr keeps looking for 7 days. A wrong or out-of-sync subtitle can be swapped under **Renamed → Subs**.
+
+## Updates
+
+**"Update now" isn't shown**
+Updates from inside Scanarr need the updater you can switch on in the wizard (it's on by default). Without it, start the wizard again and choose *Update to the latest version*.
+
+**An update didn't start**
+Scanarr backs up your settings before updating, and if the new version doesn't start, the old one comes back by itself. Check the log for the reason and report it.
+
+## Getting the log
+
+| Where | How |
+|---|---|
+| Docker Desktop (Windows / Mac) | Containers → `scanarr` (or `scanarr-setup`) → **Logs** |
+| UGREEN NAS | Docker → Container → `scanarr` → **Log** |
+| Synology | Container Manager → Container → `scanarr` → **Log** |
+| Terminal | `docker logs scanarr` (or `docker logs scanarr-setup`) |
+
+Scanarr's own Log (the list icon in the app) shows what it did with each download.
+
+Before you paste a log in an issue, remove passwords and API keys. Scanarr doesn't print API keys, but the `SETUP LOGIN` and *Scanarr web login* lines do contain passwords.

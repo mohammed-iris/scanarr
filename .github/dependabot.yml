@@ -1,0 +1,19 @@
+# Opens a pull request when something Scanarr depends on has an update. The tests run on each one.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+    ignore:
+      # moving to a new Python version (3.12 -> 3.13) is done by hand, with testing
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

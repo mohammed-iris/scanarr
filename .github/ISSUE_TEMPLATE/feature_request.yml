@@ -1,0 +1,33 @@
+name: Feature request
+description: An idea to make Scanarr better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe the problem or the situation, not only the solution.
+      placeholder: "When I ..., I have to ..., which is annoying because ..."
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Scanarr help?
+      placeholder: "A button / setting / option that ..."
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device you use
+      multiple: true
+      options:
+        - Windows
+        - Mac
+        - NAS
+        - Linux
+        - Phone
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots, examples from other apps, links.
