@@ -353,14 +353,14 @@ def suggestions(kind, probe=True):
     if all(env.values()) and not any(path_format_problem(v, kind) for v in env.values()):
         return env
     if is_win(kind):
-        return {"temp": "C:\\Scanarr\\temp", "completed": "C:\\Scanarr\\completed", "config": "C:\\Scanarr\\config"}
+        return {"temp": "C:\\Scanarr\\temp", "completed": "C:\\Scanarr\\collection", "config": "C:\\Scanarr\\config"}
     if kind == "mac":
         home = "/Users/" + ((mac_user() if probe else "") or "you")
-        return {"temp": f"{home}/Scanarr/temp", "completed": f"{home}/Scanarr/completed", "config": f"{home}/Scanarr/config"}
+        return {"temp": f"{home}/Scanarr/temp", "completed": f"{home}/Scanarr/collection", "config": f"{home}/Scanarr/config"}
     if kind == "nas":
         ssd = "/volume2" if probe and host_exists("/volume2") else "/volume1"
         return {"temp": f"{ssd}/scanarr/temp", "completed": "/volume1/media", "config": f"{ssd}/docker/scanarr"}
-    return {"temp": "/srv/scanarr/temp", "completed": "/srv/scanarr/completed", "config": "/srv/scanarr/config"}
+    return {"temp": "/srv/scanarr/temp", "completed": "/srv/scanarr/collection", "config": "/srv/scanarr/config"}
 
 
 def all_suggestions(detected):
@@ -458,10 +458,10 @@ def check_folder(path, role, kind, other=None):
         for orole, oinfo in other.items():
             if oinfo and oinfo.get("dev") == info.get("dev") and kind == "nas":
                 if {role, orole} == {"temp", "completed"}:
-                    msgs.append("Temp and Completed are on the same disk. On the NAS, Temp on the SSD keeps the HDD asleep while downloading.")
+                    msgs.append("Temp and Collection are on the same disk. On the NAS, Temp on the SSD keeps the HDD asleep while downloading.")
                     status = "warn" if status == "ok" else status
                 if {role, orole} == {"config", "completed"}:
-                    msgs.append("Config is on the same disk as Completed. Put it on the SSD so the apps never wake the HDD.")
+                    msgs.append("Config is on the same disk as Collection. Put it on the SSD so the apps never wake the HDD.")
                     status = "warn" if status == "ok" else status
     return {"status": status, "messages": msgs, "info": info}
 
@@ -514,10 +514,10 @@ def validate_all(a, kind, live=True):
             errs.append(f"{role.title()} folder: {p}")
     paths = [os.path.normcase((a.get(r) or "").rstrip("/\\")) for r in ("temp", "completed", "config")]
     if len(set(paths)) < 3:
-        errs.append("Temp, Completed and Config must be three different folders.")
+        errs.append("Temp, Collection and Config must be three different folders.")
     t, c = paths[0], paths[1]
     if t and c and (c.startswith(t + os.sep) or c.startswith(t + "/") or c.startswith(t + "\\")):
-        errs.append("Completed can't be inside Temp.")
+        errs.append("Collection can't be inside Temp.")
     ports = [int(a.get("scanarr_port") or 0), int(a.get("torrent_port") or 0)] + ([int(a.get("jellyfin_port") or 0)] if a.get("jellyfin") else [])
     if len(set(ports)) < len(ports):
         errs.append("Each port must be different.")
@@ -798,7 +798,7 @@ def api_uninstall(p: dict = Body(...)):
     if p.get("delete_temp") and pre and pre.get("temp"):
         helper(pre["temp"], "sh", "-c", "rm -rf /t/* /t/.[!.]* 2>/dev/null; true")
         removed.append("unfinished downloads (Temp)")
-    return {"ok": True, "removed": removed, "kept": "Your Completed folder (movies, TV, everything downloaded) is never touched."}
+    return {"ok": True, "removed": removed, "kept": "Your Collection folder (movies, TV, everything downloaded) is never touched."}
 
 
 def _remove_self(delay=2):

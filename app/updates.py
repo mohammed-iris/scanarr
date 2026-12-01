@@ -104,3 +104,19 @@ def start(version):
 
 def status():
     return _agent("GET", "/status")
+
+
+# ---------------------------------------------------------------- folders (through the updater)
+def folders():
+    return _agent("GET", "/folders")
+
+
+def folder_check(path, role):
+    return _agent("POST", "/folders/check", json={"path": path, "role": role})
+
+
+def folders_change(temp=None, completed=None):
+    b = backup_file()
+    activity.log("Folders", "update", b, "backup saved, connecting new folders: " +
+                 ", ".join(f"{k} = {v}" for k, v in (("Temp", temp), ("Collection", completed)) if v))
+    return _agent("POST", "/folders", json={"temp": temp, "completed": completed})

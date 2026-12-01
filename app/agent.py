@@ -113,7 +113,7 @@ def healthy(timeout=240):
 def run_update(tag):
     old_text = open(COMPOSE, encoding="utf-8").read()
     old = current_versions(old_text)
-    JOB.update(running=True, steps=[], ok=None, ts=time.time(), **{"from": old["scanarr"], "to": tag})
+    JOB.update(running=True, steps=[], ok=None, ts=time.time(), kind="update", **{"from": old["scanarr"], "to": tag})
     backup = f"{COMPOSE}.before-{old['scanarr'] or 'unknown'}"
     try:
         img = f"{stack.IMAGE}:{tag}"
@@ -162,6 +162,129 @@ def run_update(tag):
         JOB.update(running=False)
 
 
+# ---------------------------------------------------------------- your folders (Temp / Collection)
+# Inside the containers the paths never change (/data/temp, /data/completed); only which folder on your
+# disk is connected there. So qBittorrent and Scanarr keep working as they are.
+MOUNT_TARGETS = {"temp": (":/data/temp",), "completed": (":/data/completed", ":/media:ro"), "config": (":/config-root",)}
+_VOL = re.compile(r'^(\s+- )"(.+?)(:/data/temp|:/data/completed|:/media:ro|:/config-root)"\s*$')
+
+
+def mounts(text):
+    """Folders on your disk connected as Temp, Collection and Config, read from the compose file."""
+    out = {}
+    for line in text.splitlines():
+        m = _VOL.match(line)
+        if m:
+            role = next(r for r, ends in MOUNT_TARGETS.items() if m.group(3) in ends)
+            out.setdefault(role, json.loads('"' + m.group(2) + '"'))
+    return out
+
+
+def set_mounts(text, temp=None, completed=None):
+    """Compose text with Temp and/or Collection connected to other folders (every service that has them)."""
+    new = {"temp": temp, "completed": completed}
+
+    def fix(line):
+        m = _VOL.match(line)
+        if not m:
+            return line
+        role = next(r for r, ends in MOUNT_TARGETS.items() if m.group(3) in ends)
+        if not new.get(role):
+            return line
+        return m.group(1) + json.dumps(new[role] + m.group(3))
+    return "\n".join(fix(line) for line in text.split("\n"))
+
+
+def run_folders(temp, completed):
+    """Check the new folders, switch the stack over, roll back if Scanarr doesn't come up."""
+    from . import setup_app
+    old_text = open(COMPOSE, encoding="utf-8").read()
+    cur = mounts(old_text)
+    JOB.update(running=True, steps=[], ok=None, ts=time.time(), kind="folders", **{"from": None, "to": None})
+    backup = f"{COMPOSE}.before-folders"
+    try:
+        kind = setup_app.platform().get("kind", "linux")
+        engine = {}
+        for role, path in (("temp", temp), ("completed", completed)):
+            if not path:
+                continue
+            label = "Collection" if role == "completed" else "Temp"
+            _step(f"Check {label} folder")
+            res = setup_app.check_folder(path, role, kind)
+            if res["status"] == "error":
+                raise RuntimeError(f"{label}: " + " ".join(res["messages"]))
+            engine[role] = setup_app.engine_path(path) if setup_app.is_win(kind) else path.rstrip("/") or "/"
+            _step(f"Check {label} folder", "ok", " ".join(res["messages"])[:200])
+        if not engine or all(engine.get(r) == cur.get(r) for r in engine):
+            _step("Nothing to change", "ok", "those are already your folders")
+            JOB.update(ok=True)
+            return
+        _step("Switch over")
+        shutil.copy2(COMPOSE, backup)
+        with open(COMPOSE, "w", encoding="utf-8") as f:
+            f.write(set_mounts(old_text, engine.get("temp"), engine.get("completed")))
+        os.chmod(COMPOSE, 0o600)
+        svc = services(current_versions(old_text)) + (["jellyfin"] if "jellyfin:" in old_text else [])
+        code, out, err = compose("up", "-d", *svc)
+        if code or not healthy():
+            raise RuntimeError("Scanarr didn't come up with the new folders" + (f": {(err or out)[-300:]}" if code else ""))
+        _step("Switch over", "ok", "connected: " + ", ".join(
+            f"{'Collection' if r == 'completed' else 'Temp'} = {setup_app._display_path(p)}" for r, p in engine.items()))
+        JOB.update(ok=True)
+    except Exception as e:
+        for s_ in JOB["steps"]:
+            if s_["status"] == "run":
+                s_.update(status="error", detail=str(e)[:400])
+        if os.path.exists(backup) and open(COMPOSE, encoding="utf-8").read() != old_text:
+            _step("Roll back", "run", "returning to your previous folders")
+            shutil.copy2(backup, COMPOSE)
+            code, out, err = compose("up", "-d", *services(current_versions(old_text)))
+            _step("Roll back", "ok" if code == 0 and healthy(180) else "error",
+                  "back on your previous folders" if code == 0 else (err or out)[-300:])
+        JOB.update(ok=False)
+        log.warning("folder change failed: %s", e)
+    finally:
+        JOB.update(running=False)
+
+
+def _start(target, *args):
+    with _lock:
+        if JOB["running"]:
+            raise HTTPException(409, "the updater is busy (an update or folder change is running)")
+        JOB["running"] = True
+    threading.Thread(target=target, args=args, daemon=True).start()
+    return {"ok": True}
+
+
+@app.get("/folders")
+def folders_get(x_token: str = Header(None)):
+    _auth(x_token)
+    from . import setup_app
+    try:
+        cur = mounts(open(COMPOSE, encoding="utf-8").read())
+    except OSError as e:
+        raise HTTPException(500, f"compose file not readable: {e}")
+    return {"kind": setup_app.platform().get("kind"),
+            **{r: setup_app._display_path(p) for r, p in cur.items()}}
+
+
+@app.post("/folders/check")
+def folders_check(body: dict = Body(...), x_token: str = Header(None)):
+    _auth(x_token)
+    from . import setup_app
+    role = body.get("role") if body.get("role") in ("temp", "completed") else "completed"
+    return setup_app.check_folder(str(body.get("path") or ""), role, setup_app.platform().get("kind", "linux"))
+
+
+@app.post("/folders")
+def folders_set(body: dict = Body(...), x_token: str = Header(None)):
+    _auth(x_token)
+    temp, completed = (str(body.get(k) or "").strip() or None for k in ("temp", "completed"))
+    if not (temp or completed):
+        raise HTTPException(400, "choose a new Temp or Collection folder")
+    return _start(run_folders, temp, completed)
+
+
 @app.get("/ping")
 def ping():
     return {"ok": True}
@@ -183,9 +306,4 @@ def update(body: dict = Body(...), x_token: str = Header(None)):
     tag = str(body.get("version") or "").lstrip("v")
     if not VERSION_RE.match(tag):
         raise HTTPException(400, "version must look like 1.2.3")
-    with _lock:
-        if JOB["running"]:
-            raise HTTPException(409, "an update is already running")
-        JOB["running"] = True
-    threading.Thread(target=run_update, args=(tag,), daemon=True).start()
-    return {"ok": True}
+    return _start(run_update, tag)

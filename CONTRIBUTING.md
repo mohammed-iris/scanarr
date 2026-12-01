@@ -18,7 +18,7 @@ CONFIG_DIR=./config python -m app serve      # Scanarr on http://localhost:9797
 python -m app setup                           # setup wizard on http://localhost:9700 (needs Docker)
 ```
 
-Scanarr's login is printed in the terminal when it starts. Point it at a qBittorrent and Prowlarr in Settings, and use two local folders as Temp and Completed for testing.
+Scanarr's login is printed in the terminal when it starts. Point it at a qBittorrent and Prowlarr in Settings, and use two local folders as Temp and Collection for testing.
 
 ## Before you open a pull request
 
@@ -30,7 +30,7 @@ python -m pytest -q
 Both run automatically on every pull request too.
 
 - **Add a test** for a fix or a new feature (`tests/`); tests use fake qBittorrent / Prowlarr / Docker responses, so they run in seconds without any of them installed.
-- **Keep the HDD asleep.** Nothing should read Completed unless a download just finished, the user asked for it, or it's housekeeping time. See *Keeping the HDD asleep* in the README.
+- **Keep the HDD asleep.** Nothing should read Collection unless a download just finished, the user asked for it, or it's housekeeping time. See *Keeping the HDD asleep* in the README.
 - **Think of every device.** Paths can be Windows (`C:\...`), Mac (`/Users/...`) or NAS / Linux (`/volume1/...`).
 - **Keep the interface quiet.** Short labels, explanations behind the ⓘ, works on a phone.
 - **Note user-facing changes** in `CHANGELOG.md` under *Unreleased*.

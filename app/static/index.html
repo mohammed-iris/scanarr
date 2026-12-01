@@ -115,6 +115,8 @@ tr.sub td:first-child{padding-left:26px;color:#bdbdbd}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:6px;vertical-align:1px}.dot.off{background:none;box-shadow:inset 0 0 0 1px var(--dim)}
 .tag.q4k{color:#d3a6f5;border-color:#6d4f8a}.tag.q1080{color:#9ec5f5;border-color:#3f5b80}.tag.q720{color:#9fd9b0;border-color:#3f6e50}
 .bar{height:6px;background:#2e2e2e;border-radius:3px;position:relative;overflow:hidden}
+.sfrow{margin-top:10px;max-width:760px}.sfrow label{display:block;font-size:12px;margin-bottom:3px}.row2{display:flex;gap:6px}.row2 input{flex:1}
+.msg.ok{color:var(--ok)}.msg.warn{color:#cca700}.msg.error{color:var(--bad)}.msg{font-size:12px;margin-top:3px}
 .bar>i{position:absolute;inset:0 auto 0 0;background:var(--acc);border-radius:3px}
 .bar.done>i{background:#388a34}
 .prog{display:flex;align-items:center;gap:8px;line-height:1}.prog .bar{flex:1;min-width:40px}
@@ -402,11 +404,19 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
           <div id="qbopts"><div class="set dim">Loading from qBittorrent…</div></div>
 
           <h2 id="s-library">Folders &amp; Renaming</h2>
-          <div class="set"><div class="t">Folders <span>· read from qBittorrent</span></div>
-            <div class="d">Set them in qBittorrent → Options → Downloads: <b>Default Save Path</b> = Completed, <b>Use another path for incomplete torrents</b> = Temp. Point them at local folders for testing or NAS folders later — nothing changes here.</div>
-            <div class="kv" id="fldinfo" style="max-width:700px"><div class="k">Completed</div><div class="v dim">click Test connection above</div></div></div>
+          <div class="set" id="stackfld" hidden><div class="t">Your folders <span>· on this computer or NAS</span></div>
+            <div class="d">Change where downloads go: Scanarr checks the folder, then restarts the apps with it (about a minute, nothing to set in qBittorrent). Files already in the old folder stay there - move them yourself if you want them in the new one. Config (the apps' own settings) is changed with the setup wizard.</div>
+            <div class="kv" style="max-width:760px"><div class="k">Config</div><div class="v" id="sf-config">—</div></div>
+            <div class="sfrow"><label>Temp <span class="dim">· unfinished downloads, SSD</span></label><div class="row2"><input id="sf-temp" spellcheck="false"><button class="btn sec2 xs" onclick="sfCheck('temp')">Check</button></div><div class="msg" id="sf-temp-m"></div></div>
+            <div class="sfrow"><label>Collection <span class="dim">· finished movies, TV and everything else, HDD</span></label><div class="row2"><input id="sf-completed" spellcheck="false"><button class="btn sec2 xs" onclick="sfCheck('completed')">Check</button></div><div class="msg" id="sf-completed-m"></div></div>
+            <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="btn" id="sf-apply" onclick="sfApply()">Use these folders</button><span class="dim" id="sf-note"></span></div>
+            <div id="sf-job" style="margin-top:8px"></div></div>
+          <div class="set"><div class="t">Folders <span>· as qBittorrent sees them</span></div>
+            <div class="d" id="fld-help">Set them in qBittorrent → Options → Downloads: <b>Default Save Path</b> = Collection, <b>Use another path for incomplete torrents</b> = Temp. Point them at local folders for testing or NAS folders later — nothing changes here.</div>
+            <div class="kv" id="fldinfo" style="max-width:700px"><div class="k">Collection</div><div class="v dim">click Test connection above</div></div>
+            <button class="btn sec2 xs" id="qbfix" hidden onclick="qbFix()" style="margin-top:6px">Point qBittorrent back at your folders</button></div>
           <div class="set"><div class="t">Download types</div><div class="d">Type is picked from the indexer's category. <b>Movies</b> and <b>TV</b> download to <code>Incoming</code>, then get subtitles and a clean name (<span class="clean">Title (Year).mkv</span>, <span class="clean">Show S01E01 - Episode Title.mkv</span>). Other types go straight to their folder with the original name. Drop files into <code>Unsorted</code> by hand and they're renamed too.</div>
-            <table class="kinds"><thead><tr><th>Type</th><th>qBittorrent category</th><th>Folder inside Completed</th></tr></thead><tbody id="kindrows"></tbody></table></div>
+            <table class="kinds"><thead><tr><th>Type</th><th>qBittorrent category</th><th>Folder inside Collection</th></tr></thead><tbody id="kindrows"></tbody></table></div>
           <div class="set"><div class="t">Torrents added directly in qBittorrent</div><div class="d">Rename finished movies/episodes from those too (type guessed from the file name). Anything else is left where qBit saved it.</div>
             <select data-p="process_external" data-bool><option value="true">Handle them too</option><option value="false">Ignore them</option></select></div>
           <div class="set"><div class="t">Readable names for Extras and Other</div><div class="d">When a download finishes, drop the format tags: <code>Studio.2023.Title.XXX.1080p.HEVC.x265-GRP</code> becomes <code>Studio - Title (2023)</code>. Every rename can be undone.</div><select data-p="tidy_names" data-bool><option value="true">On</option><option value="false">Off - keep the release name</option></select></div>
@@ -415,7 +425,7 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
             <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec2" id="reorgprev">Preview changes</button><button class="btn" id="reorgapply" hidden>Apply</button></div>
             <div id="reorgbox" style="margin-top:8px;max-width:900px"></div></div>
           <div class="set"><div class="t">TMDb API key</div><div class="d">Free at themoviedb.org. Confirms the title and year — no artwork or metadata is saved. Without it, unclear names go to Needs review more often.</div><div style="display:flex;gap:8px;max-width:620px;align-items:center"><input data-p="tmdb_api_key" type="password"><button class="btn sec2 xs" id="testtmdb" style="white-space:nowrap">Test key</button></div><div id="tmdbres" class="d" style="margin-top:4px"></div></div>
-          <div class="set"><div class="t">Path on your computer <span>· shown in Files</span></div><div class="d">The Completed folder as your laptop sees it, e.g. <code>\\UGREEN-NAS\Media</code> on the NAS or <code>C:\My Data\Completed</code> on Windows. Empty = the path inside Docker.</div><input data-p="host_path" placeholder="\\UGREEN-NAS\Media"></div>
+          <div class="set"><div class="t">Path on your computer <span>· shown in Files</span></div><div class="d">The Collection folder as your laptop sees it, e.g. <code>\\UGREEN-NAS\Media</code> on the NAS or <code>C:\My Data\Completed</code> on Windows. Empty = the path inside Docker.</div><input data-p="host_path" placeholder="\\UGREEN-NAS\Media"></div>
           <div class="set"><div class="t">Path map <span>· optional</span></div><div class="d">Only if qBittorrent sees the folders under different paths than Scanarr (e.g. qBit in Docker, Scanarr on Windows).</div>
             <div style="display:flex;gap:8px;max-width:520px"><input data-p="path_map.from" placeholder="qBittorrent path"><input data-p="path_map.to" placeholder="Scanarr path"></div></div>
 
@@ -434,13 +444,13 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
             <select data-p="guard" data-bool><option value="true">On</option><option value="false">Off</option></select></div>
           <div class="set"><div class="t">Dead torrents</div><div class="d">No progress for this many hours (0 = never check).</div>
             <div style="display:flex;gap:8px;max-width:520px"><input data-p="dead_hours" type="number" min="0" style="max-width:120px"><select data-p="dead_action"><option value="flag">Flag them</option><option value="remove">Remove them (and their partial files)</option></select></div></div>
-          <div class="set"><div class="t">Keep free space <span>· GB</span></div><div class="d">Downloads that would leave less than this free in Temp or Completed are refused (you can override per download).</div><input data-p="min_free_gb" type="number" min="0" style="max-width:120px"></div>
-          <div class="set"><div class="t">Disk-full guard <span>· GB</span></div><div class="d">If Temp or Completed drops below this while downloading, Scanarr pauses the downloads (a full disk corrupts them) and tells you. They resume by themselves when there's room again. 0 = off.</div><input data-p="disk_guard_gb" type="number" min="0" style="max-width:120px"></div>
+          <div class="set"><div class="t">Keep free space <span>· GB</span></div><div class="d">Downloads that would leave less than this free in Temp or Collection are refused (you can override per download).</div><input data-p="min_free_gb" type="number" min="0" style="max-width:120px"></div>
+          <div class="set"><div class="t">Disk-full guard <span>· GB</span></div><div class="d">If Temp or Collection drops below this while downloading, Scanarr pauses the downloads (a full disk corrupts them) and tells you. They resume by themselves when there's room again. 0 = off.</div><input data-p="disk_guard_gb" type="number" min="0" style="max-width:120px"></div>
           <div class="set"><div class="t">Keep the Log <span>· days</span></div><div class="d">Older Log entries are deleted once a day. At least 30; 0 = keep forever.</div><input data-p="log_keep_days" type="number" min="0" style="max-width:120px"></div>
           <div class="set"><div class="t">Keep the Renamed history <span>· days</span></div><div class="d">What Undo uses. 0 = keep forever (recommended: it's tiny).</div><input data-p="renames_keep_days" type="number" min="0" style="max-width:120px"></div>
 
           <h2 id="s-schedule">Schedule <span style="font-size:13px;color:var(--dim)">· HDD-friendly</span></h2>
-          <div class="set"><div class="t">Rename finished downloads</div><div class="d">qBittorrent wakes the HDD anyway when it moves a finished download to Completed, so renaming right then is the most disk-friendly choice. Choose a time window if you prefer; finished downloads wait untouched until then.</div>
+          <div class="set"><div class="t">Rename finished downloads</div><div class="d">qBittorrent wakes the HDD anyway when it moves a finished download to Collection, so renaming right then is the most disk-friendly choice. Choose a time window if you prefer; finished downloads wait untouched until then.</div>
             <select data-p="rename_mode"><option value="immediate">Right away, when qBittorrent finishes moving it (recommended)</option><option value="window">Only during a time window (wakes the HDD again then)</option></select>
             <div style="display:flex;gap:8px;align-items:center;margin-top:6px;max-width:520px"><span class="dim">from</span><input data-p="rename_window.start" type="time" style="max-width:130px"><span class="dim">to</span><input data-p="rename_window.end" type="time" style="max-width:130px"></div></div>
           <div class="set"><div class="t">Housekeeping</div><div class="d">Scan the <code>Unsorted</code> folder, save subtitles found later, refresh the library index. Missing subtitles are <i>searched</i> daily over the internet using the file's stored fingerprint, and parked on the SSD until the HDD is awake.</div>
@@ -772,7 +782,7 @@ async function openPath(p){FS.path=p;FS.items=null;FS.disk=p.length>1;renderFile
   else if(p.length>1){try{const d=await api('/api/browse?path='+encodeURIComponent(relOf(p)));FS.items=d.items;FS.host=d.host}catch(e){FS.items=[];toast(e.message,'bad')}}
   if(view==='files'){renderFiles();drawSide()}}
 function renderFiles(){const p=FS.path;
-  $('#fcrumb').innerHTML=[`<a href="#" class="lnk" onclick="openPath([]);return false">Completed</a>`,...p.map((n,i)=>i===p.length-1?`<span style="color:var(--bright)">${esc(n)}</span>`:`<a href="#" class="lnk" onclick="openPath(FS.path.slice(0,${i+1}));return false">${esc(n)}</a>`)].join(' <span class="dim">/</span> ');
+  $('#fcrumb').innerHTML=[`<a href="#" class="lnk" onclick="openPath([]);return false">Collection</a>`,...p.map((n,i)=>i===p.length-1?`<span style="color:var(--bright)">${esc(n)}</span>`:`<a href="#" class="lnk" onclick="openPath(FS.path.slice(0,${i+1}));return false">${esc(n)}</a>`)].join(' <span class="dim">/</span> ');
   const host=p.length?FS.host||hostOf(relOf(p)):hostOf('');$('#fhost').textContent=host;$('#fhost').title=FS.disk?'Read from the disk just now':'From the index: the HDD stays asleep';
   const items=p.length?FS.items:FO.list.map(f=>({name:f.name,dir:true,count:f.count}));
   const when=ts=>ts?ago(new Date(ts*1000).toISOString()):'';
@@ -786,7 +796,7 @@ function dlCounts(){const c={All:D.rows.length};D.rows.forEach(t=>{const s=t.pro
 const FO={list:[],ts:null,items:{},at:0};
 async function loadFolders(kind){try{const d=await api('/api/folders'+(kind?`?kind=${kind}`:''));FO.list=d.folders;FO.ts=d.ts;FO.at=Date.now();
   if(kind){const f=d.folders.find(x=>x.kind===kind);FO.items[kind]=f?.items||[]}}catch{}}
-function folderList(){if(!FO.list.length)return`<div class="sidenote">Your Completed folders appear here after the first finished download.</div>`;
+function folderList(){if(!FO.list.length)return`<div class="sidenote">Your Collection folders appear here after the first finished download.</div>`;
   return FO.list.map(f=>`<div class="li ${D.folder===f.kind?'on':''}" title="${esc(f.path)}" onclick="openFolder('${f.kind}')">📁 ${esc(f.name)}<span class="n">${f.count}</span></div>`).join('')
     +`<div class="sidenote">What's in each folder, as of ${FO.ts?ago(new Date(FO.ts*1000).toISOString())+' ago':'—'}. Updated whenever a download finishes, so the HDD isn't woken just to count.</div>`}
 async function openFolder(k){D.folder=k;D.sel.clear();drawSide();renderDl();await loadFolders(k);if(D.folder===k){renderDl();drawSide()}}
@@ -942,7 +952,7 @@ async function loadHealthTable(){try{const d=await api('/api/indexer-health');
     ||'<tr><td colspan="5" class="dim">No indexers yet.</td></tr>';
   const cf=d.indexers.filter(x=>x.cloudflare).map(x=>x.name);
   $('#ihcf').innerHTML=cf.length?`<div class="warn" style="font-size:12px;margin-top:6px">⚠ ${esc(cf.join(', '))}: blocked by Cloudflare. ${d.flaresolverr?'FlareSolverr is set up; if this continues, FlareSolverr may need an update (Apps → Check for updates).':d.managed?'Run the setup wizard again and tick <b>FlareSolverr</b> under Extras.':'Add FlareSolverr to Prowlarr (Settings → Indexers → Indexer proxies) and give these indexers its tag.'}</div>`:''}catch{}}
-async function loadSettings(){loadQbOpts();reorgPoll();S=await api('/api/settings');renderKinds();loadHealthTable();api('/api/health').then(h=>showFolders(h.folders,h.qbit?.msg)).catch(()=>{});$$('[data-p]').forEach(el=>{let v=getP(S,el.dataset.p);if(Array.isArray(v))v=v.join(', ');el.value=String(v??'')});renderIdx();pollHealth(true)}
+async function loadSettings(){loadQbOpts();reorgPoll();S=await api('/api/settings');renderKinds();loadHealthTable();api('/api/health').then(h=>showFolders(h.folders,h.qbit?.msg)).catch(()=>{});$$('[data-p]').forEach(el=>{let v=getP(S,el.dataset.p);if(Array.isArray(v))v=v.join(', ');el.value=String(v??'')});renderIdx();pollHealth(true);loadStackFolders()}
 function renderIdx(){$('#idxlist').innerHTML=S.indexers.map((x,i)=>`<div class="idxrow">
   <input value="${esc(x.name)}" placeholder="Name" oninput="S.indexers[${i}].name=this.value">
   <input value="${esc(x.url)}" placeholder="http://host:port/api" oninput="S.indexers[${i}].url=this.value">
@@ -958,9 +968,37 @@ $('#save').onclick=()=>saveSettings().catch(e=>toast(e.message,'bad'));
 $('#testpr').onclick=async()=>{await saveSettings(true);$('#prres').innerHTML='<span class="dim">Connecting…</span>';$('#prlist').textContent='';
   try{const d=await api('/api/test/prowlarr',{method:'POST'});$('#prres').innerHTML=`<span class="ok">Connected — ${d.indexers.length} indexer${d.indexers.length===1?'':'s'}</span>`;$('#prlist').textContent=d.indexers.join(' · ')||'No enabled torrent indexers in Prowlarr yet.';pollHealth(true)}
   catch(e){$('#prres').innerHTML=`<span class="bad">${esc(e.message)}</span>`}};
-function showFolders(f,warn){$('#fldinfo').innerHTML=f?`<div class="k">Completed</div><div class="v">${esc(f.completed)}</div><div class="k">Temp</div><div class="v">${esc(f.temp||'(not set: downloads go straight to Completed)')}</div>`
+function showFolders(f,warn){$('#fldinfo').innerHTML=f?`<div class="k">Collection</div><div class="v">${esc(f.completed)}</div><div class="k">Temp</div><div class="v">${esc(f.temp||'(not set: downloads go straight to Completed)')}</div>`
   :`<div class="k">Folders</div><div class="v bad" style="font-family:inherit">${esc(warn||'not available')}</div>`}
 $('#testqb').onclick=async()=>{await saveSettings(true);try{const d=await api('/api/test/qbit',{method:'POST'});$('#qbres').innerHTML=`<span class="ok">Connected — qBittorrent ${esc(d.version)}</span>`+(d.warning?` <span class="warn">${esc(d.warning)}</span>`:'');showFolders(d.folders,d.warning);pollStatus();pollHealth(true)}catch(e){$('#qbres').innerHTML=`<span class="bad">${esc(e.message)}</span>`}};
+
+/* your folders (through the updater) */
+let SF=null;
+async function loadStackFolders(){const box=$('#stackfld');if(!S?.stack?.managed){box.hidden=true;return}
+  box.hidden=false;$('#fld-help').textContent='Inside the apps, Collection is always /data/completed and Temp /data/temp - change the real folders above.';
+  try{SF=await api('/api/stack/folders');$('#sf-config').textContent=SF.config||'—';
+    for(const k of ['temp','completed']){if(document.activeElement!==$('#sf-'+k))$('#sf-'+k).value=SF[k]||''}
+    $('#sf-note').textContent=SF.kind==='windows'?'Use full paths like C:\\My Data\\Collection':SF.kind==='mac'?'Use folders under /Users/you or /Volumes/drive':'Use full paths like /volume1/Collection';
+    $('#sf-apply').disabled=false}
+  catch(e){$('#sf-config').textContent='—';$('#sf-note').textContent=e.message;$('#sf-apply').disabled=true}}
+function sfMsg(k,r){const el=$('#sf-'+k+'-m');el.className='msg '+(r.status||'');el.textContent=(r.messages||[]).join(' ')}
+async function sfCheck(k){const v=$('#sf-'+k).value.trim();sfMsg(k,{status:'',messages:['Checking…']});
+  try{sfMsg(k,await api('/api/stack/folders/check',{method:'POST',body:JSON.stringify({path:v,role:k})}))}catch(e){sfMsg(k,{status:'error',messages:[e.message]})}}
+async function sfApply(force){const body={force:!!force};
+  for(const k of ['temp','completed']){const v=$('#sf-'+k).value.trim();if(v&&v!==(SF?.[k]||''))body[k]=v}
+  if(!body.temp&&!body.completed){toast('Those are already your folders');return}
+  const what=[body.temp&&'Temp',body.completed&&'Collection'].filter(Boolean).join(' and ');
+  if(!force&&!await confirmBox(`Change ${what}?`,`Scanarr and qBittorrent restart with the new folder (about a minute). Files already in the old folder are not moved.`,'Change'))return;
+  try{await api('/api/stack/folders',{method:'POST',body:JSON.stringify(body)})}
+  catch(e){if(/still in Temp/.test(e.message)&&await confirmBox('Downloads still running',e.message+' Change Temp anyway?','Change anyway'))return sfApply(true);toast(e.message,'bad');return}
+  $('#sf-apply').disabled=true;const ic={run:'◌',ok:'✓',error:'✕'};let gone=0;
+  const tick=async()=>{let st;try{st=await api('/api/update/status')}catch{gone++;$('#sf-job').innerHTML='<div class="dim">Restarting Scanarr…</div>';if(gone<90)return setTimeout(tick,3000);return}
+    const j=st.job||{};$('#sf-job').innerHTML=(j.steps||[]).map(s=>`<div style="font-size:12px" class="${s.status==='error'?'bad':s.status==='ok'?'ok':''}">${ic[s.status]||'◌'} ${esc(s.name)} ${s.detail?'· '+esc(s.detail):''}</div>`).join('');
+    if(j.running)return setTimeout(tick,3000);
+    if(j.ok){try{await api('/api/qbit/paths',{method:'POST'})}catch{}toast('Folders changed','ok');setTimeout(()=>location.reload(),2000)}
+    else{toast('Folders not changed - still using the old ones','bad');$('#sf-apply').disabled=false}};
+  setTimeout(tick,2000)}
+async function qbFix(){try{await api('/api/qbit/paths',{method:'POST'});toast('qBittorrent points at your folders again','ok');window._fw=0;pollHealth(true)}catch(e){toast(e.message,'bad')}}
 
 $('#testntfy').onclick=async()=>{await saveSettings(true);try{await api('/api/test/notify',{method:'POST'});toast('Test notification sent','ok')}catch(e){toast(e.message,'bad')}};
 function reorgRender(j){const b=$('#reorgbox'),ap=$('#reorgapply'),pv=$('#reorgprev');if(!b)return;
@@ -1173,10 +1211,11 @@ async function pollHealth(force){try{const h=await api('/api/health'+(force?'?t=
   $('#st-pr').textContent=`${dot(h.prowlarr.ok)} Prowlarr`;$('#st-pr').title=h.prowlarr.msg;$('#st-pr').title=h.prowlarr.names.join(', ')||h.prowlarr.msg;$('#st-pr').className='s'+(h.prowlarr.ok?'':' sbad');
   const low=(h.min_free_gb||0)*1024**3;
   if(h.folder_warning&&!window._fw){window._fw=1;toast('⚠ '+h.folder_warning,'bad')}
-  $('#st-disk').innerHTML=h.disk?Object.entries(h.disk).map(([k,v])=>`<span class="${v<low*1.5?'sbadt':''}">${k==='temp'?'Temp (SSD)':'Completed'} ${size(v)} free</span>`).join('&nbsp;·&nbsp;'):'';
+  if($('#qbfix'))$('#qbfix').hidden=!(h.folder_warning&&S?.stack?.managed);
+  $('#st-disk').innerHTML=h.disk?Object.entries(h.disk).map(([k,v])=>`<span class="${v<low*1.5?'sbadt':''}">${k==='temp'?'Temp (SSD)':'Collection'} ${size(v)} free</span>`).join('&nbsp;·&nbsp;'):'';
   const pg=h.progress||{};
   if(h.folder_warning)$('#st-disk').innerHTML=`<span class="sbadt">⚠ Folder not on your disk</span> `+$('#st-disk').innerHTML;
-  $('#st-disk').title=(h.folders?`Completed: ${h.folders.completed}\nTemp: ${h.folders.temp||'—'}`:'')+
+  $('#st-disk').title=(h.folders?`Collection: ${h.folders.completed}\nTemp: ${h.folders.temp||'—'}`:'')+
     (pg.library_files!=null?`\nLibrary: ${pg.library_files.toLocaleString()} videos indexed`:'')+
     (pg.events?`\nChange tracking: ${pg.events.active?'on - '+pg.events.reason:'scans ('+pg.events.reason+')'}`:'');
   if(h.folder_warning)$('#st-disk').title=h.folder_warning+'\n\n'+$('#st-disk').title;
