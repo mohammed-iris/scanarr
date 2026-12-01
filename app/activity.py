@@ -105,6 +105,22 @@ def recent(limit=300):
     return _q("SELECT * FROM activity ORDER BY id DESC LIMIT ?", (limit,))
 
 
+def prune(log_days, renames_days, now=None):
+    """Delete old history so the database can't grow forever. 0 = keep. The Log keeps at least 30 days
+    (Downloads -> Completed is built from it). Pending reviews are never deleted. Returns rows removed."""
+    now = now if now is not None else time.time()
+    removed = 0
+    with _lock, _conn() as c:
+        if log_days:
+            cut = now - max(30, int(log_days)) * 86400
+            removed += c.execute("DELETE FROM activity WHERE ts < ?", (cut,)).rowcount
+            removed += c.execute("DELETE FROM reviews WHERE ts < ? AND status != 'pending'", (cut,)).rowcount
+        if renames_days:
+            cut = now - max(1, int(renames_days)) * 86400
+            removed += c.execute("DELETE FROM renames WHERE ts < ?", (cut,)).rowcount
+    return removed
+
+
 # renames (undo)
 def add_rename(label, src, dst, subs):
     return _q("INSERT INTO renames(ts, label, src, dst, subs) VALUES(?,?,?,?,?)",

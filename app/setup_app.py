@@ -5,8 +5,9 @@ deploys the stack and runs an end-to-end check. Without it (some NAS UIs block t
 validates what it can and gives you ONE compose file to paste into your Docker UI.
 
 It can create and remove containers, so it's protected: every start makes a random login, printed in the
-container's log (Docker -> Containers -> scanarr-setup -> Logs). After a successful install it removes
-itself, so it isn't left running.
+container's log (Docker -> Containers -> scanarr-setup -> Logs), unless you choose one with SETUP_USERNAME and
+SETUP_PASSWORD. It never stays around: it removes itself 2 minutes after a successful install, and after
+60 minutes without use if nobody finishes one (SETUP_AUTO_STOP_MINUTES / SETUP_IDLE_MINUTES, 0 = off).
 """
 import base64
 import hmac
@@ -28,21 +29,62 @@ from . import stack
 
 
 # ---------------------------------------------------------------- login (new on every start, shown in the log)
-LOGIN = {"user": os.environ.get("SETUP_USERNAME") or "setup-" + "".join(secrets.choice("abcdefghijkmnpqrstuvwxyz23456789") for _ in range(4)),
-         "password": os.environ.get("SETUP_PASSWORD") or secrets.token_urlsafe(12)}
+CUSTOM_LOGIN = bool(os.environ.get("SETUP_USERNAME") and os.environ.get("SETUP_PASSWORD"))
+LOGIN = {"user": os.environ.get("SETUP_USERNAME") if CUSTOM_LOGIN else
+         "setup-" + "".join(secrets.choice("abcdefghijkmnpqrstuvwxyz23456789") for _ in range(4)),
+         "password": os.environ.get("SETUP_PASSWORD") if CUSTOM_LOGIN else secrets.token_urlsafe(12)}
 OPEN_PATHS = {"/api/ping"}   # answers only {"ok": true}; the Windows script uses it to wait for the wizard
-AUTO_STOP_MINUTES = max(0, int(os.environ.get("SETUP_AUTO_STOP_MINUTES", "10") or 0))
+
+
+def _minutes(name, default):
+    try:
+        return max(0, int(os.environ.get(name, default) or 0))
+    except ValueError:
+        return int(default)
+
+
+AUTO_STOP_MINUTES = _minutes("SETUP_AUTO_STOP_MINUTES", "2")   # after a successful install
+IDLE_MINUTES = _minutes("SETUP_IDLE_MINUTES", "60")            # nobody used it for this long, no install running/done
+LAST_USE = {"ts": time.time()}
 
 
 def show_login():
     line = "=" * 64
-    print(f"\n{line}\n  Scanarr setup wizard - login (new every time it starts)\n"
-          f"  SETUP LOGIN  user: {LOGIN['user']}  password: {LOGIN['password']}\n{line}\n", flush=True)
+    if CUSTOM_LOGIN:
+        weak = len(LOGIN["password"]) < 10
+        print(f"\n{line}\n  Scanarr setup wizard - using your login from SETUP_USERNAME / SETUP_PASSWORD\n"
+              f"  SETUP LOGIN  user: {LOGIN['user']}  password: (the one you set)\n"
+              + ("  WARNING: SETUP_PASSWORD is shorter than 10 characters - choose a longer one.\n" if weak else "")
+              + f"{line}\n", flush=True)
+    else:
+        print(f"\n{line}\n  Scanarr setup wizard - login (new every time it starts)\n"
+              f"  SETUP LOGIN  user: {LOGIN['user']}  password: {LOGIN['password']}\n{line}\n", flush=True)
+    if IDLE_MINUTES:
+        print(f"  The wizard removes itself after {IDLE_MINUTES} minutes without use.\n", flush=True)
+
+
+def idle_due(now=None):
+    """True when the wizard has sat unused for IDLE_MINUTES and isn't installing or finishing up."""
+    now = now if now is not None else time.time()
+    if not IDLE_MINUTES or JOB.get("running") or JOB.get("auto_stop_at"):
+        return False
+    return now - LAST_USE["ts"] >= IDLE_MINUTES * 60
+
+
+def _idle_watch():
+    while True:
+        time.sleep(30)
+        if idle_due():
+            print(f"Setup wizard unused for {IDLE_MINUTES} minutes - removing itself. Start it again any time.", flush=True)
+            _remove_self(0)
+            return
 
 
 @asynccontextmanager
 async def _lifespan(_app):
     show_login()
+    if IDLE_MINUTES and os.environ.get("HOSTNAME"):          # only inside the container
+        threading.Thread(target=_idle_watch, daemon=True).start()
     yield
 
 
@@ -62,7 +104,11 @@ def _authorized(header):
 
 @app.middleware("http")
 async def require_login(request: Request, call_next):
-    if request.url.path not in OPEN_PATHS and not _authorized(request.headers.get("authorization")):
+    if request.url.path in OPEN_PATHS:
+        return await call_next(request)
+    if _authorized(request.headers.get("authorization")):
+        LAST_USE["ts"] = time.time()
+    else:
         return Response("Login required. The setup wizard's login is in its container log "
                         "(Docker -> Containers -> scanarr-setup -> Logs).", status_code=401,
                         headers={"WWW-Authenticate": 'Basic realm="Scanarr setup", charset="UTF-8"'})
@@ -465,7 +511,7 @@ def env():
             "device": detected, "detected": d and plat["kind"] in DEVICES,
             "suggest": suggestions(detected, probe=d), "suggest_all": all_suggestions(detected if d else None), "image": self_image() if d else stack.IMAGE,
             "indexers": INDEXERS, "languages": LANGS, "defaults": {**stack.DEFAULTS, "password": ""},
-            "subnet": free_subnet() if d else stack.SUBNET}
+            "subnet": free_subnet() if d else stack.SUBNET, "idle_minutes": IDLE_MINUTES, "auto_stop_minutes": AUTO_STOP_MINUTES, "custom_login": CUSTOM_LOGIN}
 
 
 @app.post("/api/check/folder")
@@ -719,7 +765,7 @@ def _remove_self(delay=2):
 
 
 def _auto_stop():
-    """After a successful install the wizard removes itself (default: 10 minutes later, so you can still read
+    """After a successful install the wizard removes itself (default: 2 minutes later, so you can still read
     the last page and save the summary). SETUP_AUTO_STOP_MINUTES=0 keeps it running."""
     if not AUTO_STOP_MINUTES or not JOB.get("ok"):
         return

@@ -507,4 +507,22 @@ def compose(a):
             "    networks: {scanarr: {aliases: [flaresolverr]}}",
             "    restart: unless-stopped",
         ]
-    return "\n".join(lines) + "\n"
+    return "\n".join(_with_log_limits(lines)) + "\n"
+
+
+LOG_MAX_SIZE, LOG_MAX_FILES = "10m", "3"   # per container: at most ~30 MB of Docker logs, oldest deleted first
+
+
+def _with_log_limits(lines):
+    """Give every service the same Docker log limit, so months of qBittorrent/Prowlarr logs can't fill a disk."""
+    out, in_services = [], False
+    for line in lines:
+        if line == "services:":
+            out += ["x-logging: &logs   # every container keeps at most 3 x 10 MB of logs",
+                    "  driver: json-file",
+                    f"  options: {{max-size: \"{LOG_MAX_SIZE}\", max-file: \"{LOG_MAX_FILES}\"}}", ""]
+            in_services = True
+        out.append(line)
+        if in_services and re.match(r"^  [a-z][\w-]*:(\s+#.*)?$", line):
+            out.append("    logging: *logs")
+    return out

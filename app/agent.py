@@ -77,6 +77,8 @@ def rewrite(text, new_tag, pins):
         img = pins.get(key)
         if img and re.fullmatch(r"[\w./:-]+", img):
             text = re.sub(rf"(^\s+image: )\S*{key}\S*", rf"\g<1>{img}", text, flags=re.M)
+    if "logging:" not in text:          # stacks made before 1.3.2: add the Docker log limit on this update
+        text = "\n".join(stack._with_log_limits(text.split("\n")))
     return text
 
 
