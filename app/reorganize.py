@@ -172,6 +172,8 @@ def apply(cfg):
             except Exception as e:
                 JOB["failed"].append({"path": c["from"], "why": str(e)[:120]})
     JOB.update(done=len(todo), changes=[])
+    if JOB["applied"]:
+        processor.refresh_index(cfg)
 
 
 def start(phase, cfg):

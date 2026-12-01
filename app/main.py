@@ -5,6 +5,7 @@ import copy
 import logging
 import os
 import re
+import threading
 import time
 
 import httpx
@@ -717,6 +718,7 @@ def approve(rid: int, payload: dict = Body(...)):
         raise HTTPException(409, e.args[0])
     except (ValueError, folders.FoldersUnavailable) as e:
         raise HTTPException(400, str(e))
+    threading.Thread(target=processor.refresh_index, daemon=True).start()     # Files shows the new name
     return {"ok": True}
 
 
@@ -734,10 +736,11 @@ def get_renames():
 @app.post("/api/renames/{rid}/undo")
 def undo(rid: int):
     try:
-        processor.undo(rid)
+        review = processor.undo(rid)
     except (ValueError, OSError) as e:
         raise HTTPException(409, str(e))
-    return {"ok": True}
+    threading.Thread(target=processor.refresh_index, daemon=True).start()
+    return {"ok": True, "review": bool(review)}
 
 
 @app.get("/api/renames/{rid}/subs")
@@ -894,6 +897,12 @@ def stack_folders_change(body: dict = Body(...)):
             raise HTTPException(409, f"{len(busy)} download(s) still in Temp (e.g. {busy[0]}). Let them finish first: their "
                                      "unfinished data stays in the old Temp folder and they would start again from zero.")
     return _agent_call(updates.folders_change, temp, completed)
+
+
+@app.post("/api/history/clear")
+def history_clear():
+    """Clear log: the Log, the finished list in Downloads and the Renamed history."""
+    return {"ok": True, "removed": activity.clear_history()}
 
 
 @app.post("/api/qbit/paths")

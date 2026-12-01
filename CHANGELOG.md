@@ -5,6 +5,15 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-01
+
+### Added
+- **Clear log** (Activity → Log): forgets every download name Scanarr keeps - the Log, finished downloads on the Downloads page, the Renamed history and recent searches on this device. The database file is rewritten so the names don't linger in it. Downloads still running, items waiting in Needs review and your files are not touched.
+
+### Changed
+- **Undo of a movie or episode** puts the file (original name, subtitles too) in **Unsorted** and opens a **Needs review** item with the old name filled in: fix it and approve. Before, it went back to Incoming, where nothing picks it up again. Re-organized library files and tidied Extras names still go back exactly where they were.
+- **Files stays current without extra disk reads:** its overview is updated after every rename (finished downloads, Unsorted, Needs review → Approve, Undo, Re-organize library), also when housekeeping is off, and whenever you press Refresh. Nothing re-reads the folders on a timer.
+
 ## [1.4.1] - 2026-12-01
 
 ### Added
@@ -90,7 +99,8 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 First release: search every Prowlarr indexer in one place, send to qBittorrent, clean names and subtitles for movies and TV, no seeding, and a setup wizard for Scanarr + qBittorrent + Prowlarr.
 
-[Unreleased]: https://github.com/mohammed-iris/scanarr/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/mohammed-iris/scanarr/compare/v1.4.2...HEAD
+[1.4.2]: https://github.com/mohammed-iris/scanarr/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/mohammed-iris/scanarr/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/mohammed-iris/scanarr/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/mohammed-iris/scanarr/compare/v1.3.0...v1.3.1

@@ -46,8 +46,8 @@ It's printed in the log of the `scanarr` container at every start. Or start the 
 **A movie or episode wasn't renamed**
 Look under **Needs review**: Scanarr parks anything it isn't sure about there. Fix the name and approve. Adding a free TMDb key (Settings → Connections) makes matching much better.
 
-**I pressed Undo and now the file is stuck in `Incoming`**
-Undo puts the file back exactly as it was, and nothing renames `Incoming` on its own once the torrent is gone. Move the file into **`Collection/Unsorted`** and press **Organize now** (Files): Scanarr renames it and files it again.
+**I pressed Undo: where did the file go?**
+A movie or episode gets its original name back and goes to **`Collection/Unsorted`**, and waits in **Activity → Needs review** with the old name filled in: fix the name and press Approve. While it waits there, Unsorted leaves it alone (it would otherwise get the same name straight back). Anything else - a re-organized library file, a tidied Extras name - goes back exactly where it was. (Before 1.4.2 Undo put movies and episodes back in `Incoming`, where nothing picks them up: move them into Unsorted and press **Organize now**.)
 
 **I copied a file into Movies/ or TV/ and nothing happened**
 Movies and TV are your finished library, and Scanarr never scans them by itself (so the HDD can sleep). Either drop the file into **Unsorted** and press **Organize now** (Files), or use Settings → Library → Organizing → **Re-organize library** (Preview, then Apply).

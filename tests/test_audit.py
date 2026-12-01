@@ -140,3 +140,28 @@ def test_watch_memory_is_capped(cfgdir, monkeypatch):
     assert "old0" in w["seen"] and f"old{watch.SEEN_MAX - 1}" not in w["seen"]                     # oldest dropped
     asyncio.run(watch.check(activity.watch_get(wid), {}))
     assert len(activity.watch_get(wid)["hits"]) == 30                                               # nothing new the 2nd time
+
+
+# --- Clear log
+def test_clear_log_forgets_names_but_keeps_waiting_reviews(cfgdir):
+    from app import main
+    activity.log("Some.Movie.2024.1080p", "completed", "/data/completed/Incoming/x.mkv", "")
+    activity.log("Other.Release", "added", "/data/completed/Extras", "added by hand")
+    activity._q("INSERT INTO renames(ts, label, src, dst, subs) VALUES(?,?,?,?,?)", (time.time(), "x", "/a", "/b", "[]"))
+    for status in ("pending", "dismissed", "done"):
+        activity._q("INSERT INTO reviews(ts, label, hash, kind, reason, items, status) VALUES(?,?,?,?,?,?,?)",
+                    (time.time(), status, "", "tv", "", "[]", status))
+    a = auth.ensure(announce=False)
+    c = TestClient(main.app)
+    assert TestClient(main.app).post("/api/history/clear").status_code == 401          # needs sign-in
+    c.cookies.set(auth.COOKIE, auth.make_token(a))
+    r = c.post("/api/history/clear")
+    assert r.status_code == 200 and r.json()["removed"] == 4
+    assert activity.recent() == [] and activity.renames() == []
+    assert {x["status"] for x in activity._q("SELECT status FROM reviews")} == {"pending", "dismissed"}
+    import os
+    for name in ("scanarr.db", "scanarr.db-wal"):                                      # gone from the files too
+        path = os.path.join(str(cfgdir), name)
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                assert b"Some.Movie.2024" not in f.read(), name

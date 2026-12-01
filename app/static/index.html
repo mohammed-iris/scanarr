@@ -379,6 +379,7 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
       <div class="view" id="v-log">
         <div class="gtabs" data-g="activity"></div>
         <div class="tabs"><div class="tab">Log</div></div>
+        <div class="toolbar"><span class="grow"></span><button class="btn sec2 xs" id="clearlog">Clear log</button></div>
         <div class="grid"><table id="atable"><colgroup><col style="width:150px"><col style="width:32%"><col style="width:90px"><col><col style="width:30%"></colgroup>
           <thead><tr><th>When</th><th>Item</th><th>Event</th><th>Path</th><th>Notes</th></tr></thead><tbody></tbody></table></div>
       </div>
@@ -628,6 +629,11 @@ function applyPreset(i){const f=(S?.search_presets||[])[i]?.filters;if(!f)return
   J.cam=f.cam!==false;J.small=!!f.small;hiddenCats=new Set(f.hiddenCats||[]);sortK=f.sortK||'seeders';sortDir=-1;
   if(f.cat&&f.cat!==$('#cat').value){$('#cat').value=f.cat;if($('#q').value.trim()){$('#cmd').requestSubmit();return}}
   render();drawSide();if(mobile())closeOverlays()}
+$('#clearlog').onclick=async()=>{
+  if(!await confirmBox('Clear the log?','Removes every download name Scanarr keeps: the Log, finished downloads on the Downloads page, the Renamed history (those renames can no longer be undone) and recent searches on this device. Downloads still running and your files are not touched.','Clear log'))return;
+  try{await api('/api/history/clear',{method:'POST'});try{localStorage.removeItem('scanarr.recent')}catch{}drawRecent();
+    A.rows=[];N.rows=[];D.rows=D.rows.filter(t=>!t.finished);renderAct();renderRen();renderDl();drawSide();pollStatus();
+    toast('Log cleared','ok')}catch(e){toast(e.message,'bad')}};
 /* recent searches (this browser only) */
 const recentGet=()=>{try{return JSON.parse(localStorage.getItem('scanarr.recent')||'[]')}catch{return[]}};
 function recentAdd(q){try{localStorage.setItem('scanarr.recent',JSON.stringify([q,...recentGet().filter(x=>x!==q)].slice(0,8)))}catch{}}
@@ -788,7 +794,7 @@ async function peekCancel(){const h=P.h;P.h=null;clearTimeout(P.timer);$('#pmoda
 /* ---------- downloads ---------- */
 /* ---------- files ----------
    Level 0 (category folders) and level 1 (what's in each) come from the index on the SSD: no HDD wake-up.
-   Deeper folders are read from the disk only when you open one. */
+   The index is updated after every rename and by Refresh; deeper folders are read live when you open one. */
 const FS={path:[],items:null,host:'',disk:false};let COMPLETED='';
 function fileTree(){if(!FO.list.length)return`<div class="sidenote">Folders appear after the first finished download.</div>`;
   return`<div class="sec"><div class="sb">${FO.list.map(f=>`<div class="li ${FS.path[0]===f.name?'on':''}" title="${esc(f.path)}" onclick="openPath(['${esc(f.name).replace(/'/g,"\\'")}'])"><svg class="i" style="width:15px;height:15px" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>${esc(f.name)}<span class="n">${f.count}</span></div>`).join('')}</div></div>`}
@@ -907,8 +913,8 @@ async function subsFor(id,lang){const langs=(S?.subtitle_languages||['en']);lang
       ||'<div class="dim" style="padding:16px">No subtitles found for this language yet.</div>'}
   catch(e){m.querySelector('.pbody').innerHTML=`<div class="bad" style="padding:16px">${esc(e.message)}</div>`}}
 async function pickSub(id,lang,fid){try{await api(`/api/renames/${id}/subs`,{method:'POST',body:JSON.stringify({lang,file_id:fid})});$('#pmodal').hidden=true;toast('Subtitle replaced','ok');loadRen()}catch(e){toast(e.message,'bad')}}
-async function undoRen(id){if(!await confirmBox('Undo rename?','The file gets its original name and location back (subtitles too).','Undo'))return;
-  try{await api(`/api/renames/${id}/undo`,{method:'POST'});toast('Restored original name','ok');loadRen()}catch(e){toast(e.message,'bad')}}
+async function undoRen(id){if(!await confirmBox('Undo rename?','The file gets its original name back (subtitles too). A movie or episode goes to Unsorted and waits in Needs review, so you can give it the right name; anything else goes back where it was.','Undo'))return;
+  try{const r=await api(`/api/renames/${id}/undo`,{method:'POST'});toast(r.review?'Original name restored - fix the name in Needs review':'Original name restored','ok');loadRen();pollHealth(true)}catch(e){toast(e.message,'bad')}}
 $('#frefresh').onclick=async()=>{const b=$('#frefresh');b.disabled=true;
   try{const d=await api('/api/folders/refresh',{method:'POST'});FO.list=d.folders;FO.ts=d.ts;FO.items={};await loadFiles();toast('Up to date','ok')}
   catch(e){toast(e.message,'bad')}finally{b.disabled=false}};
