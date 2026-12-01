@@ -10,6 +10,9 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 ### Added
 - **Clear log** (Activity → Log): forgets every download name Scanarr keeps - the Log, finished downloads on the Downloads page, the Renamed history and recent searches on this device. The database file is rewritten so the names don't linger in it. Downloads still running, items waiting in Needs review and your files are not touched.
 
+### Changed
+- **Files shows what's there now:** opening it re-reads Collection's folders when the stored overview is more than 5 minutes old (deeper folders were already read live). Refresh and Organize now stay for an immediate re-read.
+
 ## [1.4.1] - 2026-12-01
 
 ### Added
