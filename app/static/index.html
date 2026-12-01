@@ -379,6 +379,7 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
       <div class="view" id="v-log">
         <div class="gtabs" data-g="activity"></div>
         <div class="tabs"><div class="tab">Log</div></div>
+        <div class="toolbar"><span class="grow"></span><button class="btn sec2 xs" id="clearlog">Clear log</button></div>
         <div class="grid"><table id="atable"><colgroup><col style="width:150px"><col style="width:32%"><col style="width:90px"><col><col style="width:30%"></colgroup>
           <thead><tr><th>When</th><th>Item</th><th>Event</th><th>Path</th><th>Notes</th></tr></thead><tbody></tbody></table></div>
       </div>
@@ -628,6 +629,11 @@ function applyPreset(i){const f=(S?.search_presets||[])[i]?.filters;if(!f)return
   J.cam=f.cam!==false;J.small=!!f.small;hiddenCats=new Set(f.hiddenCats||[]);sortK=f.sortK||'seeders';sortDir=-1;
   if(f.cat&&f.cat!==$('#cat').value){$('#cat').value=f.cat;if($('#q').value.trim()){$('#cmd').requestSubmit();return}}
   render();drawSide();if(mobile())closeOverlays()}
+$('#clearlog').onclick=async()=>{
+  if(!await confirmBox('Clear the log?','Removes every download name Scanarr keeps: the Log, finished downloads on the Downloads page, the Renamed history (those renames can no longer be undone) and recent searches on this device. Downloads still running and your files are not touched.','Clear log'))return;
+  try{await api('/api/history/clear',{method:'POST'});try{localStorage.removeItem('scanarr.recent')}catch{}drawRecent();
+    A.rows=[];N.rows=[];D.rows=D.rows.filter(t=>!t.finished);renderAct();renderRen();renderDl();drawSide();pollStatus();
+    toast('Log cleared','ok')}catch(e){toast(e.message,'bad')}};
 /* recent searches (this browser only) */
 const recentGet=()=>{try{return JSON.parse(localStorage.getItem('scanarr.recent')||'[]')}catch{return[]}};
 function recentAdd(q){try{localStorage.setItem('scanarr.recent',JSON.stringify([q,...recentGet().filter(x=>x!==q)].slice(0,8)))}catch{}}

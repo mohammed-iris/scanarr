@@ -122,6 +122,20 @@ def prune(log_days, renames_days, now=None):
     return removed
 
 
+def clear_history():
+    """Clear log: forget every download name - the Log (also the finished list in Downloads) and the
+    Renamed history (so those renames can't be undone any more). Pending and dismissed reviews stay:
+    they're still waiting for you or keep Unsorted files from coming back. Returns rows removed."""
+    with _lock:
+        with _conn() as c:
+            n = (c.execute("DELETE FROM activity").rowcount + c.execute("DELETE FROM renames").rowcount
+                 + c.execute("DELETE FROM reviews WHERE status = 'done'").rowcount)
+        c = _conn()
+        c.execute("VACUUM")                          # rewrite the file, so the old names don't linger in free space
+        c.execute("PRAGMA wal_checkpoint(TRUNCATE)")  # and empty the write-ahead log, which can hold them too
+    return n
+
+
 # renames (undo)
 def add_rename(label, src, dst, subs):
     return _q("INSERT INTO renames(ts, label, src, dst, subs) VALUES(?,?,?,?,?)",

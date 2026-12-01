@@ -103,7 +103,7 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 - **Needs review:** anything Scanarr isn't sure about. Fix the name and approve. Nothing is touched until you do.
 - **Renamed:** every rename, each with **Undo**.
 - **Re-organize library** (Settings → Library → Organizing): gives files already in Movies and TV the current clean names, e.g. adds episode titles to older episodes. Preview first, then Apply; unsure files are left alone and every rename can be undone.
-- **Log:** blocked fakes, dead torrents, subtitle retries, errors.
+- **Log:** blocked fakes, dead torrents, subtitle retries, errors. **Clear log** forgets every download name (Log, finished downloads, Renamed history, recent searches) whenever you like.
 - **Status bar:** qBittorrent, Prowlarr, free space in Temp and Collection, OpenSubtitles quota, review count.
 
 ## What makes it resilient

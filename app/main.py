@@ -896,6 +896,12 @@ def stack_folders_change(body: dict = Body(...)):
     return _agent_call(updates.folders_change, temp, completed)
 
 
+@app.post("/api/history/clear")
+def history_clear():
+    """Clear log: the Log, the finished list in Downloads and the Renamed history."""
+    return {"ok": True, "removed": activity.clear_history()}
+
+
 @app.post("/api/qbit/paths")
 def qbit_paths():
     """Point qBittorrent back at the stack's folders (/data/completed and /data/temp inside the containers)."""
