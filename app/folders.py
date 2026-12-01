@@ -47,3 +47,36 @@ def attach(cfg, qb=None):
 
 def clear():
     _cache.update(ts=0, key=None, val=None)
+
+
+# ---------------------------------------------------------------- folders that would vanish with the container
+def _mount_points(mountinfo="/proc/self/mountinfo"):
+    out = []
+    try:
+        with open(mountinfo, encoding="utf-8") as f:
+            for line in f:
+                parts = line.split()
+                if len(parts) > 4:
+                    out.append(parts[4].encode().decode("unicode_escape"))   # "\040" = space
+    except OSError:
+        pass
+    return out
+
+
+def not_mounted(paths, in_docker=None, mountinfo="/proc/self/mountinfo"):
+    """Folders that live inside the container itself (not a folder from your disk). Files saved there are
+    lost when the container is recreated, e.g. on an update. Reads the kernel's mount table only - no disk access."""
+    if in_docker is None:
+        in_docker = os.path.exists("/.dockerenv")
+    if not in_docker:
+        return []
+    mounts = [m.rstrip("/") or "/" for m in _mount_points(mountinfo)]
+    bad = []
+    for p in paths:
+        if not p:
+            continue
+        p = os.path.normpath(p)
+        best = max((m for m in mounts if m == "/" or p == m or p.startswith(m + "/")), key=len, default="/")
+        if best == "/":
+            bad.append(p)
+    return bad

@@ -54,7 +54,7 @@ def valid(token):
     if not token:
         return False
     try:
-        user, exp, sig = token.split("|")
+        user, exp, sig = token.rsplit("|", 2)   # a "|" in the username must not break the session
         a = config.load()["auth"]
         return (user == a["username"] and int(exp) > time.time()
                 and hmac.compare_digest(sig, _sig(a, user, int(exp))))

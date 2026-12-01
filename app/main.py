@@ -405,7 +405,10 @@ def _btih(download, infohash):
         if len(v) == 40:
             return v.lower()
         if len(v) == 32:
-            return base64.b32decode(v.upper()).hex()
+            try:
+                return base64.b32decode(v.upper()).hex()
+            except ValueError:
+                return None
     return None
 
 
@@ -913,6 +916,11 @@ async def health():
             res["qbit"] = {"ok": True, "dl": tr.get("dl_info_speed", 0), "up": tr.get("up_info_speed", 0)}
             f = folders.from_qbit(cfg, qb=qb)
             res["folders"] = f
+            lost = folders.not_mounted([f.get("completed"), f.get("temp")])
+            if lost:
+                res["folder_warning"] = (f"qBittorrent saves to {', '.join(lost)}, which is inside the container, not a folder on "
+                                         "your disk - files there are lost on the next update. Set qBittorrent's save paths back "
+                                         "to /data/completed and /data/temp, or run the setup wizard's Repair.")
             res["disk"] = {k: v for k, v in free_space({"folders": f}, qb).items() if v is not None}
         except Exception as e:
             res.setdefault("qbit", {"ok": False, "msg": str(e)[:120]})
@@ -981,6 +989,11 @@ def put_settings(new: dict = Body(...)):
         if i.get("apikey") == SECRET_MASK:
             i["apikey"] = old_keys.get(i.get("url"), "")
     new.pop("folders", None)
+    for k, v in list((new.get("subfolders") or {}).items()):   # one folder name each, always inside Completed
+        name = str(v or "").strip().strip("/\\")
+        if not name or name in (".", "..") or "/" in name or "\\" in name:
+            raise HTTPException(400, f"Folder name for {k} must be a single folder name, e.g. Movies")
+        new["subfolders"][k] = name
     saved = config.save(new)
     indexers.clear_prowlarr_cache()
     folders.clear()

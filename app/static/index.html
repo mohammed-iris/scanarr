@@ -693,7 +693,7 @@ async function select(i){
     <div class="k">Category</div><div class="v">${esc(r.category)}</div>
     <div class="k">Size / Seeds</div><div class="v">${size(r.size)} · ${r.seeders} seeds · ${r.leechers} peers · ${esc(srcsOf(r).join(', '))} · ${ago(r.published)} ago</div>
     <div class="k">Info hash</div><div class="v">${esc(r.infohash||'—')}</div>
-    ${r.comments?`<div class="k">Page</div><div class="v"><a href="${esc(r.comments)}" target="_blank" rel="noopener" style="color:var(--acc2)">${esc(r.comments)}</a></div>`:''}
+    ${/^https?:\/\//i.test(r.comments||'')?`<div class="k">Page</div><div class="v"><a href="${esc(r.comments)}" target="_blank" rel="noopener" style="color:var(--acc2)">${esc(r.comments)}</a></div>`:''}
     <div class="k"></div><div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
       <button class="btn" onclick="send(${i},$('#ktype').value)">Download</button>
       <button class="btn sec2" onclick="peek(${i})" title="See the files first, pick episodes, then download">Peek files</button>
@@ -1172,11 +1172,14 @@ async function pollHealth(force){try{const h=await api('/api/health'+(force?'?t=
   if(h.folders?.completed)COMPLETED=h.folders.completed;$('#st-ver').textContent='v'+(h.version||'');$('#st-ver').title='About Scanarr';
   $('#st-pr').textContent=`${dot(h.prowlarr.ok)} Prowlarr`;$('#st-pr').title=h.prowlarr.msg;$('#st-pr').title=h.prowlarr.names.join(', ')||h.prowlarr.msg;$('#st-pr').className='s'+(h.prowlarr.ok?'':' sbad');
   const low=(h.min_free_gb||0)*1024**3;
+  if(h.folder_warning&&!window._fw){window._fw=1;toast('⚠ '+h.folder_warning,'bad')}
   $('#st-disk').innerHTML=h.disk?Object.entries(h.disk).map(([k,v])=>`<span class="${v<low*1.5?'sbadt':''}">${k==='temp'?'Temp (SSD)':'Completed'} ${size(v)} free</span>`).join('&nbsp;·&nbsp;'):'';
   const pg=h.progress||{};
+  if(h.folder_warning)$('#st-disk').innerHTML=`<span class="sbadt">⚠ Folder not on your disk</span> `+$('#st-disk').innerHTML;
   $('#st-disk').title=(h.folders?`Completed: ${h.folders.completed}\nTemp: ${h.folders.temp||'—'}`:'')+
     (pg.library_files!=null?`\nLibrary: ${pg.library_files.toLocaleString()} videos indexed`:'')+
     (pg.events?`\nChange tracking: ${pg.events.active?'on - '+pg.events.reason:'scans ('+pg.events.reason+')'}`:'');
+  if(h.folder_warning)$('#st-disk').title=h.folder_warning+'\n\n'+$('#st-disk').title;
   $('#st-subs').textContent=`${dot(h.subs.ok)} Subtitles`+(h.subs_pending?` · ${h.subs_pending} retrying`:'');$('#st-subs').title=h.subs.msg;
   $('#st-subs').className='s'+(h.subs.ok===false?' sbad':'');
   showJob(h.progress);setRvBadge(h.reviews);$('#wbadge').hidden=!h.watch_hits;$('#wbadge').textContent=h.watch_hits;
@@ -1197,7 +1200,8 @@ $('#st-rv').onclick=()=>show('review');$('#st-ver').onclick=()=>show('apps');$('
 $('#logout').onclick=async()=>{await api('/api/logout',{method:'POST'});location.href='/login'};
 api('/api/settings').then(s=>{S=s;J.cam=s.prefs?.hide_cam!==false;J.small=!!s.prefs?.hide_suspicious;$('#logout').title=`Sign out (${s.auth.username})`;if(!s.prowlarr.api_key&&!s.indexers.length)toast('Start by connecting Prowlarr in Settings')}).catch(()=>{});
 if(mobile())$('#q').placeholder='Search all indexers…';
-pollStatus();pollHealth();setInterval(pollStatus,10000);setInterval(pollHealth,30000);drawSide();
+pollStatus();pollHealth();setInterval(()=>{if(!document.hidden)pollStatus()},10000);setInterval(()=>{if(!document.hidden)pollHealth()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){pollStatus();pollHealth()}});drawSide();
 </script>
 </body>
 </html>

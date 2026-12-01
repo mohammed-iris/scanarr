@@ -390,6 +390,8 @@ def path_format_problem(p, kind):
         return "Use a full path starting with /, e.g. /volume1/media"
     if re.search(r'[*?"<>|]', p) or "\n" in p:
         return "The path contains characters that aren't allowed."
+    if ".." in re.split(r"[\\/]", p):
+        return "Write the folder out in full, without '..'."
     if p.rstrip("/\\") in ("", "/", "C:", "c:") or re.fullmatch(r"[A-Za-z]:[\\/]?", p):
         return "Pick a sub-folder, not the whole drive."
     if re.fullmatch(r"/volume\d+/?", p):

@@ -8,6 +8,7 @@ import httpx
 from . import activity, indexers
 
 log = logging.getLogger("scanarr.watch")
+SEEN_MAX, HITS_MAX = 5000, 200   # releases remembered per saved search / new finds kept in its list
 
 
 def notify(cfg, title, message, tags="mag"):
@@ -54,10 +55,13 @@ async def check(w, cfg):
     results = indexers.annotate(out["results"], cfg.get("prefs") or {})
     seen = set(w["seen"])
     new = [r for r in results if r.get("infohash") and r["infohash"] not in seen and matches(r, w["filters"])]
+    current = [r["infohash"] for r in results if r.get("infohash")]
     hits = w["hits"] + [{k: r.get(k) for k in ("title", "size", "seeders", "leechers", "indexer", "category", "kind",
                                                "quality", "flags", "score", "download", "infohash", "published")}
                         for r in new]
-    activity.watch_update(w["id"], seen=seen | {r["infohash"] for r in results if r.get("infohash")}, hits=hits)
+    # newest first and capped: months of checks shouldn't grow one saved search to megabytes
+    keep = list(dict.fromkeys(current + [h for h in w["seen"] if h not in set(current)]))[:SEEN_MAX]
+    activity.watch_update(w["id"], seen=keep, hits=hits[-HITS_MAX:])
     if new:
         best = max(new, key=lambda r: r.get("score", 0))
         activity.log(w["query"], "watch", "", f"{len(new)} new: {best['title']}")
