@@ -12,6 +12,23 @@ One search box for every indexer in Prowlarr: movies, TV, music, software, books
 - **Everything else** lands in its own folder with the original name: `Audio/`, `Books/`, `Software/`, `Games/`, `Extras/` (adult), `Other/`
 - **No seeding.** Finished torrents are removed from qBittorrent and the files are kept.
 
+![Search: every indexer at once, best result first, with what it will be saved as](docs/screenshots/search.png)
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/downloads.png" alt="Downloads: live progress, finished downloads with their clean names"><br><sub><b>Downloads</b> - live progress; finished ones show their new name</sub></td>
+<td width="50%"><img src="docs/screenshots/files.png" alt="Files: browse the Collection folder"><br><sub><b>Files</b> - your Collection, with Refresh and Organize now</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/renamed.png" alt="Activity: every rename, each with Undo"><br><sub><b>Activity → Renamed</b> - every rename, with subtitles and Undo</sub></td>
+<td width="50%"><img src="docs/screenshots/folders.png" alt="Settings: change where Temp and Collection are"><br><sub><b>Settings → Library</b> - move Temp or Collection without the wizard</sub></td>
+</tr>
+</table>
+
+<p align="center"><img src="docs/screenshots/phone.png" width="260" alt="Scanarr on a phone"><br><sub>On a phone</sub></p>
+
+<sub>Screenshots use open and public-domain films (Sintel, Big Buck Bunny, Night of the Living Dead) as sample data.</sub>
+
 ## Install
 
 Install Docker, start the setup wizard, answer its questions. That's it. Same steps on Windows, Mac, Linux and a UGREEN NAS: **[INSTALL.md](INSTALL.md)**.
