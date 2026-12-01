@@ -503,6 +503,10 @@ def finished_downloads(cfg, live_names, days=30, limit=300):
     labels = {v.lower(): k for k, v in [("movies", "Movies"), ("tv", "TV"), ("audio", "Audio"), ("books", "Books"),
                                         ("software", "Software"), ("games", "Games"), ("xxx", "Extras"), ("other", "Other")]}
     labels["xxx"] = "xxx"   # history written before 1.2.0
+    sizes = {}                                  # sizes from the folder index (no disk access)
+    for f in ((activity.kv_json("folder_index") or {}).get("folders") or {}).values():
+        for it in f.get("items") or []:
+            sizes[os.path.normcase(os.path.join(f.get("path") or "", it["name"]))] = it.get("size")
     cutoff = time.time() - days * 86400
     out, seen = [], set()
     for r in activity.recent(3000):
@@ -514,7 +518,7 @@ def finished_downloads(cfg, live_names, days=30, limit=300):
         target = r.get("target") or ""
         kind = next((k for k, d in dirs if d and (target + os.sep).startswith(d.rstrip("\\/") + os.sep)), None)
         kind = kind or labels.get((r.get("message") or "").lower()) or "other"
-        out.append({"hash": f"done-{r['id']}", "name": r["torrent"], "kind": kind, "size": None, "progress": 1,
+        out.append({"hash": f"done-{r['id']}", "name": r["torrent"], "kind": kind, "size": sizes.get(os.path.normcase(target)) if target else None, "progress": 1,
                     "state": "finished", "added_on": int(r["ts"]), "target": target, "finished": True,
                     "renamed": r["status"] == "renamed"})
         if len(out) >= limit:

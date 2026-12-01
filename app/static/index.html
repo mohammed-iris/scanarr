@@ -114,10 +114,11 @@ th.num{text-align:right}
 tr.sub td:first-child{padding-left:26px;color:#bdbdbd}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:6px;vertical-align:1px}.dot.off{background:none;box-shadow:inset 0 0 0 1px var(--dim)}
 .tag.q4k{color:#d3a6f5;border-color:#6d4f8a}.tag.q1080{color:#9ec5f5;border-color:#3f5b80}.tag.q720{color:#9fd9b0;border-color:#3f6e50}
-.bar{height:14px;background:#2e2e2e;border-radius:7px;position:relative;overflow:hidden}
-.bar>i{position:absolute;inset:0 auto 0 0;background:var(--acc)}
+.bar{height:6px;background:#2e2e2e;border-radius:3px;position:relative;overflow:hidden}
+.bar>i{position:absolute;inset:0 auto 0 0;background:var(--acc);border-radius:3px}
 .bar.done>i{background:#388a34}
-.bar>span{position:relative;font:11px/14px var(--mono);padding-left:6px;color:#fff}
+.prog{display:flex;align-items:center;gap:8px;line-height:1}.prog .bar{flex:1;min-width:40px}
+.prog>span{font:11px/1 var(--mono);color:var(--dim);width:42px;text-align:right;flex:none}
 /* bottom panel (like VS Code panel) */
 #sash{height:4px;cursor:ns-resize;background:transparent;border-top:1px solid var(--line2);flex:none}
 #sash:hover{background:var(--acc)}
@@ -225,7 +226,7 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
   #rtable td:nth-child(5)::before{content:"▲ "}
   #rtable td.mact{margin-left:auto;display:block}
   /* download cards */
-  #dtable td:nth-child(4){flex:1 1 100%}#dtable .bar{height:18px}#dtable .bar>span{line-height:18px}
+  #dtable td:nth-child(4){flex:1 1 100%}#dtable .bar{height:6px}
   #dtable td:nth-child(6)::before{content:"↓ "}#dtable td:nth-child(7)::before{content:"ETA "}
   #v-downloads .toolbar{position:sticky;top:0;z-index:2;background:var(--bg)}
   /* details = bottom sheet */
@@ -328,8 +329,7 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
       <!-- FILES -->
       <div class="view" id="v-files">
         <div class="tabs"><div class="tab">Files</div></div>
-        <div class="toolbar"><span id="fcrumb"></span><span class="grow"></span>
-          <button class="btn xs" id="fcopy" title="Copy this folder's path as your computer sees it, to paste into File Explorer">Copy path</button></div>
+        <div class="toolbar"><span id="fcrumb"></span></div>
         <div class="toolbar" style="padding-top:4px;padding-bottom:4px;min-height:28px"><code id="fhost" class="dim" style="font:12px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></code></div>
         <div class="grid"><table id="ftable"><colgroup><col><col style="width:90px"><col style="width:110px"></colgroup>
           <thead><tr><th>Name</th><th class="num">Size</th><th class="num">Modified</th></tr></thead><tbody></tbody></table></div>
@@ -415,7 +415,7 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
             <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec2" id="reorgprev">Preview changes</button><button class="btn" id="reorgapply" hidden>Apply</button></div>
             <div id="reorgbox" style="margin-top:8px;max-width:900px"></div></div>
           <div class="set"><div class="t">TMDb API key</div><div class="d">Free at themoviedb.org. Confirms the title and year — no artwork or metadata is saved. Without it, unclear names go to Needs review more often.</div><div style="display:flex;gap:8px;max-width:620px;align-items:center"><input data-p="tmdb_api_key" type="password"><button class="btn sec2 xs" id="testtmdb" style="white-space:nowrap">Test key</button></div><div id="tmdbres" class="d" style="margin-top:4px"></div></div>
-          <div class="set"><div class="t">Path on your computer <span>· for Copy path in Files</span></div><div class="d">The Completed folder as your laptop sees it, e.g. <code>\\UGREEN-NAS\Media</code> on the NAS or <code>C:\My Data\Completed</code> on Windows. Empty = the path inside Docker.</div><input data-p="host_path" placeholder="\\UGREEN-NAS\Media"></div>
+          <div class="set"><div class="t">Path on your computer <span>· shown in Files</span></div><div class="d">The Completed folder as your laptop sees it, e.g. <code>\\UGREEN-NAS\Media</code> on the NAS or <code>C:\My Data\Completed</code> on Windows. Empty = the path inside Docker.</div><input data-p="host_path" placeholder="\\UGREEN-NAS\Media"></div>
           <div class="set"><div class="t">Path map <span>· optional</span></div><div class="d">Only if qBittorrent sees the folders under different paths than Scanarr (e.g. qBit in Docker, Scanarr on Windows).</div>
             <div style="display:flex;gap:8px;max-width:520px"><input data-p="path_map.from" placeholder="qBittorrent path"><input data-p="path_map.to" placeholder="Scanarr path"></div></div>
 
@@ -777,8 +777,6 @@ function renderFiles(){const p=FS.path;
   $('#ftable tbody').innerHTML=items==null?'<tr><td colspan="3" class="dim">Loading…</td></tr>':items.map((it,i)=>`<tr data-i="${i}" class="${it.dir?'':'ro'}" style="${it.dir?'cursor:pointer':''}"><td title="${esc(it.name)}">${it.dir?'<svg class="i" style="width:15px;height:15px;vertical-align:-3px;margin-right:6px;color:var(--acc2)" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>':'<span style="display:inline-block;width:21px"></span>'}${esc(it.name)}</td>
     <td class="num">${it.dir?(it.count!=null?it.count+' items':''):size(it.size)}</td><td class="num dim">${when(it.mtime)}</td></tr>`).join('')||'<tr><td colspan="3" class="dim" style="text-align:center;padding:30px">Empty folder.</td></tr>'}
 $('#ftable tbody').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const items=FS.path.length?FS.items:FO.list.map(f=>({name:f.name,dir:true}));const it=items?.[+tr.dataset.i];if(it?.dir)openPath([...FS.path,it.name])};
-async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch{}a.remove();return ok}}
-$('#fcopy').onclick=async()=>{const t=$('#fhost').textContent;if(await copyText(t))toast(/^\\\\|^[A-Za-z]:/.test(t)?'Copied. Paste it into File Explorer\'s address bar (Ctrl+L, Ctrl+V).':'Path copied','ok');else toast("Couldn't copy: select the path and copy it by hand",'bad')};
 
 const D={rows:[],state:'All',kind:'All',folder:'',sortK:'added_on',dir:-1,timer:null,sel:new Set(),anchor:null,list:[]};
 const stateName=s=>/^(downloading|forcedDL|metaDL|forcedMetaDL|allocating)$/.test(s)?'Downloading':/^(uploading|forcedUP|stalledUP|queuedUP|checkingUP|stoppedUP|pausedUP|finished)$/.test(s)?'Completed':/^(stoppedDL|pausedDL)$/.test(s)?'Paused':/error|missingFiles/.test(s)?'Errored':/stalledDL/.test(s)?'Stalled':/queuedDL/.test(s)?'Queued':/checking/.test(s)?'Checking':s;
@@ -808,8 +806,8 @@ function renderDl(){const w=$('#dfilter').value.toLowerCase();
   const when=ts=>ts?ago(new Date(ts*1000).toISOString()):'—';
   $('#dtable tbody').innerHTML=list.map(t=>{const p=(t.progress*100),s=t.ondisk?'On disk':t.progress>=1?'Completed':stateName(t.state),done=t.renamed||(t.tags||'').includes('scanarr-done');
     const shownName=t.finished&&t.target?t.target.split(/[\\/]/).pop():t.name;
-    return`<tr data-h="${t.hash}" class="${D.sel.has(t.hash)?'sel':''}${t.finished||t.ondisk?' ro':''}"><td title="${esc(t.target?t.target+(t.finished?'\nfrom: '+t.name:''):t.name)}">${t.ondisk?(t.dir?'📁 ':'🎞 '):''}${esc(shownName)}${done?'<span class="tag" style="color:var(--ok);border-color:var(--ok)">renamed</span>':''}</td><td class="dim">${kindLabel(t.kind)}</td><td class="num">${size(t.size)}</td>
-      <td>${p>=100?'':`<div class="bar"><i style="width:${p}%"></i><span>${p.toFixed(1)}%</span></div>`}</td>
+    return`<tr data-h="${t.hash}" class="${D.sel.has(t.hash)?'sel':''}${t.finished||t.ondisk?' ro':''}"><td title="${esc(t.target?t.target+(t.finished?'\nfrom: '+t.name:''):t.name)}">${t.ondisk?(t.dir?'📁 ':'🎞 '):''}${esc(shownName)}${done?'<span class="tag" style="color:var(--ok);border-color:var(--ok)">renamed</span>':''}</td><td class="dim">${kindLabel(t.kind)}</td><td class="num${t.size?'':' dim'}"${!t.size&&!t.finished&&!t.ondisk&&t.progress<1?' title="Known once qBittorrent has the torrent\'s file list"':''}>${t.size?size(t.size):!t.finished&&!t.ondisk&&t.progress<1?'…':'—'}</td>
+      <td>${p>=100?'':`<div class="prog"><div class="bar"><i style="width:${Math.min(p,100)}%"></i></div><span>${p.toFixed(1)}%</span></div>`}</td>
       <td class="${s==='Errored'?'bad':s==='Downloading'?'':'dim'}">${p>=100&&(t.finished||t.ondisk)?'<span class="dot"></span>On disk':p>=100?'<span class="dot"></span>Done':s}</td><td class="num">${t.progress>=1?'—':speed(t.dlspeed)}</td>
       <td class="num dim">${t.progress>=1?'—':eta(t.eta)}</td><td class="num dim">${when(t.added_on)}</td></tr>`}).join('')
     ||`<tr><td colspan="8" class="dim" style="text-align:center;padding:30px">${D.folder?'Nothing in this folder yet.':'No downloads here.'}</td></tr>`;

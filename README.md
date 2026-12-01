@@ -10,7 +10,7 @@ One search box for every indexer in Prowlarr: movies, TV, music, software, books
 
 ## Install
 
-Install Docker, start the setup wizard, answer its questions. That's it. Same steps on Windows, Linux and a UGREEN NAS: **[INSTALL.md](INSTALL.md)**.
+Install Docker, start the setup wizard, answer its questions. That's it. Same steps on Windows, Mac, Linux and a UGREEN NAS: **[INSTALL.md](INSTALL.md)**.
 
 **Windows in one line** (PowerShell): asks for a parent folder, creates Config/Temp/Completed in it, pulls the newest Scanarr and opens the wizard with your folders filled in.
 
