@@ -6,7 +6,7 @@
 #
 # What it does:
 #   1. checks Docker is running (on a Mac it starts Docker Desktop for you)
-#   2. asks for a parent folder (default ~/Scanarr) and creates Config, Temp and Completed in it
+#   2. asks for a parent folder (default ~/Scanarr) and creates Config, Temp and Collection in it
 #   3. optionally removes an old Scanarr install (containers only - your folders are never deleted)
 #   4. pulls the newest Scanarr image and starts the setup wizard with your folders filled in
 #   5. opens the wizard in your browser, already signed in
@@ -49,9 +49,9 @@ say "${G}Docker is running.${N}"
 # --- Parent folder -----------------------------------------------------------------------------
 PARENT=""
 if [ "$OS" = "Darwin" ]; then
-    PARENT="$(osascript -e 'POSIX path of (choose folder with prompt "Pick the parent folder for Scanarr. Config, Temp and Completed will be created inside it.")' 2>/dev/null || true)"
+    PARENT="$(osascript -e 'POSIX path of (choose folder with prompt "Pick the parent folder for Scanarr. Config, Temp and Collection will be created inside it.")' 2>/dev/null || true)"
 elif command -v zenity >/dev/null 2>&1 && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-    PARENT="$(zenity --file-selection --directory --title="Parent folder for Scanarr (Config, Temp and Completed go inside)" 2>/dev/null || true)"
+    PARENT="$(zenity --file-selection --directory --title="Parent folder for Scanarr (Config, Temp and Collection go inside)" 2>/dev/null || true)"
 fi
 if [ -z "$PARENT" ]; then
     PARENT="$(ask "Parent folder [${HOME}/Scanarr]: ")"
@@ -69,11 +69,14 @@ if [ "$OS" = "Darwin" ]; then
         *) fail "On a Mac, pick a folder inside your home folder or a drive, e.g. $HOME/Scanarr or /Volumes/<drive>/Scanarr" ;;
     esac
 fi
-mkdir -p "$PARENT/Config" "$PARENT/Temp" "$PARENT/Completed" || fail "Couldn't create folders in $PARENT"
+# finished downloads go to "Collection"; an older install's "Completed" folder is kept as it is
+COLLECTION="$PARENT/Collection"
+[ -d "$PARENT/Completed" ] && [ ! -d "$COLLECTION" ] && COLLECTION="$PARENT/Completed"
+mkdir -p "$PARENT/Config" "$PARENT/Temp" "$COLLECTION" || fail "Couldn't create folders in $PARENT"
 say "\n${G}Folders ready:${N}"
 say "  config     $PARENT/Config"
 say "  temp       $PARENT/Temp"
-say "  completed  $PARENT/Completed"
+say "  collection $COLLECTION"
 
 # --- Old install? ------------------------------------------------------------------------------
 OLD="$($DOCKER ps -a --filter "name=scanarr" --format "{{.Names}}" | tr '\n' ' ')"
@@ -98,7 +101,7 @@ if (command -v lsof >/dev/null 2>&1 && lsof -iTCP:"$PORT" -sTCP:LISTEN >/dev/nul
 fi
 $DOCKER run -d --name scanarr-setup --user 0:0 -p "$PORT:9700" \
     -v /var/run/docker.sock:/var/run/docker.sock \
-    -e "SCANARR_CONFIG=$PARENT/Config" -e "SCANARR_TEMP=$PARENT/Temp" -e "SCANARR_COMPLETED=$PARENT/Completed" \
+    -e "SCANARR_CONFIG=$PARENT/Config" -e "SCANARR_TEMP=$PARENT/Temp" -e "SCANARR_COMPLETED=$COLLECTION" \
     "$IMAGE" setup >/dev/null || fail "The setup wizard didn't start. See: docker logs scanarr-setup"
 
 say "\n${C}Starting the setup wizard...${N}"

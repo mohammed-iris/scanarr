@@ -6,9 +6,22 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 ## [Unreleased]
 
 ### Added
+- **Settings → Library → Your folders:** move Temp or Collection to another folder or disk without the setup wizard. Scanarr checks the folder, restarts the apps with it and rolls back if anything fails.
+- "Completed" is now called **Collection**. New installs create a `Collection` folder; existing installs keep their folder as it is.
+- Double-click setup for Windows, Mac and Linux, attached to every release.
+- The setup wizard signs you in with a one-click link from its log (no user and password to type), removes itself after 60 minutes without use and 2 minutes after a successful install. `SETUP_USERNAME` / `SETUP_PASSWORD` for a login of your own.
+- Logs stay small: at most 3 × 10 MB of Docker logs per container, and Scanarr's Log keeps a year (Settings → Safety & Cleanup).
+- A warning when qBittorrent saves into the container instead of your disk, with a button to point it back.
 - `CHANGELOG.md`, a [troubleshooting guide](docs/TROUBLESHOOTING.md), `CONTRIBUTING.md`, `SECURITY.md`, issue and pull request templates.
 - Dependabot keeps the Python packages, the GitHub Actions and the Docker base images up to date.
 - The Docker image describes itself (title, description, license, links) on its GitHub package page.
+
+### Fixed
+- Security: indexer page links can only be web links; folder names in Settings must be one folder name; setup paths can't use `..`.
+- A `|` in the username broke the session right after signing in.
+- History cleanup no longer brings back dismissed Unsorted files.
+- A damaged magnet link shows a message instead of a server error.
+- Faster Unsorted passes with many reviews; saved searches no longer grow forever; the page stops polling in a hidden tab.
 
 ### Changed
 - The GitHub Actions workflows use the actions' Node 24 versions (no more "Node.js 20 is deprecated" warning).

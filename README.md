@@ -16,21 +16,21 @@ One search box for every indexer in Prowlarr: movies, TV, music, software, books
 
 Install Docker, start the setup wizard, answer its questions. That's it. Same steps on Windows, Mac, Linux and a UGREEN NAS: **[INSTALL.md](INSTALL.md)**.
 
-**Double-click setup** for Windows, Mac and Linux: download it from the [latest release](https://github.com/mohammed-iris/scanarr/releases/latest). It asks for a parent folder, creates Config/Temp/Completed in it, pulls the newest Scanarr and opens the wizard, signed in, with your folders filled in. On a NAS, paste one compose file into its Docker app ([INSTALL.md](INSTALL.md)).
+**Double-click setup** for Windows, Mac and Linux: download it from the [latest release](https://github.com/mohammed-iris/scanarr/releases/latest). It asks for a parent folder, creates Config/Temp/Collection in it, pulls the newest Scanarr and opens the wizard, signed in, with your folders filled in. On a NAS, paste one compose file into its Docker app ([INSTALL.md](INSTALL.md)).
 
 The wizard sets up Scanarr, qBittorrent and Prowlarr connected to each other, with:
 one login for all three, qBittorrent's and Prowlarr's pages opened through Scanarr (no ports of their own), folders set, low upload while downloading and no seeding afterwards, your indexers added.
 
 ```
 Temp/                         <- unfinished downloads (SSD)
-Completed/                    <- finished files (HDD); Scanarr renames them here
+Collection/                    <- finished files (HDD); Scanarr renames them here
   Incoming/                   <- raw movie/TV downloads waiting to be renamed
   Movies/  TV/                <- clean names + subtitles
   Audio/ Books/ Software/ Games/ Extras/ Other/
   Unsorted/                   <- drop files here by hand; Scanarr renames them too
 ```
 
-Renaming is a move inside Completed, so it's instant, and only one copy exists.
+Renaming is a move inside Collection, so it's instant, and only one copy exists.
 
 **Help:** [Install guide](INSTALL.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [What's new](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
@@ -44,10 +44,10 @@ Scanarr wakes the HDD only when it has to. Here's every case where it could, and
 | Sending a download | No: the magnet goes to qBit, which downloads into **Temp (SSD)** |
 | Watching qBit (every 30 s) | No: qBittorrent's API only |
 | "Already in your library?" check | No: answered from Scanarr's database on the SSD |
-| Free-space check | No: Completed's free space comes from qBit's own report; Temp is the SSD |
+| Free-space check | No: Collection's free space comes from qBit's own report; Temp is the SSD |
 | Fake-file guard, dead torrents | No: qBit API (dead partial files sit in Temp) |
 | Missing-subtitle retries | Search: no (uses the file fingerprint stored at download time). Saving: parked on the SSD until the HDD is awake |
-| **A download finishes** | **Yes, once.** qBit moves it to Completed (HDD) anyway; Scanarr renames it and adds subtitles in the same moment |
+| **A download finishes** | **Yes, once.** qBit moves it to Collection (HDD) anyway; Scanarr renames it and adds subtitles in the same moment |
 | Housekeeping (Unsorted scan, saving parked subtitles, library index) | Only while the HDD is already awake from a finished download (default). Or daily at a time, or only on "Check now" |
 | Undo, approving a review, "Check now" | Yes, because you asked for it |
 
@@ -66,7 +66,7 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 - **In library:** results you already have are marked (from the index on the SSD, so the HDD stays asleep), and can be hidden.
 - **Grouped versions:** all releases of the same title fold into one row, best first; `▸ 9 more` opens the rest. Turn it off under Results.
 - **Presets:** save a set of filters (e.g. "Movies 1080p, under 5 GB") and apply it with one click. Stored in settings, so the phone and the laptop share them.
-- **Files:** browse Completed. Category folders and what's in them come from the index (no HDD wake-up); deeper folders are read when you open them. The path is shown as your computer sees it if you set *Path on your computer* in Settings → Library (e.g. `\\UGREEN-NAS\Media`).
+- **Files:** browse Collection. Category folders and what's in them come from the index (no HDD wake-up); deeper folders are read when you open them. The path is shown as your computer sees it if you set *Path on your computer* in Settings → Library (e.g. `\\UGREEN-NAS\Media`).
 - **"Ready" on your phone:** with ntfy set up, you get *Ready: Inception (2010) · subs EN* when a download is renamed and on disk. Never for Extras. Settings → Notifications.
 - **Settings in tabs:** Connections, Library, Automation, Notifications, System. Explanations hide behind a small ⓘ.
 - **Downloads:** progress bars only while downloading; finished ones just say *On disk*.
@@ -90,7 +90,7 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 - **Backup:** Settings → Backup downloads one file with settings and history, and restores from it.
 - **Indexer health:** response time and success rate per indexer. Failing ones are skipped for 30 min, and you can "Retry now".
 - **Apps:** open qBittorrent and Prowlarr (no extra login), see versions, whether your torrent port is reachable, update notices with **Update now**, and a QR code to open Scanarr on your phone.
-- **Disk-full guard:** downloads pause before Temp or Completed fills up, and resume by themselves when there's room.
+- **Disk-full guard:** downloads pause before Temp or Collection fills up, and resume by themselves when there's room.
 - **Slower downloads during set hours:** e.g. keep the internet free in the evening (Settings → Schedule).
 - **Add torrent:** **+ Add torrent** (or drop a `.torrent` file anywhere on the page): paste a magnet link or pick a `.torrent` file. Scanarr shows the name, size and biggest files, guesses the type (you can change it) and the clean name, then sends it to qBit like a search result.
 - **Test buttons** for the TMDb key and the OpenSubtitles key and login (shows how many subtitle downloads are left today).
@@ -104,7 +104,7 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 - **Renamed:** every rename, each with **Undo**.
 - **Re-organize library** (Settings → Folders & Renaming): gives files already in Movies and TV the current clean names, e.g. adds episode titles to older episodes. Preview first, then Apply; unsure files are left alone and every rename can be undone.
 - **Log:** blocked fakes, dead torrents, subtitle retries, errors.
-- **Status bar:** qBittorrent, Prowlarr, free space in Temp and Completed, OpenSubtitles quota, review count.
+- **Status bar:** qBittorrent, Prowlarr, free space in Temp and Collection, OpenSubtitles quota, review count.
 
 ## What makes it resilient
 

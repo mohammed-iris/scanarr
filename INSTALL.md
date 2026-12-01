@@ -64,7 +64,7 @@ Pick the one that matches your machine.
 
 ### Windows, Mac or Linux: double-click
 
-Download the file for your computer from the **[latest release](https://github.com/mohammed-iris/scanarr/releases/latest)** and double-click it. It checks that Docker is running, asks for a parent folder (Config, Temp and Completed are created inside it), offers to remove an old install, downloads the newest Scanarr and **opens the wizard in your browser, already signed in**, with your folders filled in. No administrator rights needed.
+Download the file for your computer from the **[latest release](https://github.com/mohammed-iris/scanarr/releases/latest)** and double-click it. It checks that Docker is running, asks for a parent folder (Config, Temp and Collection are created inside it), offers to remove an old install, downloads the newest Scanarr and **opens the wizard in your browser, already signed in**, with your folders filled in. No administrator rights needed.
 
 | Computer | File | The first time |
 |---|---|---|
@@ -136,7 +136,7 @@ Every field has a recommendation, and is checked before anything is installed.
 | Step | What to enter | Tip |
 |---|---|---|
 | Device | Windows, Mac or NAS / Linux | Detected for you - change it only if it's wrong. NAS and Linux use the same kind of paths. |
-| Folders | **Temp** (unfinished downloads), **Completed** (finished files), **Config** (app settings) | On the NAS: Temp and Config on the **SSD**, Completed on the **HDD**, so the HDD can sleep. On Windows: e.g. `C:\Scanarr\temp`. On a Mac: e.g. `/Users/<you>/Scanarr/temp`. Folders are created for you. |
+| Folders | **Temp** (unfinished downloads), **Collection** (finished files), **Config** (app settings) | On the NAS: Temp and Config on the **SSD**, Collection on the **HDD**, so the HDD can sleep. On Windows: e.g. `C:\Scanarr\temp`. On a Mac: e.g. `/Users/<you>/Scanarr/temp`. Folders are created for you. |
 | Login | One username and password for all three apps | Press **Generate** for a strong, readable password. |
 | Ports | Scanarr's web page (**9797**) and the torrent port (random) | qBittorrent and Prowlarr get **no** ports of their own: you open them through Scanarr. |
 | Indexers & subtitles | Where to search (YTS, The Pirate Bay, Knaben preselected), subtitle languages, optional TMDb / OpenSubtitles keys | Keys can be added later in Scanarr → Settings. |
@@ -155,7 +155,8 @@ For best download speed, forward the torrent port (shown under Apps) on your rou
 - **Updates:** from inside Scanarr. Apps → **Update now** appears when a new version is out (if you allowed updates in the wizard, which is the default). Your settings are backed up first, and if the new version doesn't start, the old one comes back by itself.
 - **Logs stay small:** each container keeps at most 3 × 10 MB of Docker logs, and Scanarr's own Log keeps a year (Settings → Safety & Cleanup, *Keep the Log*). Installs from before 1.3.2 get the Docker limit with their next update.
 - **Most settings** (API keys, indexers, renaming, subtitles, schedule, login) are in Scanarr → Settings.
-- **Different folders or ports, repair, a fresh setup or uninstall:** start the wizard again (step 1). It finds your installation and offers those options. Uninstall never deletes your Completed folder.
+- **Move Temp or Collection to another folder or disk:** Scanarr → Settings → Library → **Your folders**. Type the new folder, press **Check**, then **Use these folders**: Scanarr restarts the apps with it in about a minute (needs *Allow updates from Scanarr*, on by default). Nothing to change in qBittorrent. Files already in the old folder stay there; move them yourself if you want them in the new one.
+- **Move Config, change ports, repair, a fresh setup or uninstall:** start the wizard again (step 1). It finds your installation and offers those options. Uninstall never deletes your Collection folder.
 - **Forgot the password:** it's printed at every start in the log of the `scanarr` container (Docker Desktop on Windows or Mac: Containers → scanarr → Logs; UGREEN: Docker → Container → scanarr → Log). You can also run the wizard → *Change settings* and set a new one.
 
 ## Where things are
@@ -166,7 +167,7 @@ Config/
   scanarr/               Scanarr's settings, history, library index, backups
   qbittorrent/  prowlarr/
 Temp/                    unfinished downloads
-Completed/
+Collection/
   Movies/  TV/           clean names + subtitles
   Audio/ Books/ Software/ Games/ Extras/ Other/
   Unsorted/              drop files here by hand; Scanarr renames them too

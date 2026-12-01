@@ -4,7 +4,7 @@
 #   irm https://raw.githubusercontent.com/mohammed-iris/scanarr/main/scripts/setup-windows.ps1 | iex
 #
 # What it does:
-#   1. asks you for a parent folder (e.g. C:\My Data\Docker) and creates Config, Temp and Completed in it
+#   1. asks you for a parent folder (e.g. C:\My Data\Docker) and creates Config, Temp and Collection in it
 #   2. optionally removes an old Scanarr install (containers only - your folders are never deleted)
 #   3. pulls the newest Scanarr image from GitHub and starts the setup wizard with your folders filled in
 #   4. opens the wizard in your browser (http://localhost:9700)
@@ -31,7 +31,7 @@ $Parent = $null
 try {
     Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
     $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
-    $dlg.Description = "Pick the parent folder for Scanarr. Config, Temp and Completed will be created inside it."
+    $dlg.Description = "Pick the parent folder for Scanarr. Config, Temp and Collection will be created inside it."
     $dlg.ShowNewFolderButton = $true
     $owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true }
     if ($dlg.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { $Parent = $dlg.SelectedPath }
@@ -43,10 +43,13 @@ if (-not $Parent) { $Parent = Read-Host "Parent folder (e.g. C:\My Data\Docker)"
 $Parent = $Parent.Trim().Trim('"').TrimEnd('\')
 if ($Parent -notmatch '^[A-Za-z]:\\.+') { Fail "Use a full folder path inside a drive, e.g. C:\My Data\Docker (not a whole drive)." }
 
+# finished downloads go to "Collection"; an older install's "Completed" folder is kept as it is
+$Collection = Join-Path $Parent "Collection"
+if ((Test-Path (Join-Path $Parent "Completed")) -and -not (Test-Path $Collection)) { $Collection = Join-Path $Parent "Completed" }
 $Folders = [ordered]@{
     config    = Join-Path $Parent "Config"
     temp      = Join-Path $Parent "Temp"
-    completed = Join-Path $Parent "Completed"
+    completed = $Collection
 }
 foreach ($f in $Folders.Values) { New-Item -ItemType Directory -Force -Path $f | Out-Null }
 Say "`nFolders ready:" Green

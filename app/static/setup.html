@@ -153,12 +153,12 @@ welcome(){
 folders(){
   const win=DEV==='windows'||DEV==='mac';   // one computer: no SSD/HDD split to explain
   const F=[['temp','Temp - unfinished downloads',win?'A folder on your fastest drive.':'<b>SSD recommended</b>: downloads are written here bit by bit; keeping this off the HDD lets the HDD sleep.'],
-    ['completed','Completed - finished files',win?'Where Movies/, TV/, Audio/… will appear.':'<b>HDD recommended</b> (your big disk). Share this folder to your TV.'],
+    ['completed','Collection - finished files',win?'Where Movies/, TV/, Audio/… will appear.':'<b>HDD recommended</b> (your big disk). Share this folder to your TV.'],
     ['config','Config - app settings',win?'Small; next to the other two is fine.':'<b>SSD recommended</b> - so the apps never wake the HDD.']];
   $('#main').innerHTML=`<h2>Folders</h2><p class="lead">Three folders. ${DEV==='windows'?'Use full Windows paths like <code>C:\\Scanarr\\temp</code>.':DEV==='mac'?'Use full Mac paths like <code>/Users/you/Scanarr/temp</code>. An external drive is <code>/Volumes/&lt;drive name&gt;/…</code>; folders outside /Users and /Volumes must be added in Docker Desktop → Settings → Resources → File sharing.':DEV==='linux'?'Use full paths like <code>/srv/scanarr/temp</code>.':'Use full paths like <code>/volume1/media</code>. On UGREEN: check volume numbers in Storage Manager - volume1 is usually the first pool you created.'} Folders that don't exist are created.</p>`+
    F.map(([k,l,r])=>`<div class="f" id="f_${k}"><label>${l}</label><div class="rec">Recommended: <b>${esc(sug(k))}</b> · ${r}</div>
      <div class="row"><input type="text" id="i_${k}" value="${esc(A[k])}" spellcheck="false"><button class="btn sec sm" onclick="checkFolder('${k}')">Check</button></div><div class="msg" id="m_${k}"></div></div>`).join('')+
-   `<div class="f"><label>File owner (advanced)</label><div class="rec">Files Scanarr renames will belong to this user. <b>Read automatically from your Completed folder</b> - change only if you know you need to.</div>
+   `<div class="f"><label>File owner (advanced)</label><div class="rec">Files Scanarr renames will belong to this user. <b>Read automatically from your Collection folder</b> - change only if you know you need to.</div>
      <div class="row">User ID <input type="number" id="i_puid" value="${A.puid}" style="width:110px">Group ID <input type="number" id="i_pgid" value="${A.pgid}" style="width:110px"></div></div>`;
   for(const [k] of F){const i=$('#i_'+k);i.oninput=debounce(()=>{A[k]=i.value.trim();checkFolder(k)},900);if(V[k]===undefined)checkFolder(k);else if(LAST[k])show(k)}
   $('#i_puid').oninput=e=>A.puid=+e.target.value||1000;$('#i_pgid').oninput=e=>A.pgid=+e.target.value||1000;
@@ -245,7 +245,7 @@ review(){
   $('#main').innerHTML=`<h2>Review</h2><p class="lead">Check everything, then ${ENV.docker?'install':'get your compose file'}. Nothing has been changed on this machine yet${ENV.docker?' (except creating the empty folders)':''}.</p>
    ${errs.length?`<div class="banner warn">⚠ Please fix: ${errs.map(([k])=>esc(k)).join(', ')}</div>`:''}
    <table class="sum">
-    ${row('Temp',esc(A.temp),1)}${row('Completed',esc(A.completed),1)}${row('Config',esc(A.config),1)}${row('File owner',`${A.puid}:${A.pgid}`,1)}
+    ${row('Temp',esc(A.temp),1)}${row('Collection',esc(A.completed),1)}${row('Config',esc(A.config),1)}${row('File owner',`${A.puid}:${A.pgid}`,1)}
     ${row('Login',esc(A.username)+' / '+'•'.repeat(Math.min(A.password.length,12)),2)}
     ${row('Scanarr',`http://${esc(location.hostname)}:${A.scanarr_port}`,3)}${row('Torrent port',A.torrent_port+' (TCP+UDP)',3)}${row('Upload while downloading',A.upload_kbps+' KB/s, none after',3)}
     ${row('Indexers',esc(A.indexers.join(', ')),4)}${row('Subtitles',esc(A.languages.join(', ')),4)}
@@ -293,7 +293,7 @@ $('#back').onclick=()=>{if(step>0){step--;render()}};
 /* ---------------- repair / update / uninstall ---------------- */
 function startRepair(){Object.assign(A,ENV.prefill||{});A._pass2=A.password;mode='repair';for(const k of ['temp','completed','config'])delete V[k];step=1;maxStep=6;render()}
 async function startUpdate(){Object.assign(A,ENV.prefill||{});A._pass2=A.password;mode='repair';step=7;maxStep=7;render()}
-function showUninstall(){$('#unbox').innerHTML=`<div class="card" style="margin-top:12px;border-color:#a1260d"><b>Uninstall</b><p class="rec">Removes the containers. Your <b>Completed folder (all your movies, TV, files) is never deleted</b>.</p>
+function showUninstall(){$('#unbox').innerHTML=`<div class="card" style="margin-top:12px;border-color:#a1260d"><b>Uninstall</b><p class="rec">Removes the containers. Your <b>Collection folder (all your movies, TV, files) is never deleted</b>.</p>
   <label class="chk" style="font-weight:400"><input type="checkbox" id="u_cfg"><span>Also delete app settings</span><span class="w">qBittorrent, Prowlarr and Scanarr settings + history in the Config folder</span></label>
   <label class="chk" style="font-weight:400"><input type="checkbox" id="u_tmp"><span>Also empty Temp</span><span class="w">unfinished downloads</span></label>
   <div class="row" style="margin-top:8px">Type <b>UNINSTALL</b>: <input type="text" id="u_conf" style="max-width:160px"><button class="btn danger" id="u_go">Uninstall</button></div><div class="msg" id="u_msg"></div></div>`;
@@ -320,7 +320,7 @@ function finished(j){
    <div class="row" style="align-items:flex-start;gap:20px"><div id="qr" style="background:#fff;padding:10px;border-radius:6px"></div>
     <div><b>On your phone</b><br><span class="rec">Scan to open Scanarr (same Wi-Fi), then menu → <i>Add to Home screen</i>.<br>Login: <b>${esc(A.username)}</b> and the password you set.<br><br>Start this wizard again any time to change folders or ports, or to uninstall.</span></div></div></div>`}
 function drawQR(){const el=$('#qr');if(!el||typeof qrcode==='undefined')return;const q=qrcode(0,'M');q.addData(scanarrURL());q.make();el.innerHTML=q.createSvgTag({cellSize:5,margin:0})}
-function downloadSummary(){const s=`# Scanarr setup summary\n\nOpen: ${scanarrURL()}\nLogin: ${A.username} (password not stored here)\n\nTemp: ${A.temp}\nCompleted: ${A.completed}\nConfig: ${A.config}\nCompose file: ${A.config}/stack/compose.yml\nFile owner: ${A.puid}:${A.pgid}\n\nScanarr port: ${A.scanarr_port}\nTorrent port: ${A.torrent_port} (TCP+UDP) - forward on your router for best speed\nUpload while downloading: ${A.upload_kbps} KB/s\n\nIndexers: ${A.indexers.join(', ')}\nSubtitles: ${A.languages.join(', ')}\nTime zone: ${A.tz}\nJellyfin: ${A.jellyfin?'port '+A.jellyfin_port:'no'}\nTailscale: ${A.tailscale?(A.tailscale_https?'yes, https://scanarr.<your-tailnet>.ts.net':'yes, http://scanarr:'+A.scanarr_port):'no'}\nFlareSolverr: ${A.flaresolverr?'yes':'no'}\n\nForgot the password? See the log of the "scanarr" container - it's printed at every start.\n`;
+function downloadSummary(){const s=`# Scanarr setup summary\n\nOpen: ${scanarrURL()}\nLogin: ${A.username} (password not stored here)\n\nTemp: ${A.temp}\nCollection: ${A.completed}\nConfig: ${A.config}\nCompose file: ${A.config}/stack/compose.yml\nFile owner: ${A.puid}:${A.pgid}\n\nScanarr port: ${A.scanarr_port}\nTorrent port: ${A.torrent_port} (TCP+UDP) - forward on your router for best speed\nUpload while downloading: ${A.upload_kbps} KB/s\n\nIndexers: ${A.indexers.join(', ')}\nSubtitles: ${A.languages.join(', ')}\nTime zone: ${A.tz}\nJellyfin: ${A.jellyfin?'port '+A.jellyfin_port:'no'}\nTailscale: ${A.tailscale?(A.tailscale_https?'yes, https://scanarr.<your-tailnet>.ts.net':'yes, http://scanarr:'+A.scanarr_port):'no'}\nFlareSolverr: ${A.flaresolverr?'yes':'no'}\n\nForgot the password? See the log of the "scanarr" container - it's printed at every start.\n`;
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/markdown'}));a.download='scanarr-setup-summary.md';a.click()}
 async function removeWizard(){if(!confirm('Remove the setup wizard container? Scanarr keeps running. You can start the wizard again later.'))return;await api('/api/finish',{});$('#main').innerHTML='<h2>Setup wizard removed</h2><p class="lead">You can close this tab. Open Scanarr at <a href="'+scanarrURL()+'">'+scanarrURL()+'</a>.</p>'}
 async function showCompose(){

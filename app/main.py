@@ -828,6 +828,68 @@ def update_start(body: dict = Body(...)):
         raise HTTPException(502, f"updater not reachable: {e}")
 
 
+# ---------------- your folders (Temp / Collection), changed through the updater ----------------
+STACK_PATHS = {"save_path": "/data/completed", "temp_path": "/data/temp", "temp_path_enabled": True}
+
+
+def _agent_call(fn, *a):
+    try:
+        return fn(*a)
+    except RuntimeError as e:
+        raise HTTPException(400, str(e))
+    except httpx.HTTPError as e:
+        raise HTTPException(502, f"updater not reachable: {e}")
+
+
+@app.get("/api/stack/folders")
+def stack_folders():
+    from . import updates
+    return _agent_call(updates.folders)
+
+
+@app.post("/api/stack/folders/check")
+def stack_folder_check(body: dict = Body(...)):
+    from . import updates
+    return _agent_call(updates.folder_check, str(body.get("path") or ""), body.get("role") or "completed")
+
+
+@app.post("/api/stack/folders")
+def stack_folders_change(body: dict = Body(...)):
+    from . import updates
+    temp, completed = (str(body.get(k) or "").strip() or None for k in ("temp", "completed"))
+    if not (temp or completed):
+        raise HTTPException(400, "Choose a new Temp or Collection folder first.")
+    if temp and not body.get("force"):
+        qb = _qb()
+        try:
+            busy = [t["name"] for t in qb.list() if t.get("progress", 0) < 1 and processor.PEEK_TAG not in (t.get("tags") or "")]
+        except QBitError as e:
+            raise HTTPException(502, str(e))
+        finally:
+            qb.close()
+        if busy:
+            raise HTTPException(409, f"{len(busy)} download(s) still in Temp (e.g. {busy[0]}). Let them finish first: their "
+                                     "unfinished data stays in the old Temp folder and they would start again from zero.")
+    return _agent_call(updates.folders_change, temp, completed)
+
+
+@app.post("/api/qbit/paths")
+def qbit_paths():
+    """Point qBittorrent back at the stack's folders (/data/completed and /data/temp inside the containers)."""
+    if not (config.load().get("stack") or {}).get("managed"):
+        raise HTTPException(400, "Only for setups made by the Scanarr setup wizard.")
+    qb = _qb()
+    try:
+        qb.set_preferences(STACK_PATHS)
+    except QBitError as e:
+        raise HTTPException(502, str(e))
+    finally:
+        qb.close()
+    folders.clear()
+    _health_cache["ts"] = 0
+    return {"ok": True}
+
+
 @app.get("/api/update/status")
 def update_status():
     from . import updates
