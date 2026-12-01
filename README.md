@@ -61,7 +61,7 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 
 ## What's new in 1.3
 
-- **New look:** quieter, Obsidian-style layout. A slim icon rail (Search, Watchlist, Downloads, Needs review, Files), no title bar, the search box at the top of the results, and a status bar with the essentials: Prowlarr and qBittorrent, speeds, active/done downloads, free space, version.
+- **New look:** quieter, Obsidian-style layout. A slim icon rail (Search, Watchlist, Downloads, Files; at the bottom **Activity** with tabs for Needs review, Renamed and Log, and **Settings** with Settings and Apps), no title bar, the search box at the top of the results, and a status bar with the essentials: Prowlarr and qBittorrent, speeds, active/done downloads, free space, version.
 - **Filter sidebar:** category, quality, size range, when it was added, hide switches (CAM/TS, too small, no seeders, already in library), indexers and language. On a phone it opens as a bottom sheet.
 - **In library:** results you already have are marked (from the index on the SSD, so the HDD stays asleep), and can be hidden.
 - **Grouped versions:** all releases of the same title fold into one row, best first; `▸ 9 more` opens the rest. Turn it off under Results.
