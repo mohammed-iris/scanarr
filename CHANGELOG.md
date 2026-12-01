@@ -9,7 +9,7 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ### Added
 - **Files → Refresh** (count the folders again now) and **Files → Organize now** (rename and file anything waiting: finished downloads and Unsorted).
-- **Where files end up:** example paths in Settings → Library, following your folder names as you type.
+- **Your folders** shows example Temp and Collection paths for Windows, Mac and NAS / Linux (this device marked), and fills the boxes' hints with them.
 
 ### Changed
 - "Folders & Renaming" is now called **Organizing**.

@@ -116,7 +116,8 @@ tr.sub td:first-child{padding-left:26px;color:#bdbdbd}
 .tag.q4k{color:#d3a6f5;border-color:#6d4f8a}.tag.q1080{color:#9ec5f5;border-color:#3f5b80}.tag.q720{color:#9fd9b0;border-color:#3f6e50}
 .bar{height:6px;background:#2e2e2e;border-radius:3px;position:relative;overflow:hidden}
 .paths{font:12px/1.9 var(--mono);background:var(--input);border:1px solid var(--line);border-radius:4px;padding:10px 12px;max-width:820px;overflow-x:auto;white-space:nowrap}
-.paths .w{color:var(--dim);font-family:var(--ui, inherit);display:inline-block;width:175px}.paths b{color:var(--bright);font-weight:400}
+.paths{margin-top:10px}.paths .w{color:var(--dim);font-family:var(--ui, inherit);display:inline-block;width:110px}.paths .hd{color:var(--dim);font-family:var(--ui, inherit);margin-bottom:2px}
+.paths .me{color:var(--bright)}.paths .tm{color:var(--ok);font-family:var(--ui, inherit);font-size:11px;margin-left:10px}
 .sfrow{margin-top:10px;max-width:760px}.sfrow label{display:block;font-size:12px;margin-bottom:3px}.row2{display:flex;gap:6px}.row2 input{flex:1}
 .msg.ok{color:var(--ok)}.msg.warn{color:#cca700}.msg.error{color:var(--bad)}.msg{font-size:12px;margin-top:3px}
 .bar>i{position:absolute;inset:0 auto 0 0;background:var(--acc);border-radius:3px}
@@ -419,6 +420,7 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
             <div class="kv" style="max-width:760px"><div class="k">Config</div><div class="v" id="sf-config">—</div></div>
             <div class="sfrow"><label>Temp <span class="dim">· unfinished downloads, SSD</span></label><div class="row2"><input id="sf-temp" spellcheck="false"><button class="btn sec2 xs" onclick="sfCheck('temp')">Check</button></div><div class="msg" id="sf-temp-m"></div></div>
             <div class="sfrow"><label>Collection <span class="dim">· finished movies, TV and everything else, HDD</span></label><div class="row2"><input id="sf-completed" spellcheck="false"><button class="btn sec2 xs" onclick="sfCheck('completed')">Check</button></div><div class="msg" id="sf-completed-m"></div></div>
+            <div class="paths" id="sf-examples"></div>
             <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="btn" id="sf-apply" onclick="sfApply()">Use these folders</button><span class="dim" id="sf-note"></span></div>
             <div id="sf-job" style="margin-top:8px"></div></div>
           <div class="set"><div class="t">Folders <span>· as qBittorrent sees them</span></div>
@@ -427,8 +429,6 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
             <button class="btn sec2 xs" id="qbfix" hidden onclick="qbFix()" style="margin-top:6px">Point qBittorrent back at your folders</button></div>
           <div class="set"><div class="t">Download types</div><div class="d">Type is picked from the indexer's category. <b>Movies</b> and <b>TV</b> download to <code>Incoming</code>, then get subtitles and a clean name (<span class="clean">Title (Year).mkv</span>, <span class="clean">Show S01E01 - Episode Title.mkv</span>). Other types go straight to their folder with the original name. Drop files into <code>Unsorted</code> by hand and they're renamed too.</div>
             <table class="kinds"><thead><tr><th>Type</th><th>qBittorrent category</th><th>Folder inside Collection</th></tr></thead><tbody id="kindrows"></tbody></table></div>
-          <div class="set"><div class="t">Where files end up <span>· examples</span></div><div class="d">Follows the folder names above as you type them.</div>
-            <div class="paths" id="samplepaths"></div></div>
           <div class="set"><div class="t">Torrents added directly in qBittorrent</div><div class="d">Rename finished movies/episodes from those too (type guessed from the file name). Anything else is left where qBit saved it.</div>
             <select data-p="process_external" data-bool><option value="true">Handle them too</option><option value="false">Ignore them</option></select></div>
           <div class="set"><div class="t">Readable names for Extras and Other</div><div class="d">When a download finishes, drop the format tags: <code>Studio.2023.Title.XXX.1080p.HEVC.x265-GRP</code> becomes <code>Studio - Title (2023)</code>. Every rename can be undone.</div><select data-p="tidy_names" data-bool><option value="true">On</option><option value="false">Off - keep the release name</option></select></div>
@@ -969,20 +969,6 @@ function setTab(t,quiet){if(!STABS.some(x=>x[0]===t))t='Connections';STAB=t;try{
   if(!quiet){$('#settings').scrollTop=0;if(view==='settings')drawSide()}}
 const getP=(o,p)=>p.split('.').reduce((a,k)=>a?.[k],o);
 const setP=(o,p,v)=>{const ks=p.split('.'),l=ks.pop();ks.reduce((a,k)=>a[k]??={},o)[l]=v};
-function samplePaths(){const el=$('#samplepaths');if(!el)return;
-  const sub=k=>esc(($(`[data-p="subfolders.${k}"]`)?.value||S?.subfolders?.[k]||k).trim()||k), C='Collection', sep=SF?.kind==='windows'?'\\':'/';
-  const p=(...a)=>a.join(sep), mf=$('[data-p="movie_folders"]')?.value!=='false';
-  const rows=[['Downloading',p('Temp','Dune.Part.Two.2024.2160p.WEB-DL…')],
-    ['Arrives (movies, TV)',p(C,sub('incoming'),'Dune.Part.Two.2024.2160p.WEB-DL.mkv')],
-    ['Movie',mf?p(C,sub('movies'),'<b>Dune Part Two (2024)</b>','<b>Dune Part Two (2024).mkv</b>'):p(C,sub('movies'),'<b>Dune Part Two (2024).mkv</b>')],
-    ['  + subtitles',mf?p(C,sub('movies'),'Dune Part Two (2024)','<b>Dune Part Two (2024).en.srt</b>'):p(C,sub('movies'),'<b>Dune Part Two (2024).en.srt</b>')],
-    ['Episode',p(C,sub('tv'),'<b>Silo</b>','<b>Season 03</b>','<b>Silo S03E08 - The Book.mkv</b>')],
-    ['Music',p(C,sub('audio'),'Artist - Album (2024)')],
-    ['Extras',p(C,sub('xxx'),'<b>Studio - Title (2023)</b>')],
-    ['Drop here to rename',p(C,sub('unsorted'),'any.movie.or.episode.mkv')]];
-  el.innerHTML=rows.map(([w,x])=>`<div><span class="w">${w}</span>${x}</div>`).join('')}
-document.addEventListener('input',e=>{if(e.target.matches?.('[data-p^="subfolders."],[data-p="movie_folders"]'))samplePaths()});
-document.addEventListener('change',e=>{if(e.target.matches?.('[data-p="movie_folders"]'))samplePaths()});
 function renderKinds(){$('#kindrows').innerHTML=KINDS.map(([k,l])=>`<tr><td>${l}${renamed(k)?' <span class="tag">renamed</span>':''}</td><td><input data-p="categories.${k}"></td><td><input data-p="subfolders.${k}"></td></tr>`).join('')+
   `<tr><td>Incoming</td><td class="dim">—</td><td><input data-p="subfolders.incoming"></td></tr><tr><td>Unsorted</td><td class="dim">—</td><td><input data-p="subfolders.unsorted"></td></tr>`}
 async function loadHealthTable(){try{const d=await api('/api/indexer-health');
@@ -993,7 +979,7 @@ async function loadHealthTable(){try{const d=await api('/api/indexer-health');
     ||'<tr><td colspan="5" class="dim">No indexers yet.</td></tr>';
   const cf=d.indexers.filter(x=>x.cloudflare).map(x=>x.name);
   $('#ihcf').innerHTML=cf.length?`<div class="warn" style="font-size:12px;margin-top:6px">⚠ ${esc(cf.join(', '))}: blocked by Cloudflare. ${d.flaresolverr?'FlareSolverr is set up; if this continues, FlareSolverr may need an update (Apps → Check for updates).':d.managed?'Run the setup wizard again and tick <b>FlareSolverr</b> under Extras.':'Add FlareSolverr to Prowlarr (Settings → Indexers → Indexer proxies) and give these indexers its tag.'}</div>`:''}catch{}}
-async function loadSettings(){loadQbOpts();reorgPoll();S=await api('/api/settings');renderKinds();loadHealthTable();api('/api/health').then(h=>showFolders(h.folders,h.qbit?.msg)).catch(()=>{});$$('[data-p]').forEach(el=>{let v=getP(S,el.dataset.p);if(Array.isArray(v))v=v.join(', ');el.value=String(v??'')});renderIdx();pollHealth(true);samplePaths();loadStackFolders()}
+async function loadSettings(){loadQbOpts();reorgPoll();S=await api('/api/settings');renderKinds();loadHealthTable();api('/api/health').then(h=>showFolders(h.folders,h.qbit?.msg)).catch(()=>{});$$('[data-p]').forEach(el=>{let v=getP(S,el.dataset.p);if(Array.isArray(v))v=v.join(', ');el.value=String(v??'')});renderIdx();pollHealth(true);loadStackFolders()}
 function renderIdx(){$('#idxlist').innerHTML=S.indexers.map((x,i)=>`<div class="idxrow">
   <input value="${esc(x.name)}" placeholder="Name" oninput="S.indexers[${i}].name=this.value">
   <input value="${esc(x.url)}" placeholder="http://host:port/api" oninput="S.indexers[${i}].url=this.value">
@@ -1016,12 +1002,18 @@ $('#testqb').onclick=async()=>{await saveSettings(true);try{const d=await api('/
 /* your folders (through the updater) */
 let SF=null;
 async function loadStackFolders(){const box=$('#stackfld');if(!S?.stack?.managed){box.hidden=true;return}
-  setTimeout(samplePaths,0);
   box.hidden=false;$('#fld-help').textContent='Inside the apps, Collection is always /data/completed and Temp /data/temp - change the real folders above.';
   try{SF=await api('/api/stack/folders');$('#sf-config').textContent=SF.config||'—';
     for(const k of ['temp','completed']){if(document.activeElement!==$('#sf-'+k))$('#sf-'+k).value=SF[k]||''}
-    $('#sf-note').textContent=SF.kind==='windows'?'Use full paths like C:\\My Data\\Collection':SF.kind==='mac'?'Use folders under /Users/you or /Volumes/drive':'Use full paths like /volume1/Collection';
-    $('#sf-apply').disabled=false;samplePaths()}
+    const EX={windows:['Windows','C:\\My Data\\Docker\\Temp','D:\\Media\\Collection'],mac:['Mac','/Users/you/Scanarr/Temp','/Volumes/MyDrive/Collection'],
+      nas:['NAS / Linux','/volume2/scanarr/temp  (SSD)','/volume1/Collection  (HDD)']},me=SF.kind==='linux'?'nas':SF.kind;
+    $('#sf-temp').placeholder=(EX[me]||EX.nas)[1].replace(/\s+\(.*\)$/,'');$('#sf-completed').placeholder=(EX[me]||EX.nas)[2].replace(/\s+\(.*\)$/,'');
+    $('#sf-examples').innerHTML=`<div class="hd">Examples - full paths, as the device itself sees them:</div><div><span class="w"></span><span class="dim">Temp</span> · <span class="dim">Collection</span></div>`+
+      Object.entries(EX).map(([k,[l,t,c]])=>`<div class="${k===me?'me':''}"><span class="w">${l}</span>${esc(t)}  ·  ${esc(c)}${k===me?'<span class="tm">← this device</span>':''}</div>`).join('')+
+      (me==='mac'?`<div class="dim" style="margin-top:4px">Other places on a Mac must be added in Docker Desktop → Settings → Resources → File sharing.</div>`:'')+
+      (me==='windows'?`<div class="dim" style="margin-top:4px">Any drive works (C:, D:, an external disk) - not OneDrive or network drives.</div>`:'');
+    $('#sf-note').textContent='';
+    $('#sf-apply').disabled=false}
   catch(e){$('#sf-config').textContent='—';$('#sf-note').textContent=e.message;$('#sf-apply').disabled=true}}
 function sfMsg(k,r){const el=$('#sf-'+k+'-m');el.className='msg '+(r.status||'');el.textContent=(r.messages||[]).join(' ')}
 async function sfCheck(k){const v=$('#sf-'+k).value.trim();sfMsg(k,{status:'',messages:['Checking…']});
