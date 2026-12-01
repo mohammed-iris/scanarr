@@ -74,7 +74,7 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 ## Extras
 
 - **Extras:** adult downloads use the discreet name *Extras* everywhere: the folder, the qBittorrent category and the app's labels. Downloads saved in an old `XXX` folder are moved into it once.
-- **Readable names for Extras and Other:** format tags are dropped when a download finishes: `Studio.2023.Title.XXX.1080p.HEVC.x265-GRP` becomes `Studio - Title (2023)`, dates like `24.11.05` become `(2024-11-05)`. No database needed, every rename can be undone, and it can be turned off in Settings → Folders & Renaming.
+- **Readable names for Extras and Other:** format tags are dropped when a download finishes: `Studio.2023.Title.XXX.1080p.HEVC.x265-GRP` becomes `Studio - Title (2023)`, dates like `24.11.05` become `(2024-11-05)`. No database needed, every rename can be undone, and it can be turned off in Settings → Library → Organizing.
 - **Filters you can see:** active filters show as chips above the results (✕ removes one, *Reset* clears them), and the filters panel can be hidden with ☰ Filters.
 - **Language filter:** English, Malayalam, Tamil, Hindi, Telugu and more, read from the release name.
 - **Finished downloads stay listed** in Downloads with their new name, even after they're removed from qBittorrent. No seeding states or ratios, since nothing seeds. Your folders are under **Files**.
@@ -102,7 +102,7 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 - **Downloads:** pause, resume, recheck and remove (optionally with files). Ctrl- or Shift-click selects several, Ctrl+A selects all, `Del` removes.
 - **Needs review:** anything Scanarr isn't sure about. Fix the name and approve. Nothing is touched until you do.
 - **Renamed:** every rename, each with **Undo**.
-- **Re-organize library** (Settings → Folders & Renaming): gives files already in Movies and TV the current clean names, e.g. adds episode titles to older episodes. Preview first, then Apply; unsure files are left alone and every rename can be undone.
+- **Re-organize library** (Settings → Library → Organizing): gives files already in Movies and TV the current clean names, e.g. adds episode titles to older episodes. Preview first, then Apply; unsure files are left alone and every rename can be undone.
 - **Log:** blocked fakes, dead torrents, subtitle retries, errors.
 - **Status bar:** qBittorrent, Prowlarr, free space in Temp and Collection, OpenSubtitles quota, review count.
 

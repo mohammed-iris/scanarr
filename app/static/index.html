@@ -115,6 +115,9 @@ tr.sub td:first-child{padding-left:26px;color:#bdbdbd}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:6px;vertical-align:1px}.dot.off{background:none;box-shadow:inset 0 0 0 1px var(--dim)}
 .tag.q4k{color:#d3a6f5;border-color:#6d4f8a}.tag.q1080{color:#9ec5f5;border-color:#3f5b80}.tag.q720{color:#9fd9b0;border-color:#3f6e50}
 .bar{height:6px;background:#2e2e2e;border-radius:3px;position:relative;overflow:hidden}
+.paths{font:12px/1.9 var(--mono);background:var(--input);border:1px solid var(--line);border-radius:4px;padding:10px 12px;max-width:820px;overflow-x:auto;white-space:nowrap}
+.paths{margin-top:10px}.paths .w{color:var(--dim);font-family:var(--ui, inherit);display:inline-block;width:110px}.paths .hd{color:var(--dim);font-family:var(--ui, inherit);margin-bottom:2px}
+.paths .me{color:var(--bright)}.paths .tm{color:var(--ok);font-family:var(--ui, inherit);font-size:11px;margin-left:10px}
 .sfrow{margin-top:10px;max-width:760px}.sfrow label{display:block;font-size:12px;margin-bottom:3px}.row2{display:flex;gap:6px}.row2 input{flex:1}
 .msg.ok{color:var(--ok)}.msg.warn{color:#cca700}.msg.error{color:var(--bad)}.msg{font-size:12px;margin-top:3px}
 .bar>i{position:absolute;inset:0 auto 0 0;background:var(--acc);border-radius:3px}
@@ -332,7 +335,9 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
       <!-- FILES -->
       <div class="view" id="v-files">
         <div class="tabs"><div class="tab">Files</div></div>
-        <div class="toolbar"><span id="fcrumb"></span></div>
+        <div class="toolbar"><span id="fcrumb"></span><span class="grow"></span>
+          <button class="btn sec2 xs" id="frefresh" title="Look at the folders again now (wakes the HDD if it's asleep)">Refresh</button>
+          <button class="btn xs" id="forganize" title="Rename and file anything waiting: finished downloads and files dropped into Unsorted">Organize now</button></div>
         <div class="toolbar" style="padding-top:4px;padding-bottom:4px;min-height:28px"><code id="fhost" class="dim" style="font:12px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></code></div>
         <div class="grid"><table id="ftable"><colgroup><col><col style="width:90px"><col style="width:110px"></colgroup>
           <thead><tr><th>Name</th><th class="num">Size</th><th class="num">Modified</th></tr></thead><tbody></tbody></table></div>
@@ -409,12 +414,13 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
           <h2 id="s-qbopts">qBittorrent options <span style="font-size:13px;color:var(--dim)">· saved in qBittorrent</span></h2>
           <div id="qbopts"><div class="set dim">Loading from qBittorrent…</div></div>
 
-          <h2 id="s-library">Folders &amp; Renaming</h2>
+          <h2 id="s-library">Organizing</h2>
           <div class="set" id="stackfld" hidden><div class="t">Your folders <span>· on this computer or NAS</span></div>
             <div class="d">Change where downloads go: Scanarr checks the folder, then restarts the apps with it (about a minute, nothing to set in qBittorrent). Files already in the old folder stay there - move them yourself if you want them in the new one. Config (the apps' own settings) is changed with the setup wizard.</div>
             <div class="kv" style="max-width:760px"><div class="k">Config</div><div class="v" id="sf-config">—</div></div>
             <div class="sfrow"><label>Temp <span class="dim">· unfinished downloads, SSD</span></label><div class="row2"><input id="sf-temp" spellcheck="false"><button class="btn sec2 xs" onclick="sfCheck('temp')">Check</button></div><div class="msg" id="sf-temp-m"></div></div>
             <div class="sfrow"><label>Collection <span class="dim">· finished movies, TV and everything else, HDD</span></label><div class="row2"><input id="sf-completed" spellcheck="false"><button class="btn sec2 xs" onclick="sfCheck('completed')">Check</button></div><div class="msg" id="sf-completed-m"></div></div>
+            <div class="paths" id="sf-examples"></div>
             <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="btn" id="sf-apply" onclick="sfApply()">Use these folders</button><span class="dim" id="sf-note"></span></div>
             <div id="sf-job" style="margin-top:8px"></div></div>
           <div class="set"><div class="t">Folders <span>· as qBittorrent sees them</span></div>
@@ -903,6 +909,12 @@ async function subsFor(id,lang){const langs=(S?.subtitle_languages||['en']);lang
 async function pickSub(id,lang,fid){try{await api(`/api/renames/${id}/subs`,{method:'POST',body:JSON.stringify({lang,file_id:fid})});$('#pmodal').hidden=true;toast('Subtitle replaced','ok');loadRen()}catch(e){toast(e.message,'bad')}}
 async function undoRen(id){if(!await confirmBox('Undo rename?','The file gets its original name and location back (subtitles too).','Undo'))return;
   try{await api(`/api/renames/${id}/undo`,{method:'POST'});toast('Restored original name','ok');loadRen()}catch(e){toast(e.message,'bad')}}
+$('#frefresh').onclick=async()=>{const b=$('#frefresh');b.disabled=true;
+  try{const d=await api('/api/folders/refresh',{method:'POST'});FO.list=d.folders;FO.ts=d.ts;FO.items={};await loadFiles();toast('Up to date','ok')}
+  catch(e){toast(e.message,'bad')}finally{b.disabled=false}};
+$('#forganize').onclick=async()=>{const b=$('#forganize');b.disabled=true;
+  try{await api('/api/process',{method:'POST'});toast('Organizing… new names show up in Activity → Renamed')}catch(e){toast(e.message,'bad')}
+  setTimeout(async()=>{b.disabled=false;try{const d=await api('/api/folders/refresh',{method:'POST'});FO.list=d.folders;FO.ts=d.ts;FO.items={}}catch{}loadFiles();pollHealth(true)},6000)};
 $('#procnow').onclick=async()=>{await api('/api/process',{method:'POST'});toast('Checking…');setTimeout(()=>{loadRen();pollHealth(true)},4000)};
 
 /* ---------- watchlist ---------- */
@@ -993,7 +1005,14 @@ async function loadStackFolders(){const box=$('#stackfld');if(!S?.stack?.managed
   box.hidden=false;$('#fld-help').textContent='Inside the apps, Collection is always /data/completed and Temp /data/temp - change the real folders above.';
   try{SF=await api('/api/stack/folders');$('#sf-config').textContent=SF.config||'—';
     for(const k of ['temp','completed']){if(document.activeElement!==$('#sf-'+k))$('#sf-'+k).value=SF[k]||''}
-    $('#sf-note').textContent=SF.kind==='windows'?'Use full paths like C:\\My Data\\Collection':SF.kind==='mac'?'Use folders under /Users/you or /Volumes/drive':'Use full paths like /volume1/Collection';
+    const EX={windows:['Windows','C:\\My Data\\Docker\\Temp','D:\\Media\\Collection'],mac:['Mac','/Users/you/Scanarr/Temp','/Volumes/MyDrive/Collection'],
+      nas:['NAS / Linux','/volume2/scanarr/temp  (SSD)','/volume1/Collection  (HDD)']},me=SF.kind==='linux'?'nas':SF.kind;
+    $('#sf-temp').placeholder=(EX[me]||EX.nas)[1].replace(/\s+\(.*\)$/,'');$('#sf-completed').placeholder=(EX[me]||EX.nas)[2].replace(/\s+\(.*\)$/,'');
+    $('#sf-examples').innerHTML=`<div class="hd">Examples - full paths, as the device itself sees them:</div><div><span class="w"></span><span class="dim">Temp</span> · <span class="dim">Collection</span></div>`+
+      Object.entries(EX).map(([k,[l,t,c]])=>`<div class="${k===me?'me':''}"><span class="w">${l}</span>${esc(t)}  ·  ${esc(c)}${k===me?'<span class="tm">← this device</span>':''}</div>`).join('')+
+      (me==='mac'?`<div class="dim" style="margin-top:4px">Other places on a Mac must be added in Docker Desktop → Settings → Resources → File sharing.</div>`:'')+
+      (me==='windows'?`<div class="dim" style="margin-top:4px">Any drive works (C:, D:, an external disk) - not OneDrive or network drives.</div>`:'');
+    $('#sf-note').textContent='';
     $('#sf-apply').disabled=false}
   catch(e){$('#sf-config').textContent='—';$('#sf-note').textContent=e.message;$('#sf-apply').disabled=true}}
 function sfMsg(k,r){const el=$('#sf-'+k+'-m');el.className='msg '+(r.status||'');el.textContent=(r.messages||[]).join(' ')}

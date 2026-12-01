@@ -146,6 +146,9 @@ def run_update(tag):
             raise RuntimeError("the new version didn't come up healthy" + (f": {(err or out)[-300:]}" if code else ""))
         _step("Switch over", "ok", f"now on {tag}")
         JOB.update(ok=True)
+        # last: the updater itself (after a pause, so Scanarr can still read this result)
+        if refresh_self(delay=20):
+            _step("Update the updater", "ok", "it restarts itself in a moment")
     except Exception as e:
         for s in JOB["steps"]:
             if s["status"] == "run":
@@ -287,7 +290,43 @@ def folders_set(body: dict = Body(...), x_token: str = Header(None)):
 
 @app.get("/ping")
 def ping():
-    return {"ok": True}
+    return {"ok": True, "version": __version__}
+
+
+# ---------------------------------------------------------------- the updater updates itself
+def refresh_self(delay=3):
+    """Recreate the updater with the image in the compose file. A process can't replace its own container,
+    so a short-lived helper container does it a few seconds later. Returns True when the helper started."""
+    cid = os.environ.get("HOSTNAME", "")
+    code, out, _ = docker("inspect", cid, "--format", '{{range .Mounts}}{{if eq .Destination "/stack"}}{{.Source}}{{end}}{{end}}', timeout=20)
+    src = out.strip()
+    try:
+        text = open(COMPOSE, encoding="utf-8").read()
+    except OSError:
+        return False
+    tag = current_versions(text).get("scanarr")
+    if code or not src or not tag:
+        log.warning("updater self-refresh skipped (stack folder %r, version %r)", src, tag)
+        return False
+    if tag == __version__:
+        return False                     # already the version the compose file asks for
+    docker("rm", "-f", "scanarr-updater-refresh", timeout=30)
+    code, out, err = docker("run", "-d", "--rm", "--name", "scanarr-updater-refresh",
+                            "-v", "/var/run/docker.sock:/var/run/docker.sock", "-v", f"{src}:/stack",
+                            "--entrypoint", "sh", f"{stack.IMAGE}:{tag}", "-c",
+                            f"sleep {int(delay)}; docker compose -p {PROJECT} -f /stack/compose.yml up -d --no-deps updater",
+                            timeout=120)
+    if code:
+        log.warning("updater self-refresh failed: %s", (err or out)[-300:])
+    return code == 0
+
+
+@app.post("/refresh")
+def refresh(x_token: str = Header(None)):
+    _auth(x_token)
+    if JOB["running"]:
+        raise HTTPException(409, "the updater is busy")
+    return {"ok": True, "started": refresh_self()}
 
 
 @app.get("/status")

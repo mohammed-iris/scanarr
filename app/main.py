@@ -76,8 +76,17 @@ async def lifespan(_app):
     auth.ensure(announce=True)
     _loop["loop"] = asyncio.get_running_loop()
     task = asyncio.create_task(_worker())
+    sync = asyncio.create_task(_sync_updater())
     yield
     task.cancel()
+    sync.cancel()
+
+
+async def _sync_updater():
+    """A minute after start: bring the updater to this version if it's behind (it restarts itself)."""
+    await asyncio.sleep(60)
+    from . import updates
+    await asyncio.to_thread(updates.sync_updater)
 
 
 app = FastAPI(title="Scanarr", lifespan=lifespan)
@@ -527,6 +536,20 @@ def finished_downloads(cfg, live_names, days=30, limit=300):
         if len(out) >= limit:
             break
     return out
+
+
+@app.post("/api/folders/refresh")
+def folders_refresh():
+    """Count Collection's folders again now (reads the disk - you asked for it)."""
+    cfg = config.load()
+    try:
+        folders.attach(cfg)
+        processor.folder_index(cfg)
+    except QBitError as e:
+        raise HTTPException(502, f"qBittorrent: {e}")
+    except OSError as e:
+        raise HTTPException(500, f"couldn't read Collection: {e}")
+    return folders_view()
 
 
 @app.get("/api/folders")
