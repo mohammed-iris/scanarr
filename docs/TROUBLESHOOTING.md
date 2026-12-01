@@ -47,13 +47,16 @@ It's printed in the log of the `scanarr` container at every start. Or start the 
 Look under **Needs review**: Scanarr parks anything it isn't sure about there. Fix the name and approve. Adding a free TMDb key (Settings → Connections) makes matching much better.
 
 **I pressed Undo and now the file is stuck in `Incoming`**
-Undo puts the file back exactly as it was, and nothing renames `Incoming` on its own once the torrent is gone. Move the file into **`Collection/Unsorted`** and press **Check now**: Scanarr renames it and files it again.
+Undo puts the file back exactly as it was, and nothing renames `Incoming` on its own once the torrent is gone. Move the file into **`Collection/Unsorted`** and press **Organize now** (Files): Scanarr renames it and files it again.
 
 **I copied a file into Movies/ or TV/ and nothing happened**
-Movies and TV are your finished library, and Scanarr never scans them by itself (so the HDD can sleep). Either drop the file into **Unsorted** and press **Check now**, or use Settings → Folders & Renaming → **Re-organize library** (Preview, then Apply).
+Movies and TV are your finished library, and Scanarr never scans them by itself (so the HDD can sleep). Either drop the file into **Unsorted** and press **Organize now** (Files), or use Settings → Library → Organizing → **Re-organize library** (Preview, then Apply).
+
+**Settings → Your folders says "The updater is from an older Scanarr"**
+Updaters before 1.4.1 don't update themselves. Run once in a terminal: `docker compose -p scanarr -f "<your Config folder>/stack/compose.yml" up -d updater` (on Windows e.g. `"C:\My Data\Docker\Config\stack\compose.yml"`), or start the setup wizard and choose Repair. From 1.4.1 on, the updater keeps itself up to date.
 
 **Files dropped into Unsorted aren't picked up**
-On Windows, Mac and network folders Docker doesn't pass on file-change events, so Scanarr notices Unsorted when a download finishes, at the daily housekeeping time, or when you press **Check now**. On a NAS with local disks it notices right away.
+On Windows, Mac and network folders Docker doesn't pass on file-change events, so Scanarr notices Unsorted when a download finishes, at the daily housekeeping time, or when you press **Organize now** (Files). On a NAS with local disks it notices right away.
 
 **Downloads are slow, or the status bar says "Not reachable from outside"**
 Forward the torrent port shown under Apps (TCP and UDP) on your router to the machine running Scanarr. Downloads still work without it, just slower.

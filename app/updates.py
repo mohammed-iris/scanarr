@@ -87,6 +87,8 @@ def _agent(method, path, **kw):
         raise RuntimeError("Updates from Scanarr are off. Run the setup wizard again (Update), or turn on "
                            "'Allow updates from Scanarr' there.")
     r = httpx.request(method, AGENT_URL.rstrip("/") + path, headers={"X-Token": AGENT_TOKEN}, timeout=20, **kw)
+    if r.status_code == 404:
+        raise RuntimeError(OLD_UPDATER)
     if r.status_code >= 400:
         try:
             msg = r.json().get("detail")
@@ -94,6 +96,30 @@ def _agent(method, path, **kw):
             msg = r.text[:200]
         raise RuntimeError(f"updater: {msg}")
     return r.json()
+
+
+OLD_UPDATER = ("The updater is from an older Scanarr and doesn't know this yet. It catches up by itself after the "
+               "next update. To do it now, run once in a terminal: docker compose -p scanarr -f "
+               "\"<your Config folder>/stack/compose.yml\" up -d updater  - or use the setup wizard's Repair.")
+
+
+def sync_updater():
+    """Keep the updater on Scanarr's version: ask it to refresh itself when it's behind. Updaters before
+    1.4.1 can't do that (no /refresh) - they catch up with the next update or a wizard Repair."""
+    if not (AGENT_URL and AGENT_TOKEN):
+        return "off"
+    try:
+        v = httpx.get(AGENT_URL.rstrip("/") + "/ping", timeout=10).json().get("version")
+        if v == __version__:
+            return "same"
+        r = httpx.post(AGENT_URL.rstrip("/") + "/refresh", headers={"X-Token": AGENT_TOKEN}, timeout=30)
+        if r.status_code == 404:
+            log.info("updater is %s (Scanarr %s) and too old to refresh itself: run the wizard's Repair once", v or "older", __version__)
+            return "old"
+        return "refreshing" if r.status_code < 400 and r.json().get("started") else "skipped"
+    except (httpx.HTTPError, ValueError) as e:
+        log.info("updater check: %s", e)
+        return "unreachable"
 
 
 def start(version):

@@ -5,9 +5,22 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-01
+
+### Added
+- **Files → Refresh** (count the folders again now) and **Files → Organize now** (rename and file anything waiting: finished downloads and Unsorted).
+- **Where files end up:** example paths in Settings → Library, following your folder names as you type.
+
+### Changed
+- "Folders & Renaming" is now called **Organizing**.
+
+### Fixed
+- **The updater now updates itself** after each update (and catches up a minute after Scanarr starts if it's behind). Before, it stayed on the version it was installed with, so new features such as *Your folders* answered "updater: Not Found". Updaters from 1.4.0 and older need one `docker compose ... up -d updater` or a wizard Repair; the message now says so.
+
 ## [1.4.0] - 2026-12-01
 
 ### Added
+- Rail: **Activity** (Needs review · Renamed · Log) and **Settings** (Settings · Apps) as grouped buttons with tabs, at the bottom.
 - **Double-click setup checks your computer first** (Windows version, memory, virtualization, WSL, Docker, internet, ports, free space) and **offers to install Docker** when it's missing: WSL 2 + Docker Desktop on Windows, Docker Desktop on a Mac, Docker Engine on Linux. One administrator prompt; Windows may need a restart, then double-click again.
 - **Settings → Library → Your folders:** move Temp or Collection to another folder or disk without the setup wizard. Scanarr checks the folder, restarts the apps with it and rolls back if anything fails.
 - "Completed" is now called **Collection**. New installs create a `Collection` folder; existing installs keep their folder as it is.
@@ -20,6 +33,7 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 - The Docker image describes itself (title, description, license, links) on its GitHub package page.
 
 ### Fixed
+- The status bar showed "0 need review" when nothing was waiting.
 - Security: indexer page links can only be web links; folder names in Settings must be one folder name; setup paths can't use `..`.
 - A `|` in the username broke the session right after signing in.
 - History cleanup no longer brings back dismissed Unsorted files.
@@ -76,7 +90,8 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 First release: search every Prowlarr indexer in one place, send to qBittorrent, clean names and subtitles for movies and TV, no seeding, and a setup wizard for Scanarr + qBittorrent + Prowlarr.
 
-[Unreleased]: https://github.com/mohammed-iris/scanarr/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/mohammed-iris/scanarr/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/mohammed-iris/scanarr/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/mohammed-iris/scanarr/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/mohammed-iris/scanarr/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/mohammed-iris/scanarr/compare/v1.2.0...v1.3.0
