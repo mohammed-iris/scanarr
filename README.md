@@ -1,5 +1,9 @@
 # Scanarr
 
+[![tests](https://github.com/mohammed-iris/scanarr/actions/workflows/ci.yml/badge.svg)](https://github.com/mohammed-iris/scanarr/actions/workflows/ci.yml)
+[![latest release](https://img.shields.io/github/v/release/mohammed-iris/scanarr)](https://github.com/mohammed-iris/scanarr/releases/latest)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 One search box for every indexer in Prowlarr: movies, TV, music, software, books, anything. Press **Download**, and Scanarr sends the torrent to qBittorrent and files the result in the right place.
 
 - **Movies and TV** get subtitles and a clean name, with no artwork or metadata files:
@@ -31,6 +35,8 @@ Completed/                    <- finished files (HDD); Scanarr renames them here
 ```
 
 Renaming is a move inside Completed, so it's instant, and only one copy exists.
+
+**Help:** [Install guide](INSTALL.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [What's new](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ## Keeping the HDD asleep
 
@@ -64,7 +70,7 @@ Keep the Config folder on the **SSD** (the wizard recommends it). If you use Jel
 - **In library:** results you already have are marked (from the index on the SSD, so the HDD stays asleep), and can be hidden.
 - **Grouped versions:** all releases of the same title fold into one row, best first; `▸ 9 more` opens the rest. Turn it off under Results.
 - **Presets:** save a set of filters (e.g. "Movies 1080p, under 5 GB") and apply it with one click. Stored in settings, so the phone and the laptop share them.
-- **Files:** browse Completed. Category folders and what's in them come from the index (no HDD wake-up); deeper folders are read when you open them. **Copy path** gives the folder as your computer sees it (set *Path on your computer* in Settings → Library, e.g. `\\UGREEN-NAS\Media`) to paste into File Explorer.
+- **Files:** browse Completed. Category folders and what's in them come from the index (no HDD wake-up); deeper folders are read when you open them. The path is shown as your computer sees it if you set *Path on your computer* in Settings → Library (e.g. `\\UGREEN-NAS\Media`).
 - **"Ready" on your phone:** with ntfy set up, you get *Ready: Inception (2010) · subs EN* when a download is renamed and on disk. Never for Extras. Settings → Notifications.
 - **Settings in tabs:** Connections, Library, Automation, Notifications, System. Explanations hide behind a small ⓘ.
 - **Downloads:** progress bars only while downloading; finished ones just say *On disk*.
@@ -138,6 +144,8 @@ keytool -genkeypair -keystore scanarr.jks -alias scanarr -keyalg RSA -keysize 20
 `ANDROID_KEYSTORE_B64` = output of `base64 -w0 scanarr.jks`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` = `scanarr`, and `ANDROID_KEY_PASSWORD` (if different). Keep `scanarr.jks` safe: a lost key means uninstalling the app to update it. Without the secrets, the APK is signed with a throwaway key.
 
 ## Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the details.
 
 ```
 pip install -r requirements.txt pytest

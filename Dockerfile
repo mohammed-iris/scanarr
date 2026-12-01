@@ -5,6 +5,12 @@ ARG DOCKER_CLI_IMAGE=docker:29-cli
 FROM ${DOCKER_CLI_IMAGE} AS dockercli
 
 FROM python:3.12-slim
+LABEL org.opencontainers.image.title="Scanarr" \
+      org.opencontainers.image.description="One place to search torrents, send them to qBittorrent, then get clean names and subtitles. Setup wizard included." \
+      org.opencontainers.image.url="https://github.com/mohammed-iris/scanarr" \
+      org.opencontainers.image.source="https://github.com/mohammed-iris/scanarr" \
+      org.opencontainers.image.documentation="https://github.com/mohammed-iris/scanarr/blob/main/INSTALL.md" \
+      org.opencontainers.image.licenses="MIT"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 CONFIG_DIR=/config SCANARR_PORT=9797 HOME=/tmp
 WORKDIR /opt/scanarr
 # Docker CLI + compose plugin: only used by the setup wizard (and only if you give it the Docker socket)

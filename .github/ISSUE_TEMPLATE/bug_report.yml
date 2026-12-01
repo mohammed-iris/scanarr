@@ -1,0 +1,72 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please check [Troubleshooting](https://github.com/mohammed-iris/scanarr/blob/main/docs/TROUBLESHOOTING.md) first - many common problems have a quick fix there.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: "I pressed Download on ... and expected ..., but ..."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See ...
+  - type: input
+    id: version
+    attributes:
+      label: Scanarr version
+      description: Shown in the status bar and under Apps → About
+      placeholder: "1.3.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options:
+        - Windows (Docker Desktop)
+        - Mac (Docker Desktop / OrbStack)
+        - UGREEN NAS
+        - Synology NAS
+        - Other NAS
+        - Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Part of Scanarr
+      multiple: true
+      options:
+        - Setup wizard
+        - Search
+        - Downloads / qBittorrent
+        - Renaming / Needs review
+        - Subtitles
+        - Files / library
+        - Updates
+        - Android app
+        - Other
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: |
+        `docker logs scanarr` (or `scanarr-setup` for the wizard), or Containers → scanarr → Logs in your Docker app.
+        **Remove passwords and API keys before pasting.**
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or anything else
