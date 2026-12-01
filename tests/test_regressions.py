@@ -434,3 +434,26 @@ def test_qbit_gateway_sends_bodies_with_content_length(monkeypatch):
     assert r.status_code == 200
     assert seen["path"] == "/api/v2/app/setPreferences" and seen["chunked"] is None
     assert seen["length"] == str(len(body)) and seen["body"] == body.encode()
+
+
+def test_history_cleanup_keeps_pending_reviews_and_undo(tmp_path, monkeypatch):
+    import time
+    from app import activity, config, processor
+    monkeypatch.setattr(config, "CONFIG_DIR", str(tmp_path))
+    activity._gen[0] += 1
+    now = time.time()
+    old = now - 400 * 86400
+    activity.log("new", "renamed")
+    activity._q("INSERT INTO activity(ts, torrent, status, target, message) VALUES(?,?,?,?,?)", (old, "old", "renamed", "", ""))
+    activity._q("INSERT INTO reviews(ts, label, hash, kind, reason, items, status) VALUES(?,?,?,?,?,?,?)", (old, "a", "", "tv", "", "[]", "pending"))
+    activity._q("INSERT INTO reviews(ts, label, hash, kind, reason, items, status) VALUES(?,?,?,?,?,?,?)", (old, "b", "", "tv", "", "[]", "done"))
+    activity._q("INSERT INTO renames(ts, label, src, dst, subs) VALUES(?,?,?,?,?)", (old, "x", "/a", "/b", "[]"))
+    assert activity.prune(365, 0, now=now) == 2                     # old log line + finished review
+    assert [r["torrent"] for r in activity.recent()] == ["new"]
+    assert len(activity._q("SELECT * FROM reviews")) == 1          # pending review kept
+    assert len(activity.renames()) == 1                            # Undo history kept (0 = forever)
+    assert activity.prune(1, 0, now=now) == 0                       # the Log always keeps 30 days
+    assert activity.prune(0, 30, now=now) == 1                      # renames limit only when you set one
+    processor._tidy["day"] = None
+    assert processor.tidy_history({"log_keep_days": 365}) == 0 and processor.tidy_history({}) == 0   # once a day
+    activity._gen[0] += 1

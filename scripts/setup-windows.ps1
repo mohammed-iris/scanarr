@@ -93,18 +93,23 @@ for ($i = 0; $i -lt 30; $i++) {
 }
 if (-not $up) { Fail "The wizard didn't answer at $url. See: docker logs scanarr-setup" }
 
-# The wizard makes a new random login every time it starts and prints it in its log
+# The wizard makes a new secret link every time it starts and prints it in its log: open it, nothing to type
+$keyLine = (docker logs scanarr-setup 2>&1 | Select-String "SETUP KEY:" | Select-Object -Last 1)
 $login = (docker logs scanarr-setup 2>&1 | Select-String "SETUP LOGIN" | Select-Object -Last 1)
-if ($login -and $login.Line -match "user:\s*(\S+)\s+password:\s*(\S+)") {
+if ($keyLine -and $keyLine.Line -match "SETUP KEY:\s*(\S+)") {
+    $url = "$url/?key=$($Matches[1])"
+    Say "`nOpening the wizard - the link signs you in (it's also in: docker logs scanarr-setup)." Cyan
+} elseif ($login -and $login.Line -match "user:\s*(\S+)\s+password:\s*(\S+)") {
+    # wizards before 1.3.2 used a user and password
     $wizUser, $wizPass = $Matches[1], $Matches[2]
     Say "`nSetup wizard login (asked by your browser):" Cyan
     Say "   user:     $wizUser" White
     Say "   password: $wizPass" White
     try { Set-Clipboard -Value $wizPass; Say "   (password copied to the clipboard)" DarkGray } catch {}
 } else {
-    Say "`nThe wizard's login is in its log: docker logs scanarr-setup" Yellow
+    Say "`nThe wizard's sign-in link is in its log: docker logs scanarr-setup" Yellow
 }
 
 Start-Process $url
-Say "`nDone. The wizard is open at $url - your folders are already filled in." Green
+Say "`nDone. The wizard is open in your browser - your folders are already filled in." Green
 Say "Finish the steps there. Afterwards Scanarr is at http://localhost:9797`n"

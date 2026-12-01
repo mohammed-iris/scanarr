@@ -1024,6 +1024,23 @@ def housekeeping_due(cfg, now=None):
     return True
 
 
+_tidy = {"day": None}
+
+
+def tidy_history(cfg, now=None):
+    """Once a day: delete Log entries (and old Renamed history, if you chose a limit). The database is in
+    Config (SSD), so this never touches the HDD."""
+    t = now if now is not None else time.localtime()
+    today = time.strftime("%Y-%m-%d", t)
+    if _tidy["day"] == today:
+        return 0
+    _tidy["day"] = today
+    n = activity.prune(cfg.get("log_keep_days", 365), cfg.get("renames_keep_days", 0))
+    if n:
+        log.info("history: removed %d old entries", n)
+    return n
+
+
 def run_once(cfg, manual=False):
     """One cycle. The HDD is only touched when it must be:
     - a download finished (qBit has just woken the HDD to move it there), or
@@ -1036,6 +1053,10 @@ def run_once(cfg, manual=False):
 def _run_once(cfg, manual):
     osub, tmdb = make_clients(cfg)
     done = 0
+    try:
+        tidy_history(cfg)
+    except Exception as e:
+        log.warning("history cleanup: %s", e)
     try:
         qb = QBit.from_cfg(cfg["qbit"])
         try:

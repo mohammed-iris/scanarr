@@ -16,11 +16,7 @@ One search box for every indexer in Prowlarr: movies, TV, music, software, books
 
 Install Docker, start the setup wizard, answer its questions. That's it. Same steps on Windows, Mac, Linux and a UGREEN NAS: **[INSTALL.md](INSTALL.md)**.
 
-**Windows in one line** (PowerShell): asks for a parent folder, creates Config/Temp/Completed in it, pulls the newest Scanarr and opens the wizard with your folders filled in.
-
-```
-irm https://raw.githubusercontent.com/mohammed-iris/scanarr/main/scripts/setup-windows.ps1 | iex
-```
+**Double-click setup** for Windows, Mac and Linux: download it from the [latest release](https://github.com/mohammed-iris/scanarr/releases/latest). It asks for a parent folder, creates Config/Temp/Completed in it, pulls the newest Scanarr and opens the wizard, signed in, with your folders filled in. On a NAS, paste one compose file into its Docker app ([INSTALL.md](INSTALL.md)).
 
 The wizard sets up Scanarr, qBittorrent and Prowlarr connected to each other, with:
 one login for all three, qBittorrent's and Prowlarr's pages opened through Scanarr (no ports of their own), folders set, low upload while downloading and no seeding afterwards, your indexers added.

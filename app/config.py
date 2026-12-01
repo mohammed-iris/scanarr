@@ -48,6 +48,8 @@ DEFAULTS = {
     "search_presets": [],      # saved filter sets: [{"name": "Movies 1080p", "filters": {...}}]
     "watch_hours": 12,         # how often saved searches (watchlist) are re-checked
     "subtitle_retry_days": 7,
+    "log_keep_days": 365,      # Log entries older than this are deleted (min 30; 0 = keep forever)
+    "renames_keep_days": 0,    # Renamed history (what Undo uses); 0 = keep forever
     "auto_remove": True,       # remove finished torrents from qBit (no seeding)
     "min_free_gb": 2,          # refuse downloads that would leave less than this free
     "disk_guard_gb": 10,       # pause downloads when Temp or Completed has less than this free (0 = off)

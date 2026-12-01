@@ -146,6 +146,7 @@ welcome(){
     <li>Where to keep unfinished downloads (fast disk / SSD), finished files (big disk) and app settings</li>
     <li>A username and password - one login for all three apps (or let the wizard generate one)</li>
     <li>Optional: a free TMDb key (better names) and OpenSubtitles account (subtitles) - can be added later</li></ul></div>
+  ${ENV.idle_minutes?`<p class="rec">For safety this setup page removes itself after ${ENV.idle_minutes} minutes without use${ENV.auto_stop_minutes?`, and ${ENV.auto_stop_minutes} minute${ENV.auto_stop_minutes===1?'':'s'} after a successful install`:''}. Start it again any time.</p>`:''}
   ${devicePicker()}`;
   if(ex){$('#next').textContent='Fresh install instead';}
 },

@@ -62,28 +62,70 @@ docker run --rm hello-world
 
 Pick the one that matches your machine.
 
-**Windows (easiest)** - open PowerShell and paste this one line. It asks you for a parent folder (e.g. `C:\My Data\Docker`), creates `Config`, `Temp` and `Completed` in it, offers to remove an old install, downloads the newest Scanarr and opens the wizard with your folders already filled in:
+### Windows, Mac or Linux: double-click
+
+Download the file for your computer from the **[latest release](https://github.com/mohammed-iris/scanarr/releases/latest)** and double-click it. It checks that Docker is running, asks for a parent folder (Config, Temp and Completed are created inside it), offers to remove an old install, downloads the newest Scanarr and **opens the wizard in your browser, already signed in**, with your folders filled in. No administrator rights needed.
+
+| Computer | File | The first time |
+|---|---|---|
+| Windows | `Scanarr-Setup-Windows.bat` | If you see "Windows protected your PC": **More info → Run anyway**. |
+| Mac | `Scanarr-Setup-Mac.zip`: unzip, then double-click `Scanarr Setup.command` | If macOS says it's from an unidentified developer: **right-click → Open → Open**. |
+| Linux | `scanarr-setup.sh` | Run `bash scanarr-setup.sh` in a terminal (asks for `sudo` only if your user isn't in the `docker` group). |
+
+Prefer one line in a terminal? It does exactly the same:
 
 ```
+# Windows (PowerShell)
 irm https://raw.githubusercontent.com/mohammed-iris/scanarr/main/scripts/setup-windows.ps1 | iex
+
+# Mac / Linux (Terminal)
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/mohammed-iris/scanarr/main/scripts/setup-unix.sh)"
 ```
 
-**Mac** - open Terminal and paste this (also works on Windows in PowerShell, if you'd rather not use the script):
+<details><summary>By hand, with plain Docker</summary>
 
 ```
 docker run -d --name scanarr-setup -p 9700:9700 --user 0:0 -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/mohammed-iris/scanarr setup
 ```
 
-**Linux** - the same command in a terminal (add `sudo` if your user isn't in the `docker` group).
+Then open the sign-in link from its log (below). On Linux add `sudo` if your user isn't in the `docker` group.
+</details>
+
+### NAS
 
 **UGREEN NAS (or any NAS with a Docker web UI)**
 
 1. Open **Docker → Project → Create**. Name it `scanarr-setup`.
 2. Paste the contents of [`docker-compose.yml`](docker-compose.yml) from this repository and **Deploy**.
 
-Then open **`http://<that-machine>:9700`** in a browser (for example `http://localhost:9700` on the laptop, or `http://192.168.1.50:9700` for the NAS).
+### Open the wizard: the sign-in link is in its log
 
-**Wizard login:** the wizard can create and remove containers, so it asks for a login. A new random user and password are made every time it starts and printed in its log: on the NAS, **Docker → Containers → scanarr-setup → Logs** (look for `SETUP LOGIN`); on a computer, `docker logs scanarr-setup`. The Windows one-line setup shows it for you and copies the password. After a successful install the wizard removes itself after 10 minutes (or right away with its button); Scanarr keeps running.
+The wizard can create and remove containers, so it's protected by a **secret link that's new every time it starts**. Opening the link signs you in; there's nothing to type. (The double-click setup and the one-line commands open it for you.)
+
+Find it in the wizard's log, in the box that starts with *open this link to sign in*:
+
+| Where the wizard runs | Where to see its log |
+|---|---|
+| UGREEN NAS | Docker app → **Container** → `scanarr-setup` → **Log** |
+| Synology NAS | Container Manager → **Container** → `scanarr-setup` → **Log** |
+| Windows or Mac (Docker Desktop) | Docker Desktop → **Containers** → `scanarr-setup` → **Logs** tab |
+| Any terminal | `docker logs scanarr-setup` |
+
+It looks like this:
+
+```
+  Scanarr setup wizard - open this link to sign in (new every time it starts):
+
+    http://<this-machine>:9700/?key=Xk3v...
+
+  SETUP KEY: Xk3v...
+```
+
+Replace `<this-machine>` with the machine's address: `localhost` on the same computer, or the NAS's IP such as `192.168.1.50`. Opened `http://<this-machine>:9700` without the link? The page asks for the **SETUP KEY**: copy it from the same box. The key changes every time the wizard starts, so always take the newest one.
+
+Rather use a login you choose? Add `SETUP_USERNAME` and `SETUP_PASSWORD` (10+ characters) under `environment:` in the wizard's compose file, or `-e SETUP_USERNAME=... -e SETUP_PASSWORD=...` to the `docker run` command. The link keeps working too.
+
+**The wizard never stays around:** it removes itself 2 minutes after a successful install (or right away with its button), and after 60 minutes without use if no install was finished. Scanarr keeps running; start the wizard again whenever you need it.
 
 > If your NAS's Docker UI won't let a container use `/var/run/docker.sock`, the wizard still works: at the end it hands you one compose file to paste into **Project → Create** yourself.
 
@@ -111,6 +153,7 @@ For best download speed, forward the torrent port (shown under Apps) on your rou
 ## Later
 
 - **Updates:** from inside Scanarr. Apps → **Update now** appears when a new version is out (if you allowed updates in the wizard, which is the default). Your settings are backed up first, and if the new version doesn't start, the old one comes back by itself.
+- **Logs stay small:** each container keeps at most 3 × 10 MB of Docker logs, and Scanarr's own Log keeps a year (Settings → Safety & Cleanup, *Keep the Log*). Installs from before 1.3.2 get the Docker limit with their next update.
 - **Most settings** (API keys, indexers, renaming, subtitles, schedule, login) are in Scanarr → Settings.
 - **Different folders or ports, repair, a fresh setup or uninstall:** start the wizard again (step 1). It finds your installation and offers those options. Uninstall never deletes your Completed folder.
 - **Forgot the password:** it's printed at every start in the log of the `scanarr` container (Docker Desktop on Windows or Mac: Containers → scanarr → Logs; UGREEN: Docker → Container → scanarr → Log). You can also run the wizard → *Change settings* and set a new one.
