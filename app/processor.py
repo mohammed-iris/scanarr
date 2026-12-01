@@ -934,6 +934,17 @@ def awake_housekeeping(osub, tmdb, cfg):
     return done
 
 
+def refresh_index(cfg=None):
+    """After a rename: update the Files overview (the HDD is awake anyway). Never raises."""
+    try:
+        cfg = folders.attach(dict(cfg or config.load())) if not (cfg or {}).get("folders") else cfg
+        folder_index(cfg)
+        return True
+    except Exception as e:
+        log.info("folder index after rename: %s", e)
+        return False
+
+
 # ---------------------------------------------------------------- disk-full guard
 DISKFULL_TAG = "scanarr-diskfull"
 ACTIVE_DL = {"downloading", "stalledDL", "metaDL", "forcedDL", "queuedDL", "checkingDL", "allocating", "forcedMetaDL"}
@@ -1084,10 +1095,12 @@ def _run_once(cfg, manual):
                 done += unsorted_pass(osub, tmdb, cfg)
             mode = cfg.get("housekeeping", "awake")
             if manual or (mode != "off" and (done > 0 or _more["unsorted"])):
-                done += awake_housekeeping(osub, tmdb, cfg)        # HDD is awake right now anyway
+                done += awake_housekeeping(osub, tmdb, cfg)        # HDD is awake right now anyway (updates Files too)
             elif mode == "daily" and housekeeping_due(cfg):
                 done += awake_housekeeping(osub, tmdb, cfg)
                 _housekeeping["day"] = time.strftime("%Y-%m-%d")
+            elif done > 0:
+                refresh_index(cfg)                                 # housekeeping off: still keep Files current
         finally:
             qb.close()
     finally:

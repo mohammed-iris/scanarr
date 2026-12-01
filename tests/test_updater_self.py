@@ -128,3 +128,45 @@ def test_files_refresh_recounts_the_folders(tmp_path, monkeypatch):
     assert processor is not None
     config._cache.update(mtime=None, data=None)
     activity._gen[0] += 1
+
+
+# --- Files overview updates after renames (no periodic re-reads)
+def test_refresh_index_never_raises(monkeypatch):
+    from app import folders, processor
+    monkeypatch.setattr(folders, "attach", lambda cfg, qb=None: (_ for _ in ()).throw(folders.FoldersUnavailable("no qBittorrent")))
+    assert processor.refresh_index({}) is False
+
+
+def test_undo_and_approve_update_the_files_overview(tmp_path, monkeypatch):
+    import threading
+    from app import activity, main, processor
+    monkeypatch.setattr(config, "CONFIG_DIR", str(tmp_path))
+    monkeypatch.setattr(config, "SETTINGS_FILE", str(tmp_path / "settings.json"))
+    config._cache.update(mtime=None, data=None)
+    activity._gen[0] += 1
+    done = threading.Event()
+    monkeypatch.setattr(processor, "refresh_index", lambda cfg=None: done.set())
+    monkeypatch.setattr(processor, "undo", lambda rid: None)
+    monkeypatch.setattr(processor, "approve_review", lambda rid, targets, cfg: None)
+    a = auth.ensure(announce=False)
+    c = TestClient(main.app)
+    c.cookies.set(auth.COOKIE, auth.make_token(a))
+    for url, body in (("/api/renames/1/undo", None), ("/api/reviews/1/approve", {"targets": []})):
+        done.clear()
+        assert c.post(url, json=body).status_code == 200
+        assert done.wait(2), url
+    config._cache.update(mtime=None, data=None)
+    activity._gen[0] += 1
+
+
+def test_reorganize_apply_updates_the_overview(monkeypatch):
+    from app import processor, reorganize
+    called = []
+    monkeypatch.setattr(processor, "refresh_index", lambda cfg=None: called.append(1))
+    monkeypatch.setattr(reorganize, "move_one", lambda src, dst, cfg: None)
+    reorganize.JOB.update(changes=[{"src": "/a/x.mkv", "dst": "/a/y.mkv", "from": "x.mkv"}], applied=0, failed=[])
+    reorganize.apply({})
+    assert called == [1]
+    reorganize.JOB.update(changes=[], applied=0, failed=[])
+    reorganize.apply({})
+    assert called == [1]                     # nothing renamed: no disk read

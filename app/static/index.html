@@ -793,8 +793,8 @@ async function peekCancel(){const h=P.h;P.h=null;clearTimeout(P.timer);$('#pmoda
 
 /* ---------- downloads ---------- */
 /* ---------- files ----------
-   Level 0 (category folders) and level 1 (what's in each) come from the index on the SSD. Opening Files
-   re-reads them when the index is over 5 minutes old (you came to look); deeper folders are always read live. */
+   Level 0 (category folders) and level 1 (what's in each) come from the index on the SSD: no HDD wake-up.
+   The index is updated after every rename and by Refresh; deeper folders are read live when you open one. */
 const FS={path:[],items:null,host:'',disk:false};let COMPLETED='';
 function fileTree(){if(!FO.list.length)return`<div class="sidenote">Folders appear after the first finished download.</div>`;
   return`<div class="sec"><div class="sb">${FO.list.map(f=>`<div class="li ${FS.path[0]===f.name?'on':''}" title="${esc(f.path)}" onclick="openPath(['${esc(f.name).replace(/'/g,"\\'")}'])"><svg class="i" style="width:15px;height:15px" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>${esc(f.name)}<span class="n">${f.count}</span></div>`).join('')}</div></div>`}
@@ -802,11 +802,7 @@ const relOf=p=>p.join('/');
 function hostOf(rel){const hp=(S?.host_path||'').trim(),win=/\\|^[A-Za-z]:/.test(hp);
   if(!hp)return COMPLETED?(COMPLETED.replace(/[\\/]+$/,'')+(rel?'/'+rel:'')):rel;
   return hp.replace(/[\\/]+$/,'')+(rel?(win?'\\':'/')+rel.split('/').join(win?'\\':'/'):'')}
-async function loadFiles(){await loadFolders(FS.path.length===1?kindOfName(FS.path[0]):'');if(view==='files'){drawSide();renderFiles()}
-  // opening Files means you want to see what's there now: re-read the folders if the index is over 5 minutes old
-  if(view==='files'&&(!FO.ts||Date.now()/1000-FO.ts>300)&&!FS.fresh){FS.fresh=1;
-    try{const d=await api('/api/folders/refresh',{method:'POST'});FO.list=d.folders;FO.ts=d.ts;FO.items={};
-      if(FS.path.length)await openPath(FS.path);else if(view==='files'){drawSide();renderFiles()}}catch{}finally{FS.fresh=0}}}
+async function loadFiles(){await loadFolders(FS.path.length===1?kindOfName(FS.path[0]):'');if(view==='files'){drawSide();renderFiles()}}
 const kindOfName=n=>(FO.list.find(f=>f.name===n)||{}).kind||'';
 async function openPath(p){FS.path=p;FS.items=null;FS.disk=p.length>1;renderFiles();
   if(p.length===1){await loadFolders(kindOfName(p[0]));FS.items=(FO.items[kindOfName(p[0])]||[]).map(it=>({name:it.name,dir:it.dir,size:it.size,mtime:it.mtime}));FS.host=hostOf(relOf(p))}

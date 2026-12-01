@@ -5,6 +5,7 @@ import copy
 import logging
 import os
 import re
+import threading
 import time
 
 import httpx
@@ -717,6 +718,7 @@ def approve(rid: int, payload: dict = Body(...)):
         raise HTTPException(409, e.args[0])
     except (ValueError, folders.FoldersUnavailable) as e:
         raise HTTPException(400, str(e))
+    threading.Thread(target=processor.refresh_index, daemon=True).start()     # Files shows the new name
     return {"ok": True}
 
 
@@ -737,6 +739,7 @@ def undo(rid: int):
         processor.undo(rid)
     except (ValueError, OSError) as e:
         raise HTTPException(409, str(e))
+    threading.Thread(target=processor.refresh_index, daemon=True).start()
     return {"ok": True}
 
 
