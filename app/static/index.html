@@ -140,6 +140,10 @@ body.noresults #sash,body.noresults #panel{display:none}
 /* settings editor */
 #settings{flex:1;overflow:auto;padding:0 0 10px}
 .sg{max-width:900px;padding:0 28px}
+.gtabs{display:flex;gap:4px;padding:8px 16px 0;border-bottom:1px solid var(--line);background:var(--bg);flex:none}
+.gtabs button{border:0;background:none;color:var(--dim);padding:8px 12px;border-bottom:2px solid transparent;cursor:pointer;font-size:13px;position:relative}
+.gtabs button:hover{color:var(--bright)}.gtabs button.on{color:var(--bright);border-bottom-color:var(--acc2)}
+.gtabs .n{margin-left:6px;font-size:10px;border-radius:8px;padding:0 5px;background:#d6b55a;color:#000}
 #stabs{display:flex;gap:22px;border-bottom:1px solid var(--line);padding:0 28px;position:sticky;top:0;background:var(--bg);z-index:2;flex-wrap:wrap}
 #stabs button{border:0;background:none;color:var(--dim);padding:10px 0 8px;border-bottom:2px solid transparent;cursor:pointer;font-size:13px}
 #stabs button.on{color:var(--bright);border-bottom-color:var(--acc2)}
@@ -158,7 +162,7 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
 /* status bar */
 #status{background:var(--act);color:var(--dim);border-top:1px solid var(--line);display:flex;align-items:center;font-size:11.5px;padding:0 4px;min-width:0;overflow:hidden}
 #status .s{padding:0 8px;display:flex;align-items:center;gap:5px;height:23px;white-space:nowrap}
-#status .s:hover{background:#ffffff0d;color:var(--bright)}
+#status .s:hover{background:#ffffff0d;color:var(--bright)}#status .s[hidden]{display:none}
 #status .grow{flex:1}
 #status.off{background:#3a2020}
 #toast{position:fixed;right:14px;bottom:32px;background:#262626;border-radius:8px;border:1px solid var(--line2);box-shadow:0 4px 14px #0008;padding:8px 14px;border-radius:4px;display:none;max-width:420px;z-index:9}
@@ -270,13 +274,10 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
       <button data-v="search" class="on" title="Search ( / )"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg></button>
       <button data-v="watch" title="Watchlist"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span class="badge" id="wbadge" hidden style="background:#6fc58d;color:#000"></span></button>
       <button data-v="downloads" title="Downloads"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg><span class="badge" id="dlbadge" hidden></span></button>
-      <button data-v="review" title="Needs review"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 13l2 2 4-4"/></svg><span class="badge" id="rvbadge" hidden style="background:#d6b55a;color:#000"></span></button>
       <button data-v="files" title="Files"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg></button>
-      <button data-v="renamed" class="donly" title="Renamed (undo)"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h10M4 12h10M4 18h7"/><path d="m15 17 2 2 4-4"/></svg></button>
-      <button data-v="apps" class="donly" title="Apps &amp; updates"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg><span class="badge" id="upbadge" hidden style="background:#6fc58d;color:#000">1</span></button>
-      <button data-v="log" class="donly" title="Log"><svg class="i" viewBox="0 0 24 24"><path d="M7 4h10a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V6a2 2 0 0 1 2-2z"/><path d="M9 9h6M9 13h4"/></svg></button>
       <div class="spacer"></div>
-      <button data-v="settings" class="donly" title="Settings"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+      <button data-v="review" data-g="activity" title="Activity: Needs review, Renamed, Log"><svg class="i" viewBox="0 0 24 24"><path d="M7 4h10a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V6a2 2 0 0 1 2-2z"/><path d="M9 9h6M9 13h4"/></svg><span class="badge" id="rvbadge" hidden style="background:#d6b55a;color:#000"></span></button>
+      <button data-v="settings" data-g="system" class="donly" title="Settings &amp; Apps"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="badge" id="upbadge" hidden title="Update available"></span></button>
       <button id="logout" class="donly" title="Sign out"><svg class="i" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg></button>
       <button id="morebtn" class="monly" title="More"><svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
     </nav>
@@ -340,6 +341,7 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
       <!-- ACTIVITY -->
       <!-- REVIEW -->
       <div class="view" id="v-review">
+        <div class="gtabs" data-g="activity"></div>
         <div class="tabs"><div class="tab">Needs review</div></div>
         <div class="toolbar"><span class="dim">Nothing was touched. Fix the name and approve.</span></div>
         <div class="grid" id="rvlist" style="padding:12px 16px"></div>
@@ -347,6 +349,7 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
 
       <!-- RENAMED -->
       <div class="view" id="v-renamed">
+        <div class="gtabs" data-g="activity"></div>
         <div class="tabs"><div class="tab">Renamed <span class="sub">every rename can be undone</span></div></div>
         <div class="toolbar"><button class="btn sec2 xs" id="procnow">Check now</button><span class="grow"></span><input id="nfilter" placeholder="Filter…" style="width:220px"></div>
         <div class="grid"><table id="ntable"><colgroup><col style="width:140px"><col style="width:32%"><col><col style="width:70px"><col style="width:120px"></colgroup>
@@ -362,12 +365,14 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
 
       <!-- APPS -->
       <div class="view" id="v-apps">
+        <div class="gtabs" data-g="system"></div>
         <div class="tabs"><div class="tab">Apps <span class="sub">qBittorrent, Prowlarr, updates</span></div></div>
         <div class="grid" id="appsbox" style="padding:12px 16px"><div class="dim">Loading…</div></div>
       </div>
 
       <!-- LOG -->
       <div class="view" id="v-log">
+        <div class="gtabs" data-g="activity"></div>
         <div class="tabs"><div class="tab">Log</div></div>
         <div class="grid"><table id="atable"><colgroup><col style="width:150px"><col style="width:32%"><col style="width:90px"><col><col style="width:30%"></colgroup>
           <thead><tr><th>When</th><th>Item</th><th>Event</th><th>Path</th><th>Notes</th></tr></thead><tbody></tbody></table></div>
@@ -375,6 +380,7 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
 
       <!-- SETTINGS -->
       <div class="view" id="v-settings">
+        <div class="gtabs" data-g="system"></div>
         <div class="tabs"><div class="tab">Settings</div></div>
         <div id="settings"><div id="stabs" role="tablist"></div><div class="sg">
           <h2 id="s-indexers">Prowlarr</h2>
@@ -583,10 +589,19 @@ const sidebars={
 const closed=new Set();
 function sec(title,body){return`<div class="sec ${closed.has(title)?'closed':''}"><div class="st" onclick="closed.has('${title}')?closed.delete('${title}'):closed.add('${title}');drawSide()">${title}</div><div class="sb">${body}</div></div>`}
 function drawSide(){$('#side').innerHTML=sidebars[view]()}
-function show(v){view=v;closeOverlays();$('#moremenu').hidden=true;$$('#actbar button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+const GROUPS={activity:[['review','Needs review'],['renamed','Renamed'],['log','Log']],system:[['settings','Settings'],['apps','Apps']]};
+const groupOf=v=>Object.keys(GROUPS).find(g=>GROUPS[g].some(([x])=>x===v));
+let GLAST={};try{GLAST=JSON.parse(localStorage.getItem('scanarr.gtab')||'{}')}catch{}
+function drawGroupTabs(v){const g=groupOf(v);if(!g)return;
+  $$(`.gtabs[data-g="${g}"]`).forEach(el=>el.innerHTML=GROUPS[g].map(([x,l])=>`<button class="${x===v?'on':''}" onclick="show('${x}')">${l}${x==='review'&&RVN?`<span class="n">${RVN}</span>`:''}</button>`).join(''))}
+let RVN=0;
+function show(v){view=v;closeOverlays();$('#moremenu').hidden=true;const g=groupOf(v);
+  if(g){GLAST[g]=v;try{localStorage.setItem('scanarr.gtab',JSON.stringify(GLAST))}catch{}drawGroupTabs(v)}
+  $$('#actbar button').forEach(b=>b.classList.toggle('on',b.dataset.g?b.dataset.g===g:b.dataset.v===v));$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   if(v==='downloads')loadDl();if(v==='log')loadAct();if(v==='renamed')loadRen();if(v==='review')loadRev();if(v==='watch')loadWatch();if(v==='settings')loadSettings();if(v==='apps')loadApps();if(v==='files')loadFiles();drawSide()}
-$$('#actbar button[data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v));
-const MORE=[['Files','files'],['Renamed (undo)','renamed'],['Apps & updates','apps'],['Log','log'],['Settings','settings']];
+$$('#actbar button[data-v]').forEach(b=>b.onclick=()=>{const g=b.dataset.g;
+  show(g?(g==='activity'&&RVN?'review':GLAST[g]||b.dataset.v):b.dataset.v)});
+const MORE=[['Files','files'],['Settings','settings'],['Apps & updates','apps']];
 $('#morebtn').onclick=()=>{const m=$('#moremenu');m.querySelector('.plist').innerHTML=MORE.map(([l,v])=>`<div class="pi" onclick="show('${v}')">${l}</div>`).join('')+`<div class="pi" onclick="$('#logout').click()">Sign out</div>`;m.hidden=false};
 $('#moremenu').onclick=e=>{if(e.target.id==='moremenu')e.target.hidden=true};
 
@@ -847,7 +862,7 @@ document.addEventListener('keydown',e=>{if(view!=='downloads'||/INPUT|SELECT/.te
 /* ---------- review ---------- */
 let RV=[];
 async function loadRev(){RV=await api('/api/reviews');renderRev();setRvBadge(RV.length)}
-function setRvBadge(n){$('#rvbadge').hidden=!n;$('#rvbadge').textContent=n;$('#st-rv').hidden=!n;$('#st-rv').textContent=`⚠ ${n} need${n===1?'s':''} review`}
+function setRvBadge(n){RVN=n||0;if(groupOf(view)==='activity')drawGroupTabs(view);$('#rvbadge').hidden=!n;$('#rvbadge').textContent=n;$('#st-rv').hidden=!n;$('#st-rv').textContent=`⚠ ${n} need${n===1?'s':''} review`}
 function renderRev(){
   $('#rvlist').innerHTML=RV.map(r=>`<div class="card" data-id="${r.id}">
     <div class="ct"><b>${esc(r.label)}</b><span class="tag">${esc(kindLabel(r.kind))}</span><span class="dim" style="margin-left:auto">${new Date(r.ts*1000).toLocaleString()}</span></div>
