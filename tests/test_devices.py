@@ -127,3 +127,11 @@ def test_mac_folder_not_shared_with_docker(monkeypatch):
     monkeypatch.setattr(setup_app, "docker", lambda *a, **k: (125, "", "Error: mounts denied: The path /Users/iris/x is not shared from the host"))
     r = setup_app.check_folder("/Users/iris/x/temp", "temp", "mac")
     assert r["status"] == "error" and "File sharing" in r["messages"][0]
+
+
+def test_mac_and_linux_scripts_fill_in_the_folders(monkeypatch):
+    for k, v in (("TEMP", "/Users/iris/Scanarr/Temp"), ("COMPLETED", "/Users/iris/Scanarr/Completed"), ("CONFIG", "/Users/iris/Scanarr/Config")):
+        monkeypatch.setenv(f"SCANARR_{k}", v)
+    assert setup_app.suggestions("mac", probe=False)["completed"] == "/Users/iris/Scanarr/Completed"
+    assert setup_app.suggestions("linux", probe=False)["temp"] == "/Users/iris/Scanarr/Temp"
+    assert setup_app.suggestions("windows", probe=False)["temp"] == "C:\\Scanarr\\temp"   # wrong kind of path: ignored

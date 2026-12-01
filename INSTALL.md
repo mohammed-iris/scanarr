@@ -62,19 +62,36 @@ docker run --rm hello-world
 
 Pick the one that matches your machine.
 
-**Windows (easiest)** - open PowerShell and paste this one line. It asks you for a parent folder (e.g. `C:\My Data\Docker`), creates `Config`, `Temp` and `Completed` in it, offers to remove an old install, downloads the newest Scanarr and opens the wizard with your folders already filled in:
+### Windows, Mac or Linux: double-click
+
+Download the file for your computer from the **[latest release](https://github.com/mohammed-iris/scanarr/releases/latest)** and double-click it. It checks that Docker is running, asks for a parent folder (Config, Temp and Completed are created inside it), offers to remove an old install, downloads the newest Scanarr and **opens the wizard in your browser, already signed in**, with your folders filled in. No administrator rights needed.
+
+| Computer | File | The first time |
+|---|---|---|
+| Windows | `Scanarr-Setup-Windows.bat` | If you see "Windows protected your PC": **More info → Run anyway**. |
+| Mac | `Scanarr-Setup-Mac.zip`: unzip, then double-click `Scanarr Setup.command` | If macOS says it's from an unidentified developer: **right-click → Open → Open**. |
+| Linux | `scanarr-setup.sh` | Run `bash scanarr-setup.sh` in a terminal (asks for `sudo` only if your user isn't in the `docker` group). |
+
+Prefer one line in a terminal? It does exactly the same:
 
 ```
+# Windows (PowerShell)
 irm https://raw.githubusercontent.com/mohammed-iris/scanarr/main/scripts/setup-windows.ps1 | iex
+
+# Mac / Linux (Terminal)
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/mohammed-iris/scanarr/main/scripts/setup-unix.sh)"
 ```
 
-**Mac** - open Terminal and paste this (also works on Windows in PowerShell, if you'd rather not use the script):
+<details><summary>By hand, with plain Docker</summary>
 
 ```
 docker run -d --name scanarr-setup -p 9700:9700 --user 0:0 -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/mohammed-iris/scanarr setup
 ```
 
-**Linux** - the same command in a terminal (add `sudo` if your user isn't in the `docker` group).
+Then open the sign-in link from its log (below). On Linux add `sudo` if your user isn't in the `docker` group.
+</details>
+
+### NAS
 
 **UGREEN NAS (or any NAS with a Docker web UI)**
 
@@ -83,7 +100,7 @@ docker run -d --name scanarr-setup -p 9700:9700 --user 0:0 -v /var/run/docker.so
 
 ### Open the wizard: the sign-in link is in its log
 
-The wizard can create and remove containers, so it's protected by a **secret link that's new every time it starts**. Opening the link signs you in; there's nothing to type. (The Windows one-line setup opens it for you.)
+The wizard can create and remove containers, so it's protected by a **secret link that's new every time it starts**. Opening the link signs you in; there's nothing to type. (The double-click setup and the one-line commands open it for you.)
 
 Find it in the wizard's log, in the box that starts with *open this link to sign in*:
 

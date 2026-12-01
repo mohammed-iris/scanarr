@@ -48,6 +48,14 @@ jobs:
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
         # skipped if you created the release on GitHub yourself (that also starts this workflow)
         run: gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1 || gh release create "${GITHUB_REF_NAME}" --generate-notes --title "Scanarr ${GITHUB_REF_NAME#v}"
+      - name: Attach the double-click setup files
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          mkdir -p dist
+          cp "launchers/Scanarr Setup.bat" dist/Scanarr-Setup-Windows.bat
+          cp launchers/scanarr-setup.sh dist/scanarr-setup.sh
+          (cd launchers && zip -q ../dist/Scanarr-Setup-Mac.zip "Scanarr Setup.command")   # zip keeps it double-clickable
+          gh release upload "${GITHUB_REF_NAME}" dist/* --clobber --repo "${GITHUB_REPOSITORY}"
 
   apk:
     needs: release

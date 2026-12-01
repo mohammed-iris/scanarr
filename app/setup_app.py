@@ -348,11 +348,11 @@ def is_win(kind):
 def suggestions(kind, probe=True):
     """Recommended folders for a device. probe=False never starts a helper container (for devices you
     might switch to that aren't this one)."""
+    # The setup scripts (Windows, Mac, Linux) pass the folders you picked, so the wizard opens with them filled in.
+    env = {k: os.environ.get(f"SCANARR_{k.upper()}", "").strip() for k in ("temp", "completed", "config")}
+    if all(env.values()) and not any(path_format_problem(v, kind) for v in env.values()):
+        return env
     if is_win(kind):
-        # The Windows setup script passes the folders the user picked, so the wizard opens with them filled in.
-        env = {k: os.environ.get(f"SCANARR_{k.upper()}", "").strip() for k in ("temp", "completed", "config")}
-        if all(env.values()):
-            return env
         return {"temp": "C:\\Scanarr\\temp", "completed": "C:\\Scanarr\\completed", "config": "C:\\Scanarr\\config"}
     if kind == "mac":
         home = "/Users/" + ((mac_user() if probe else "") or "you")
