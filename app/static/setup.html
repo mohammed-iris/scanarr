@@ -58,6 +58,11 @@ pre{background:#111;border:1px solid var(--line2);padding:12px;overflow:auto;max
 .meter{height:4px;background:#333;border-radius:2px;max-width:520px;margin-top:6px}.meter i{display:block;height:4px;border-radius:2px}
 .hidden{display:none!important}
 a{color:var(--acc2)}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:4px;overflow:hidden}
+.seg button{font:inherit;background:var(--input);color:var(--text);border:0;border-right:1px solid var(--line2);padding:7px 16px;cursor:pointer}
+.seg button:last-child{border-right:0}.seg button:hover{background:#3a3d41}
+.seg button.on{background:var(--acc);color:#fff}
+.det{font-size:11px;color:var(--ok);margin-left:8px}
 @media (max-width:820px){#app{grid-template-columns:1fr}aside{display:none}.nav{left:0;padding:10px 14px}main{padding:18px 14px 90px}}
 </style>
 </head>
@@ -77,7 +82,7 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const api=async(p,b)=>{const r=await fetch(p,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
   const t=await r.text();let d;try{d=JSON.parse(t)}catch{d=t}if(!r.ok)throw new Error(d.detail||d||r.statusText);return d};
-let ENV=null, step=0, mode='install';
+let ENV=null, step=0, mode='install', DEV='nas';   // DEV: windows | mac | nas | linux
 const A={};             // answers
 const V={};             // validation status per field: ok|warn|error
 const INFO={};          // folder check info (dev ids, owners)
@@ -89,13 +94,34 @@ const debounce=(fn,ms=500)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout((
 
 async function boot(){
   ENV=await api('/api/env');
-  const p=ENV.platform, kindName={windows:'Windows (Docker Desktop)',desktop:'Docker Desktop',nas:'NAS (Linux)',linux:'Linux',unknown:'Unknown'}[p.kind];
-  $('#platsub').innerHTML=ENV.docker?`${esc(kindName)}${p.ugreen?' · UGREEN':''} · ${esc(p.arch||'')}<br>Docker ${esc(p.docker||'')}`:'<span style="color:#cca700">No Docker access (manual mode)</span>';
+  DEV=ENV.device||'nas';if(!ENV.suggest_all)ENV.suggest_all={[DEV]:ENV.suggest};
+  platSub();
   Object.assign(A,ENV.defaults,{temp:ENV.suggest.temp,completed:ENV.suggest.completed,config:ENV.suggest.config,
     tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',subnet:ENV.subnet,
     indexers:ENV.indexers.filter(i=>i.default).map(i=>i.id),languages:['en'],opensubtitles:{api_key:'',username:'',password:''}});
   const s=await api('/api/suggest');A.torrent_port=s.torrent_port;A._topic=s.topic;
   render()}
+
+const DEVNAME={windows:'Windows',mac:'Mac',nas:'NAS',linux:'Linux'};
+const sug=k=>(ENV.suggest_all[DEV]||ENV.suggest)[k];
+function platSub(){const p=ENV.platform;
+  $('#platsub').innerHTML=(ENV.docker?[DEVNAME[DEV]+(p.ugreen&&DEV==='nas'?' (UGREEN)':''),p.arch].filter(Boolean).map(esc).join(' · ')+
+      `<br>${esc(p.os&&p.os!=='unknown'?p.os:'Docker')}${p.docker?' '+esc(p.docker):''}`
+    :`${esc(DEVNAME[DEV])}<br><span style="color:#cca700">No Docker access (manual mode)</span>`)}
+// NAS and Linux share one choice: same path style; only the suggested folders differ
+function setDevice(d){
+  if(d==='nas'&&ENV.device==='linux')d='linux';
+  if(d===DEV)return;
+  const old=ENV.suggest_all[DEV]||{},nu=ENV.suggest_all[d]||{};
+  for(const k of ['temp','completed','config']){if(!A[k]||A[k]===old[k])A[k]=nu[k];delete V[k];delete LAST[k];delete INFO[k]}
+  DEV=d;platSub();render()}
+function devicePicker(){const on=d=>(d==='nas'?['nas','linux'].includes(DEV):DEV===d)?'on':'';
+  const hint={windows:'Docker Desktop on Windows - paths like <code>C:\\Scanarr\\temp</code>',mac:'Docker Desktop (or OrbStack) on a Mac - paths like <code>/Users/you/Scanarr/temp</code>',
+    nas:'UGREEN / Synology / any Linux - paths like <code>/volume1/media</code>',linux:'Linux - paths like <code>/srv/scanarr/temp</code> (same layout as a NAS)'}[DEV];
+  return`<div class="f" id="f_dev"><label>This device${ENV.detected?`<span class="det">✓ detected: ${esc(DEVNAME[ENV.device])}</span>`:''}</label>
+    <div class="rec">${ENV.detected?'Filled in for you - change it only if it\'s wrong.':'Pick the device Scanarr will run on.'}</div>
+    <div class="seg">${[['windows','Windows'],['mac','Mac'],['nas','NAS / Linux']].map(([d,l])=>`<button class="${on(d)}" onclick="setDevice('${d}')">${l}</button>`).join('')}</div>
+    <div class="msg info">${hint}</div></div>`}
 
 function stepList(){$('#steplist').innerHTML=STEPS.map(([id,l],i)=>`<div class="stepl ${i===step?'on':''} ${i<step?'done':''} ${i>step+0&&!canJump(i)?'lock':''}" onclick="jump(${i})"><span class="n">${i<step?'✓':i+1}</span>${l}</div>`).join('')}
 function canJump(i){return i<=step||(i<STEPS.length-1&&i<=maxStep)}
@@ -110,7 +136,7 @@ function render(){
 const VIEWS={
 welcome(){
   const ex=ENV.existing,p=ENV.platform;
-  $('#main').innerHTML=`<h2>Set up Scanarr</h2><p class="lead">This wizard installs <b>Scanarr</b>, <b>qBittorrent</b> and <b>Prowlarr</b> as Docker containers, connects them to each other and tests everything. It works the same on Windows, Linux and a NAS. Every value has a recommendation and is checked before anything is installed.</p>
+  $('#main').innerHTML=`<h2>Set up Scanarr</h2><p class="lead">This wizard installs <b>Scanarr</b>, <b>qBittorrent</b> and <b>Prowlarr</b> as Docker containers, connects them to each other and tests everything. It works the same on Windows, Mac, Linux and a NAS. Every value has a recommendation and is checked before anything is installed.</p>
   ${ENV.docker?`<div class="banner">✓ Docker access works - the wizard can check folders and ports, install, and test. Detected: <b>${esc(p.os)}</b>.</div>`
    :`<div class="banner warn">⚠ This wizard has no Docker access (your Docker UI may not allow it). You can still fill everything in; at the end you get <b>one compose file</b> to paste into your Docker UI (Project / Stack → Create).</div>`}
   ${ex?`<div class="card"><b>Scanarr is already installed here</b> (${ex.containers.length} containers: ${ex.containers.map(c=>esc(c.service)+' '+esc(c.state)).join(', ')}).<br><br>
@@ -119,16 +145,17 @@ welcome(){
   <div class="card"><b>What you'll need</b><ul style="margin:6px 0 0;padding-left:18px">
     <li>Where to keep unfinished downloads (fast disk / SSD), finished files (big disk) and app settings</li>
     <li>A username and password - one login for all three apps (or let the wizard generate one)</li>
-    <li>Optional: a free TMDb key (better names) and OpenSubtitles account (subtitles) - can be added later</li></ul></div>`;
+    <li>Optional: a free TMDb key (better names) and OpenSubtitles account (subtitles) - can be added later</li></ul></div>
+  ${devicePicker()}`;
   if(ex){$('#next').textContent='Fresh install instead';}
 },
 folders(){
-  const kind=ENV.platform.kind, win=kind==='windows'||kind==='desktop';
+  const win=DEV==='windows'||DEV==='mac';   // one computer: no SSD/HDD split to explain
   const F=[['temp','Temp - unfinished downloads',win?'A folder on your fastest drive.':'<b>SSD recommended</b>: downloads are written here bit by bit; keeping this off the HDD lets the HDD sleep.'],
     ['completed','Completed - finished files',win?'Where Movies/, TV/, Audio/… will appear.':'<b>HDD recommended</b> (your big disk). Share this folder to your TV.'],
     ['config','Config - app settings',win?'Small; next to the other two is fine.':'<b>SSD recommended</b> - so the apps never wake the HDD.']];
-  $('#main').innerHTML=`<h2>Folders</h2><p class="lead">Three folders. ${win?'Use full Windows paths like <code>C:\\Scanarr\\temp</code>.':'Use full paths like <code>/volume1/media</code>. On UGREEN: check volume numbers in Storage Manager - volume1 is usually the first pool you created.'} Folders that don't exist are created.</p>`+
-   F.map(([k,l,r])=>`<div class="f" id="f_${k}"><label>${l}</label><div class="rec">Recommended: <b>${esc(ENV.suggest[k])}</b> · ${r}</div>
+  $('#main').innerHTML=`<h2>Folders</h2><p class="lead">Three folders. ${DEV==='windows'?'Use full Windows paths like <code>C:\\Scanarr\\temp</code>.':DEV==='mac'?'Use full Mac paths like <code>/Users/you/Scanarr/temp</code>. An external drive is <code>/Volumes/&lt;drive name&gt;/…</code>; folders outside /Users and /Volumes must be added in Docker Desktop → Settings → Resources → File sharing.':DEV==='linux'?'Use full paths like <code>/srv/scanarr/temp</code>.':'Use full paths like <code>/volume1/media</code>. On UGREEN: check volume numbers in Storage Manager - volume1 is usually the first pool you created.'} Folders that don't exist are created.</p>`+
+   F.map(([k,l,r])=>`<div class="f" id="f_${k}"><label>${l}</label><div class="rec">Recommended: <b>${esc(sug(k))}</b> · ${r}</div>
      <div class="row"><input type="text" id="i_${k}" value="${esc(A[k])}" spellcheck="false"><button class="btn sec sm" onclick="checkFolder('${k}')">Check</button></div><div class="msg" id="m_${k}"></div></div>`).join('')+
    `<div class="f"><label>File owner (advanced)</label><div class="rec">Files Scanarr renames will belong to this user. <b>Read automatically from your Completed folder</b> - change only if you know you need to.</div>
      <div class="row">User ID <input type="number" id="i_puid" value="${A.puid}" style="width:110px">Group ID <input type="number" id="i_pgid" value="${A.pgid}" style="width:110px"></div></div>`;
@@ -237,7 +264,7 @@ function show(k){msg($('#m_'+k),LAST[k]);setV(k,LAST[k],$('#f_'+k))}
 async function checkFolder(k){
   const el=$('#m_'+k);if(!el)return;A[k]=$('#i_'+k).value.trim();msg(el,{status:'info',messages:['Checking…']});
   const other={};for(const o of ['temp','completed','config'])if(o!==k&&INFO[o])other[o]=INFO[o];
-  try{const r=await api('/api/check/folder',{path:A[k],role:k,kind:ENV.platform.kind,other});LAST[k]=r;INFO[k]=r.info;
+  try{const r=await api('/api/check/folder',{path:A[k],role:k,kind:DEV,other});LAST[k]=r;INFO[k]=r.info;
     if($('#m_'+k)){show(k)}
     if(k==='completed'&&r.info&&r.info.uid!=null&&r.info.uid!==0&&!A._ownerSet){A.puid=r.info.uid;A.pgid=r.info.gid;A._ownerSet=1;if($('#i_puid')){$('#i_puid').value=A.puid;$('#i_pgid').value=A.pgid}}
     V[k]=r.status}catch(e){LAST[k]={status:'error',messages:[e.message]};show(k)}}
@@ -273,7 +300,7 @@ function showUninstall(){$('#unbox').innerHTML=`<div class="card" style="margin-
     msg($('#u_msg'),{status:'ok',messages:['Removed: '+r.removed.join(', '),r.kept]});ENV.existing=null}catch(e){msg($('#u_msg'),{status:'error',messages:[e.message]})}}}
 
 /* ---------------- install ---------------- */
-function payload(){const p={...A,_kind:ENV.platform.kind,_mode:mode};for(const k of Object.keys(p))if(k.startsWith('_')&&!['_kind','_mode'].includes(k))delete p[k];return p}
+function payload(){const p={...A,_kind:DEV,_mode:mode};for(const k of Object.keys(p))if(k.startsWith('_')&&!['_kind','_mode'].includes(k))delete p[k];return p}
 async function runInstall(){
   try{await api('/api/install',payload())}catch(e){$('#inst').innerHTML=`<div class="banner warn">✕ ${esc(e.message)}</div><button class="btn sec" onclick="step=6;render()">Back to review</button>`;return}
   const ic={run:'◌',ok:'✓',error:'✕',warn:'⚠'};

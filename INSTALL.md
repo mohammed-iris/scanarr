@@ -2,7 +2,61 @@
 
 The only thing you install yourself is **Docker**. A setup wizard does the rest: it asks for your folders, login and ports, checks every answer, then installs **Scanarr + qBittorrent + Prowlarr** already connected to each other, with a test at the end.
 
-It works the same everywhere: a Windows laptop, a Linux PC or a NAS.
+It works the same everywhere: a Windows laptop, a Mac, a Linux PC or a NAS. The wizard detects which one it's running on and fills that in for you (you can change it on its first page).
+
+## 0. Install Docker (once)
+
+Skip this if `docker version` already works on the machine, or if Docker is already installed on your NAS.
+
+### Windows 10 / 11
+
+You need 64-bit Windows 10 21H2 or newer (or Windows 11) and about 8 GB of RAM.
+
+1. **Turn on virtualization.** Task Manager → Performance → CPU should show *Virtualization: Enabled*. If it says Disabled, switch on *Intel VT-x* or *AMD-V / SVM* in the BIOS/UEFI.
+2. **Install WSL 2.** Open PowerShell **as administrator** and run:
+   ```
+   wsl --install --no-distribution
+   ```
+   Restart when it asks. (`wsl --update` brings an older WSL up to date.)
+3. **Install Docker Desktop.** Download it from <https://www.docker.com/products/docker-desktop/>, run `Docker Desktop Installer.exe` and keep **Use WSL 2 instead of Hyper-V** ticked. Restart if asked.
+4. **Start Docker Desktop** from the Start menu and accept the terms. Signing in to a Docker account is optional: you can skip it.
+5. **Settings → General:** tick **Start Docker Desktop when you sign in to your computer**, so Scanarr comes back by itself after a reboot.
+6. **Check it works.** In a new PowerShell window, `docker version` should list a *Server* section, and `docker run --rm hello-world` should print *Hello from Docker!*
+
+> Keep the folders for Scanarr on a local drive (for example `C:\My Data\Docker`), not in OneDrive or on a network drive.
+
+### Mac
+
+You need one of the three newest macOS versions and at least 4 GB of RAM.
+
+1. **Download Docker Desktop** from <https://www.docker.com/products/docker-desktop/>. Pick **Apple silicon** (M1 or newer) or **Intel chip**:  → About This Mac shows which one you have.
+2. Open `Docker.dmg` and drag **Docker** into **Applications**.
+3. **Start Docker** from Applications, approve the security prompts and accept the terms. Signing in is optional.
+4. **Settings → General:** tick **Start Docker Desktop when you sign in to your computer**.
+5. **Folders:** Docker can see everything under `/Users` (your home folder) and `/Volumes` (external drives) out of the box. Keep Scanarr's folders there, for example `/Users/<you>/Scanarr/...` or `/Volumes/<drive>/Media`. Anything else must be added under **Settings → Resources → File sharing**.
+6. **Check it works.** In Terminal, `docker version` should list a *Server* section, and `docker run --rm hello-world` should print *Hello from Docker!*
+
+> A Mac that goes to sleep pauses downloads. If it's going to download overnight, turn on System Settings → Battery/Energy → **Prevent automatic sleeping when the display is off** (while on power). Don't use a NAS share mounted in Finder as a Scanarr folder: Docker Desktop is slow and unreliable over SMB.
+
+### UGREEN NAS (UGOS Pro)
+
+Docker runs on the DXP models (for example the DXP2800). Nothing is installed from the command line.
+
+1. Sign in to the NAS web page (UGOS Pro) as an administrator.
+2. **App Center** → search **Docker** → **Install**. If it asks where to keep Docker's data, choose the **SSD** volume, so containers don't keep the HDD awake.
+3. Open the **Docker** app once and let it finish starting. Its **Project** page is where you'll paste Scanarr's setup file in step 1.
+4. Note the NAS's IP address (Control Panel → Network) - you'll open the wizard at `http://<NAS-IP>:9700`.
+
+> **Synology:** install **Container Manager** from Package Center; it has the same **Project → Create** page. **Other NAS:** any Docker app that can deploy a compose file (often called *Project*, *Stack* or *Compose*) works.
+
+### Linux (Ubuntu, Debian, Fedora, ...)
+
+```
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER      # then log out and back in, so you don't need sudo
+sudo systemctl enable --now docker
+docker run --rm hello-world
+```
 
 ## 1. Start the setup wizard
 
@@ -14,13 +68,13 @@ Pick the one that matches your machine.
 irm https://raw.githubusercontent.com/mohammed-iris/scanarr/main/scripts/setup-windows.ps1 | iex
 ```
 
-**Windows / Mac (Docker Desktop), by hand** - open PowerShell or Terminal and paste:
+**Mac** - open Terminal and paste this (also works on Windows in PowerShell, if you'd rather not use the script):
 
 ```
 docker run -d --name scanarr-setup -p 9700:9700 --user 0:0 -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/mohammed-iris/scanarr setup
 ```
 
-**Linux** - same command in a terminal (add `sudo` if your user isn't in the `docker` group).
+**Linux** - the same command in a terminal (add `sudo` if your user isn't in the `docker` group).
 
 **UGREEN NAS (or any NAS with a Docker web UI)**
 
@@ -39,7 +93,8 @@ Every field has a recommendation, and is checked before anything is installed.
 
 | Step | What to enter | Tip |
 |---|---|---|
-| Folders | **Temp** (unfinished downloads), **Completed** (finished files), **Config** (app settings) | On the NAS: Temp and Config on the **SSD**, Completed on the **HDD**, so the HDD can sleep. On Windows: e.g. `C:\Scanarr\temp`. Folders are created for you. |
+| Device | Windows, Mac or NAS / Linux | Detected for you - change it only if it's wrong. NAS and Linux use the same kind of paths. |
+| Folders | **Temp** (unfinished downloads), **Completed** (finished files), **Config** (app settings) | On the NAS: Temp and Config on the **SSD**, Completed on the **HDD**, so the HDD can sleep. On Windows: e.g. `C:\Scanarr\temp`. On a Mac: e.g. `/Users/<you>/Scanarr/temp`. Folders are created for you. |
 | Login | One username and password for all three apps | Press **Generate** for a strong, readable password. |
 | Ports | Scanarr's web page (**9797**) and the torrent port (random) | qBittorrent and Prowlarr get **no** ports of their own: you open them through Scanarr. |
 | Indexers & subtitles | Where to search (YTS, The Pirate Bay, Knaben preselected), subtitle languages, optional TMDb / OpenSubtitles keys | Keys can be added later in Scanarr → Settings. |
@@ -58,7 +113,7 @@ For best download speed, forward the torrent port (shown under Apps) on your rou
 - **Updates:** from inside Scanarr. Apps → **Update now** appears when a new version is out (if you allowed updates in the wizard, which is the default). Your settings are backed up first, and if the new version doesn't start, the old one comes back by itself.
 - **Most settings** (API keys, indexers, renaming, subtitles, schedule, login) are in Scanarr → Settings.
 - **Different folders or ports, repair, a fresh setup or uninstall:** start the wizard again (step 1). It finds your installation and offers those options. Uninstall never deletes your Completed folder.
-- **Forgot the password:** it's printed at every start in the log of the `scanarr` container (Docker Desktop: Containers → scanarr → Logs; UGREEN: Docker → Container → scanarr → Log). You can also run the wizard → *Change settings* and set a new one.
+- **Forgot the password:** it's printed at every start in the log of the `scanarr` container (Docker Desktop on Windows or Mac: Containers → scanarr → Logs; UGREEN: Docker → Container → scanarr → Log). You can also run the wizard → *Change settings* and set a new one.
 
 ## Where things are
 

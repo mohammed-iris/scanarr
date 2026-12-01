@@ -125,33 +125,53 @@ def self_image():
 _platform = {}
 
 
+DEVICES = ("windows", "mac", "nas", "linux")   # what the wizard can set up; NAS and Linux use the same paths
+
+
 def platform():
+    """Which device the wizard runs on: windows | mac | nas | linux (unknown without Docker access).
+    Docker Desktop reports a Linux engine on both Windows and Mac, so the two are told apart by whether
+    the engine can see a C: drive."""
     if _platform:
         return _platform
     code, out, _ = docker("info", "--format", "{{json .}}", timeout=20)
     info = json.loads(out) if code == 0 and out.startswith("{") else {}
     osname = info.get("OperatingSystem", "")
-    kernel = info.get("KernelVersion", "")
-    kind = "linux"
-    if "Docker Desktop" in osname:
-        kind = "windows" if ("microsoft" in kernel.lower() or "wsl" in kernel.lower() or info.get("OSType") == "linux") else "desktop"
-    if kind == "linux" and host_exists("/volume1"):
+    kernel = info.get("KernelVersion", "").lower()
+    kind, prefix = "linux", ""
+    if "orbstack" in osname.lower():
+        kind = "mac"
+    elif "Docker Desktop" in osname:
+        prefix = desktop_prefix()
+        if prefix or "microsoft" in kernel or "wsl" in kernel:
+            kind, prefix = "windows", prefix or "/run/desktop/mnt/host"
+        else:
+            kind = "mac"
+    elif host_exists("/volume1"):
         kind = "nas"
     _platform.update(kind=kind, os=osname or "unknown", arch=info.get("Architecture", ""),
                      cpus=info.get("NCPU"), mem=info.get("MemTotal"), docker=info.get("ServerVersion"),
                      ugreen="ugos" in osname.lower() or "ugreen" in (info.get("Name", "") or "").lower())
-    _platform["desktop_prefix"] = desktop_prefix() if kind in ("windows", "desktop") else ""
+    _platform["desktop_prefix"] = prefix
     return _platform
 
 
 def desktop_prefix():
-    """Where Docker Desktop exposes C:\\ to the engine (WSL2 vs Hyper-V backends differ)."""
+    """Where Docker Desktop exposes C:\\ to the engine (WSL2 vs Hyper-V backends differ). "" = no C: drive (a Mac)."""
     for pre in ("/run/desktop/mnt/host", "/host_mnt"):
         code, out, _ = docker("run", "--rm", "--network", "none", "--mount", f"type=bind,source={pre}/c,target=/t,readonly",
                               "--entrypoint", "sh", self_image(), "-c", "ls /t | head -1", timeout=60)
         if code == 0 and out:
             return pre
-    return "/run/desktop/mnt/host"
+    return ""
+
+
+def mac_user():
+    """The Mac account's folder name under /Users, if there is exactly one (for the suggested folders)."""
+    code, out, _ = docker("run", "--rm", "--network", "none", "--mount", "type=bind,source=/Users,target=/t,readonly",
+                          "--entrypoint", "sh", self_image(), "-c", "ls -1 /t", timeout=60)
+    names = [n for n in out.splitlines() if n and not n.startswith(".") and n not in ("Shared", "Guest")] if code == 0 else []
+    return names[0] if len(names) == 1 else ""
 
 
 WIN = re.compile(r"^([A-Za-z]):[\\/](.*)$")
@@ -224,31 +244,58 @@ def _display_path(p):
         if p.startswith(pre):
             rest = p[len(pre):]
             drive, _, tail = rest.partition("/")
+            if len(drive) != 1:                   # Docker Desktop on a Mac: /host_mnt/Users/... is just /Users/...
+                return "/" + rest
             return f"{drive.upper()}:\\" + tail.replace("/", "\\")
     return p
 
 
 # ---------------------------------------------------------------- validation
-def suggestions(kind):
-    # The Windows setup script passes the folders the user picked, so the wizard opens with them filled in.
-    env = {k: os.environ.get(f"SCANARR_{k.upper()}", "").strip() for k in ("temp", "completed", "config")}
-    if all(env.values()):
-        return env
-    if kind in ("windows", "desktop"):
+def is_win(kind):
+    return kind in ("windows", "desktop")     # "desktop" = older wizards' name for Docker Desktop on Windows
+
+
+def suggestions(kind, probe=True):
+    """Recommended folders for a device. probe=False never starts a helper container (for devices you
+    might switch to that aren't this one)."""
+    if is_win(kind):
+        # The Windows setup script passes the folders the user picked, so the wizard opens with them filled in.
+        env = {k: os.environ.get(f"SCANARR_{k.upper()}", "").strip() for k in ("temp", "completed", "config")}
+        if all(env.values()):
+            return env
         return {"temp": "C:\\Scanarr\\temp", "completed": "C:\\Scanarr\\completed", "config": "C:\\Scanarr\\config"}
+    if kind == "mac":
+        home = "/Users/" + ((mac_user() if probe else "") or "you")
+        return {"temp": f"{home}/Scanarr/temp", "completed": f"{home}/Scanarr/completed", "config": f"{home}/Scanarr/config"}
     if kind == "nas":
-        ssd = "/volume2" if host_exists("/volume2") else "/volume1"
+        ssd = "/volume2" if probe and host_exists("/volume2") else "/volume1"
         return {"temp": f"{ssd}/scanarr/temp", "completed": "/volume1/media", "config": f"{ssd}/docker/scanarr"}
     return {"temp": "/srv/scanarr/temp", "completed": "/srv/scanarr/completed", "config": "/srv/scanarr/config"}
+
+
+def all_suggestions(detected):
+    """Folders for every device choice; only the detected one is probed."""
+    return {k: suggestions(k, probe=(k == detected)) for k in DEVICES}
+
+
+MAC_SHARED = ("/Users/", "/Volumes/", "/private/", "/tmp/")   # Docker Desktop's default file sharing on a Mac
+MAC_SYSTEM = re.compile(r"^/(System|Library|Applications|cores|opt|private/(etc|var))(/|$)")
 
 
 def path_format_problem(p, kind):
     if not p or not p.strip():
         return "Enter a folder."
     p = p.strip()
-    if kind in ("windows", "desktop"):
+    if is_win(kind):
         if not WIN.match(p):
             return "Use a full Windows path, e.g. C:\\Scanarr\\temp"
+    elif kind == "mac":
+        if WIN.match(p) or not p.startswith("/"):
+            return "Use a full Mac path starting with /, e.g. /Users/you/Scanarr/temp"
+        if MAC_SYSTEM.match(p):
+            return "That's a system folder - pick another place."
+        if re.fullmatch(r"/(Users|Volumes)(/[^/]+)?/?", p):
+            return "Pick a folder inside your home folder or drive, e.g. /Users/you/Scanarr/temp"
     elif not p.startswith("/"):
         return "Use a full path starting with /, e.g. /volume1/media"
     if re.search(r'[*?"<>|]', p) or "\n" in p:
@@ -280,6 +327,8 @@ def check_folder(path, role, kind, other=None):
     pre = (platform().get("desktop_prefix") or "") if ep.startswith(("/run/desktop", "/host_mnt")) else ""
     parts = ep[len(pre):].strip("/").split("/")
     floor = pre + "/" + parts[0] if parts and parts[0] else "/"
+    if kind == "mac" and len(parts) > 1 and parts[0] in ("Users", "Volumes"):
+        floor = "/" + "/".join(parts[:2])        # never create a home folder or a drive that isn't there
     if parent == "" or len(parent) < len(floor):
         return {"status": "error", "messages": ["Pick a folder inside a drive or volume (for example /volume1/scanarr), not the top level."], "info": {}}
     for _ in range(6):
@@ -294,6 +343,9 @@ def check_folder(path, role, kind, other=None):
     if code != 0 and not out:
         if missing:
             return {"status": "error", "messages": ["That location doesn't exist on this machine - check the drive/volume name."], "info": {}}
+        if kind == "mac" and ("not shared" in err or "mounts denied" in err.lower()):
+            return {"status": "error", "messages": ["Docker Desktop can't see this folder. Use one under /Users or /Volumes, "
+                                                    "or add it in Docker Desktop > Settings > Resources > File sharing."], "info": {}}
         return {"status": "error", "messages": [f"Can't create or open this folder: {err[-200:]}"], "info": {}}
     try:
         info = json.loads(out.splitlines()[-1])
@@ -408,8 +460,10 @@ def env():
     d = has_docker()
     plat = platform() if d else {"kind": "unknown", "os": "unknown", "arch": ""}
     ex = existing_stack() if d else None
+    detected = plat["kind"] if plat["kind"] in DEVICES else "nas"
     return {"docker": d, "platform": plat, "existing": ex, "prefill": answers_from_install() if ex else None,
-            "suggest": suggestions(plat["kind"]) if d else suggestions("linux"), "image": self_image() if d else stack.IMAGE,
+            "device": detected, "detected": d and plat["kind"] in DEVICES,
+            "suggest": suggestions(detected, probe=d), "suggest_all": all_suggestions(detected if d else None), "image": self_image() if d else stack.IMAGE,
             "indexers": INDEXERS, "languages": LANGS, "defaults": {**stack.DEFAULTS, "password": ""},
             "subnet": free_subnet() if d else stack.SUBNET}
 
@@ -490,7 +544,7 @@ def api_compose(a: dict = Body(...)):
 
 def _engine_answers(a, kind):
     b = {**stack.DEFAULTS, **a}
-    if kind in ("windows", "desktop"):
+    if is_win(kind):
         for r in ("temp", "completed", "config"):
             b[r] = engine_path(b[r])
     from .version import __version__

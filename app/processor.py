@@ -777,6 +777,23 @@ def _walk_videos(root, cache=None, fresh=None):
         stack += [os.path.join(d, n) for n in subs]
 
 
+def _dir_size(path, cap=5000):
+    """Total size of a folder in Completed (one stat per file; only runs while the HDD is awake anyway).
+    None for very big folders, so a huge TV show doesn't slow housekeeping down."""
+    total, n = 0, 0
+    for root, dirs, names in os.walk(path):
+        dirs[:] = [d for d in dirs if not d.startswith((".", "@"))]
+        for name in names:
+            n += 1
+            if n > cap:
+                return None
+            try:
+                total += os.stat(os.path.join(root, name)).st_size
+            except OSError:
+                continue
+    return total
+
+
 def folder_index(cfg):
     """What's in each Completed category folder (top level only: one listing per folder), kept in the
     database so the Downloads view shows real folders and counts without waking the HDD later."""
@@ -794,7 +811,8 @@ def folder_index(cfg):
                         st = e.stat(follow_symlinks=False)
                     except OSError:
                         continue
-                    items.append({"name": e.name, "dir": isdir, "size": None if isdir else st.st_size, "mtime": int(st.st_mtime)})
+                    items.append({"name": e.name, "dir": isdir, "size": _dir_size(e.path) if isdir else st.st_size,
+                                  "mtime": int(st.st_mtime)})
         except OSError:
             items = None                                   # folder doesn't exist (yet)
         out[k] = {"path": d, "name": os.path.basename(d.rstrip("\\/")), "items": items}
