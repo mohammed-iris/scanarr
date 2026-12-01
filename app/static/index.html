@@ -91,6 +91,7 @@ body.noside #work{grid-template-columns:48px 0 1fr}body.noside #side{display:non
 .btn.xs{padding:1px 8px;font-size:12px}
 .pill{font-size:11px;border-radius:9px;padding:0 7px;background:#3a3a3a;color:var(--dim)}
 .pill.bad{background:#5a1d1d;color:var(--bad)}
+.pill.warn{background:#4a3d16;color:var(--warn)}
 .view{display:none;flex:1;flex-direction:column;min-height:0}
 .view.on{display:flex}
 .split{flex:1;display:flex;flex-direction:column;min-height:0}
@@ -395,7 +396,7 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
           <div class="set"><button class="btn sec2 xs" id="testpr">Test &amp; sync indexers</button> <span id="prres"></span><div id="prlist" class="d" style="margin-top:6px"></div></div>
           <div class="set"><div class="t">Indexer health</div><div class="d">Response time and reliability from your recent searches. An indexer that fails 3 times in a row is skipped for 30 minutes so searches stay fast.</div>
             <table class="kinds" id="ihtable"><thead><tr><th>Indexer</th><th>Status</th><th>Last response</th><th>Success</th><th></th></tr></thead><tbody></tbody></table><div id="ihcf"></div>
-            <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="dim">Give up on an indexer after</span><input data-p="indexer_timeout" type="number" min="3" style="max-width:80px"><span class="dim">seconds</span></div></div>
+            <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="dim">Give up on an indexer after</span><input data-p="indexer_timeout" type="number" min="3" style="max-width:80px"><span class="dim">seconds · marked slow after half of this</span></div></div>
           <div class="set"><div class="t">Search preferences</div><div class="d">Used for the <span class="best">★ Best</span> badge and junk flags.</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;max-width:700px"><span class="dim">Preferred quality</span><select data-p="prefs.quality" style="max-width:110px"><option>2160p</option><option>1080p</option><option>720p</option></select>
               <span class="dim">max movie</span><input data-p="prefs.max_gb_movie" type="number" step="0.5" min="0" style="max-width:80px"><span class="dim">GB · max episode</span><input data-p="prefs.max_gb_episode" type="number" step="0.1" min="0" style="max-width:80px"><span class="dim">GB</span></div>
@@ -688,9 +689,12 @@ $('#cmd').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(
   show('search');recentAdd(q);$('#qlabel').textContent='— '+q;$('#rcount').textContent='Searching all indexers…';G.open.clear();$('#rerrs').innerHTML='';
   try{const d=await api(`/api/search?q=${encodeURIComponent(q)}&cat=${$('#cat').value}`);rows=d.results.map(r=>({...r,quality:r.quality||quality(r.title),flags:r.flags||[],langs:langsOf(r.title)}));F.idx.clear();F.lang.clear();selIdx=-1;
     lastQ={q,cat:$('#cat').value};$('#watchbtn').hidden=false;
-    $('#rerrs').innerHTML=d.errors.map(x=>`<span class="pill bad" title="${esc(x.error)}">${esc(x.indexer)} failed</span>`).join(' ');render();drawSide();
+    $('#rerrs').innerHTML=errPills(d);render();drawSide();
     if(shown.length)select(0)}
   catch(err){rows=[];render();$('#rcount').innerHTML=`<span class="bad">${esc(err.message)}</span>`}};
+function errPills(d){return [...(d.slow||[]).map(x=>`<span class="pill warn" title="Answered, but took ${x.seconds} s">${esc(x.indexer)} slow (${x.seconds}s)</span>`),
+  ...(d.errors||[]).map(x=>x.timeout||x.skipped?`<span class="pill warn" title="${esc(x.error)}">${esc(x.indexer)} skipped${x.timeout?' (no answer)':''}</span>`
+    :`<span class="pill bad" title="${esc(x.error)}">${esc(x.indexer)} failed</span>`)].join(' ')}
 $('#ftext').oninput=render;
 $$('#rtable th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortDir=sortK===k?-sortDir:(k==='title'||k==='indexer'?1:-1);sortK=k;render()});
 const J={cam:true,small:false};

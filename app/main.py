@@ -231,7 +231,7 @@ async def search(q: str, cat: str = "all"):
     if not idx:
         msg = errors[0]["error"] if errors else "No indexers yet. Add your Prowlarr URL and API key in Settings."
         raise HTTPException(400, msg)
-    out = await indexers.search_all(idx, q.strip(), cat, timeout=float(cfg.get("indexer_timeout") or 15))
+    out = await indexers.search_all(idx, q.strip(), cat, timeout=float(cfg.get("indexer_timeout") or 40))
     indexers.annotate(out["results"], cfg.get("prefs") or {})
     await asyncio.to_thread(_mark_library, out["results"], cfg)
     out["errors"] = errors + out["errors"]
@@ -270,7 +270,7 @@ async def indexer_health():
         h = indexers.HEALTH.get(n, {})
         tot = h.get("ok", 0) + h.get("fail", 0)
         status = ("skipped" if indexers.skipped(n) else "failing" if h.get("streak") else
-                  "slow" if (h.get("last_ms") or 0) > 8000 else "ok" if tot else "unknown")
+                  "slow" if (h.get("last_ms") or 0) > 500 * float(config.load().get("indexer_timeout") or 40) else "ok" if tot else "unknown")
         err = h.get("last_error") or ""
         out.append({"name": n, "status": status, "last_ms": h.get("last_ms"), "success": round(100 * h.get("ok", 0) / tot) if tot else None,
                     "cloudflare": bool(re.search(r"cloudflare|flaresolverr|captcha|challenge", err, re.I)) and status in ("failing", "skipped"),

@@ -51,7 +51,7 @@ def matches(r, f):
 
 async def check(w, cfg):
     idx, _errors = await indexers.all_indexers(cfg)
-    out = await indexers.search_all(idx, w["query"], w["cat"] or "all", timeout=float(cfg.get("indexer_timeout") or 15))
+    out = await indexers.search_all(idx, w["query"], w["cat"] or "all", timeout=float(cfg.get("indexer_timeout") or 40))
     results = indexers.annotate(out["results"], cfg.get("prefs") or {})
     seen = set(w["seen"])
     new = [r for r in results if r.get("infohash") and r["infohash"] not in seen and matches(r, w["filters"])]

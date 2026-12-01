@@ -5,6 +5,11 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-01
+
+### Changed
+- **Slow indexers are no longer reported as failed.** Scanarr now waits up to **40 s** for each indexer (was 15 s; settings still on the old 15 s move to 40 s). One that answers after 20 s (half the limit) keeps its results and gets an amber **slow** label. One that hasn't answered by 40 s gets an amber **skipped (no answer)** label for that search only, and Scanarr tries it again next time. Only real errors (blocked, wrong key, site down) show red **failed** and can pause an indexer for 30 minutes. This fixes The Pirate Bay showing "failed" while it works in Prowlarr: its API sometimes takes about 20 s to answer.
+
 ## [1.4.2] - 2026-12-01
 
 ### Added

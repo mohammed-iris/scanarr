@@ -156,7 +156,7 @@ HEALTH = {}            # name -> stats
 FAIL_LIMIT, SKIP_SECONDS = 3, 1800
 
 
-def _record(name, ok, ms, err=None):
+def _record(name, ok, ms, err=None, timeout=False):
     import time
     h = HEALTH.setdefault(name, {"ok": 0, "fail": 0, "streak": 0, "last_ms": None, "last_error": None,
                                  "skip_until": 0, "last": None})
@@ -167,8 +167,10 @@ def _record(name, ok, ms, err=None):
         h["last_error"] = None
     else:
         h["fail"] += 1
-        h["streak"] += 1
         h["last_error"] = err
+        if timeout:
+            return  # slow sites (e.g. The Pirate Bay) recover on their own: skip this search only
+        h["streak"] += 1
         if h["streak"] >= FAIL_LIMIT:
             h["skip_until"] = time.time() + SKIP_SECONDS
 
@@ -196,8 +198,12 @@ async def _search_one(client, idx, query, cat):
     return parse_torznab(r.text, idx.get("name") or idx["url"])
 
 
-async def search_all(indexers, query, cat="all", timeout=15):
+async def search_all(indexers, query, cat="all", timeout=40):
+    """Results from every indexer. One answering after half the time limit (20 s at the default 40)
+    is listed in "slow"; one that hasn't answered by the limit is skipped for this search."""
     import time
+    slow_after = timeout / 2
+    slow = []
     active = [i for i in indexers if i.get("enabled", True) and i.get("url")]
     errors, results = [], []
     for i in [i for i in active if skipped(i.get("name") or i["url"])]:
@@ -208,21 +214,32 @@ async def search_all(indexers, query, cat="all", timeout=15):
         t0 = time.monotonic()
         try:
             out = await asyncio.wait_for(_search_one(client, i, query, cat), timeout)
-            _record(i.get("name") or i["url"], True, int((time.monotonic() - t0) * 1000))
-            return out
         except Exception as e:
-            msg = "timed out" if isinstance(e, (asyncio.TimeoutError, httpx.TimeoutException)) else (str(e).split("\n")[0] or type(e).__name__)
-            _record(i.get("name") or i["url"], False, int((time.monotonic() - t0) * 1000), msg[:200])
+            ms = int((time.monotonic() - t0) * 1000)
+            if isinstance(e, (asyncio.TimeoutError, httpx.TimeoutException)):
+                msg = f"no answer within {timeout:g} s - skipped for this search (it's usually just slow; try again)"
+                _record(i.get("name") or i["url"], False, ms, msg, timeout=True)
+                raise TimeoutError(msg) from e
+            msg = str(e).split("\n")[0] or type(e).__name__
+            _record(i.get("name") or i["url"], False, ms, msg[:200])
             raise RuntimeError(msg) from e
+        secs = time.monotonic() - t0
+        _record(i.get("name") or i["url"], True, int(secs * 1000))
+        if secs > slow_after:
+            slow.append({"indexer": i.get("name") or i["url"], "seconds": round(secs)})
+        return out
 
     async with httpx.AsyncClient(timeout=timeout + 5, follow_redirects=True) as client:
         outs = await asyncio.gather(*(timed(client, i) for i in active), return_exceptions=True)
     for idx, out in zip(active, outs):
         if isinstance(out, Exception):
-            errors.append({"indexer": idx.get("name") or idx["url"], "error": str(out)[:200]})
+            e = {"indexer": idx.get("name") or idx["url"], "error": str(out)[:200]}
+            if isinstance(out, TimeoutError):
+                e["timeout"] = True
+            errors.append(e)
         else:
             results.extend(out)
-    return {"results": merge_duplicates(results), "errors": errors}
+    return {"results": merge_duplicates(results), "errors": errors, "slow": slow}
 
 
 def _dup_key(r):
