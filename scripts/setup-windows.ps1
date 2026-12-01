@@ -4,6 +4,8 @@
 #   irm https://raw.githubusercontent.com/mohammed-iris/scanarr/main/scripts/setup-windows.ps1 | iex
 #
 # What it does:
+#   0. checks this computer (Windows version, memory, virtualization, WSL, Docker, internet, ports) and
+#      offers to install WSL 2 + Docker Desktop if they're missing (one admin prompt; may need a restart)
 #   1. asks you for a parent folder (e.g. C:\My Data\Docker) and creates Config, Temp and Collection in it
 #   2. optionally removes an old Scanarr install (containers only - your folders are never deleted)
 #   3. pulls the newest Scanarr image from GitHub and starts the setup wizard with your folders filled in
@@ -18,12 +20,100 @@ function Fail($text) { Say "`n$text" Red; Read-Host "Press Enter to close"; exit
 
 Say "`n=== Scanarr setup ===`n" Cyan
 
-# --- Docker running? ---------------------------------------------------------------------------
-if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
-    Fail "Docker isn't installed. Install Docker Desktop from https://www.docker.com/products/docker-desktop/ and run this again."
+# --- Checks before anything is installed ------------------------------------------------------
+$DockerExe = Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe"
+$DockerBin = Join-Path $env:ProgramFiles "Docker\Docker\resources\bin"
+if ((Test-Path $DockerBin) -and ($env:Path -notlike "*$DockerBin*")) { $env:Path += ";$DockerBin" }   # just installed: not on PATH yet
+
+function Check($name, $ok, $detail, $level = "bad") {
+    $mark = if ($ok) { "OK  " } elseif ($level -eq "warn") { "!   " } else { "X   " }
+    $col = if ($ok) { "Green" } elseif ($level -eq "warn") { "Yellow" } else { "Red" }
+    Say ("  {0}{1,-22} {2}" -f $mark, $name, $detail) $col
 }
-docker info *> $null
-if ($LASTEXITCODE -ne 0) { Fail "Docker Desktop isn't running. Start it, wait until it says 'Engine running', then run this again." }
+function DockerUp { docker info *> $null; return ($LASTEXITCODE -eq 0) }
+
+Say "Checking this computer..." Cyan
+$os = [Environment]::OSVersion.Version
+$osOk = $os.Build -ge 19044
+Check "Windows version" $osOk ("build $($os.Build)" + $(if (-not $osOk) { " - Docker Desktop needs Windows 10 21H2 (19044) or newer" } else { "" }))
+$ramGB = [math]::Round((Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue).TotalPhysicalMemory / 1GB)
+Check "Memory" ($ramGB -ge 8) "$ramGB GB" $(if ($ramGB -ge 4) { "warn" } else { "bad" })
+$virt = $null
+try { $virt = (Get-CimInstance Win32_Processor -ErrorAction Stop | Select-Object -First 1).VirtualizationFirmwareEnabled } catch { }
+$hyper = $false
+try { $hyper = [bool](Get-CimInstance Win32_ComputerSystem).HypervisorPresent } catch { }
+Check "Virtualization" ($virt -or $hyper) $(if ($virt -or $hyper) { "on" } else { "off - turn on Intel VT-x / AMD-V (SVM) in the BIOS/UEFI" }) "warn"
+wsl.exe --status *> $null
+$wslOk = ($LASTEXITCODE -eq 0)
+Check "WSL 2" $wslOk $(if ($wslOk) { "installed" } else { "not installed yet" }) "warn"
+$haveDocker = [bool](Get-Command docker -ErrorAction SilentlyContinue) -or (Test-Path $DockerExe)
+Check "Docker Desktop" $haveDocker $(if ($haveDocker) { "installed" } else { "not installed yet" }) "warn"
+$net = $false
+try { Invoke-WebRequest "https://ghcr.io/v2/" -UseBasicParsing -TimeoutSec 8 | Out-Null; $net = $true }
+catch { if ($_.Exception.Response) { $net = $true } }      # 401 = reachable (it wants a login for the API itself)
+Check "Internet / GitHub" $net $(if ($net) { "ghcr.io reachable" } else { "can't reach ghcr.io - check the internet connection or firewall" })
+foreach ($port in @($WizardPort, 9797)) {
+    $taken = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
+    Check "Port $port" (-not $taken) $(if ($taken) { "in use by another program" } else { "free" }) "warn"
+}
+if (-not $osOk) { Fail "This Windows version is too old for Docker Desktop. Update Windows and run this again." }
+if (-not $net) { Fail "No connection to GitHub's image registry (ghcr.io). Check the internet connection and run this again." }
+
+# --- Install Docker Desktop if it's missing ----------------------------------------------------
+function Elevated($file, $argList) {
+    # one Windows admin prompt (UAC) for this step only
+    try { $p = Start-Process $file -ArgumentList $argList -Verb RunAs -Wait -PassThru -ErrorAction Stop; return $p.ExitCode }
+    catch { Say "  (the administrator prompt was cancelled or failed: $($_.Exception.Message))" Yellow; return -1 }
+}
+$needRestart = $false
+if (-not $haveDocker) {
+    Say "`nDocker Desktop isn't installed. Scanarr needs it." Yellow
+    Say "  - It's free for personal use and small businesses; larger companies need a paid Docker subscription." DarkGray
+    Say "  - Installing needs administrator rights (one Windows prompt) and may need a restart." DarkGray
+    $ans = Read-Host "Install WSL 2 and Docker Desktop now? (Y/n)"
+    if ($ans -match '^(n|no)$') { Fail "OK - install Docker Desktop from https://www.docker.com/products/docker-desktop/ and run this again." }
+    if (-not $wslOk) {
+        Say "Installing WSL 2..." Cyan
+        $code = Elevated "wsl.exe" "--install --no-distribution"
+        if ($code -ne 0) { Say "WSL setup returned $code - Docker's installer will try again." Yellow }
+        $needRestart = $true
+    }
+    Say "Installing Docker Desktop (a few minutes)..." Cyan
+    $done = $false
+    if (Get-Command winget -ErrorAction SilentlyContinue) {
+        winget install -e --id Docker.DockerDesktop --accept-package-agreements --accept-source-agreements
+        $done = ($LASTEXITCODE -eq 0) -or (Test-Path $DockerExe)
+    }
+    if (-not $done) {
+        $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
+        $installer = Join-Path $env:TEMP "DockerDesktopInstaller.exe"
+        Say "Downloading Docker Desktop from docker.com..." Cyan
+        try { Invoke-WebRequest "https://desktop.docker.com/win/main/$arch/Docker%20Desktop%20Installer.exe" -OutFile $installer -UseBasicParsing }
+        catch { Fail "Couldn't download Docker Desktop: $($_.Exception.Message)" }
+        $code = Elevated $installer "install --quiet --accept-license --backend=wsl-2"
+        Remove-Item $installer -ErrorAction SilentlyContinue
+        $done = ($code -eq 0) -or (Test-Path $DockerExe)
+    }
+    if (-not $done) { Fail "Docker Desktop didn't install. Install it from https://www.docker.com/products/docker-desktop/ and run this again." }
+    if ((Test-Path $DockerBin) -and ($env:Path -notlike "*$DockerBin*")) { $env:Path += ";$DockerBin" }
+    Say "Docker Desktop installed." Green
+    if ($needRestart) {
+        Say "`nWindows needs a restart to finish setting up WSL 2." Yellow
+        Say "Restart the computer, then double-click Scanarr Setup again - it continues from here." Yellow
+        Read-Host "Press Enter to close"
+        exit 0
+    }
+}
+
+# --- Docker running? ---------------------------------------------------------------------------
+if (-not (DockerUp)) {
+    if (Test-Path $DockerExe) {
+        Say "`nStarting Docker Desktop (the first start can take a few minutes; accept its terms if it asks)..." Cyan
+        Start-Process $DockerExe
+        for ($i = 0; $i -lt 90 -and -not (DockerUp); $i++) { Start-Sleep 2 }
+    }
+    if (-not (DockerUp)) { Fail "Docker Desktop isn't running yet. Wait until it says 'Engine running', then run this again. (Just installed it? Restart the computer first.)" }
+}
 Say "Docker is running." Green
 
 # --- Parent folder -----------------------------------------------------------------------------
@@ -52,6 +142,10 @@ $Folders = [ordered]@{
     completed = $Collection
 }
 foreach ($f in $Folders.Values) { New-Item -ItemType Directory -Force -Path $f | Out-Null }
+try {
+    $freeGB = [math]::Round((Get-PSDrive -Name $Parent.Substring(0, 1) -ErrorAction Stop).Free / 1GB)
+    if ($freeGB -lt 20) { Say "`nOnly $freeGB GB free on $($Parent.Substring(0, 2)) - downloads need room. Consider another drive." Yellow }
+} catch { }
 Say "`nFolders ready:" Green
 $Folders.GetEnumerator() | ForEach-Object { Say ("  {0,-10} {1}" -f $_.Key, $_.Value) }
 
@@ -69,7 +163,8 @@ if ($old.Count -gt 0 -and $old[0]) {
 }
 
 # --- Newest image ------------------------------------------------------------------------------
-Say "`nDownloading the newest Scanarr from GitHub..." Cyan
+$have = docker image inspect $Image *> $null; $have = ($LASTEXITCODE -eq 0)
+Say $(if ($have) { "`nChecking for a newer Scanarr on GitHub..." } else { "`nDownloading Scanarr from GitHub (first time: a minute or two)..." }) Cyan
 docker pull $Image
 if ($LASTEXITCODE -ne 0) { Fail "Couldn't download $Image. Check your internet connection." }
 $ver = $null

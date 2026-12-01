@@ -8,6 +8,8 @@ It works the same everywhere: a Windows laptop, a Mac, a Linux PC or a NAS. The 
 
 Skip this if `docker version` already works on the machine, or if Docker is already installed on your NAS.
 
+**Windows, Mac and Linux: the double-click setup (step 1) can do this for you.** It checks the computer first and, if Docker is missing, asks before installing it (one administrator prompt; on Windows a restart may be needed, then double-click again). The steps below are for doing it by hand, or if the automatic install doesn't work.
+
 ### Windows 10 / 11
 
 You need 64-bit Windows 10 21H2 or newer (or Windows 11) and about 8 GB of RAM.
@@ -64,7 +66,7 @@ Pick the one that matches your machine.
 
 ### Windows, Mac or Linux: double-click
 
-Download the file for your computer from the **[latest release](https://github.com/mohammed-iris/scanarr/releases/latest)** and double-click it. It checks that Docker is running, asks for a parent folder (Config, Temp and Collection are created inside it), offers to remove an old install, downloads the newest Scanarr and **opens the wizard in your browser, already signed in**, with your folders filled in. No administrator rights needed.
+Download the file for your computer from the **[latest release](https://github.com/mohammed-iris/scanarr/releases/latest)** and double-click it. It checks the computer (Windows/macOS version, memory, virtualization, WSL, Docker, internet, ports, free space), offers to install Docker if it's missing, makes sure Docker is running, asks for a parent folder (Config, Temp and Collection are created inside it), offers to remove an old install, downloads the newest Scanarr and **opens the wizard in your browser, already signed in**, with your folders filled in. No administrator rights needed.
 
 | Computer | File | The first time |
 |---|---|---|
