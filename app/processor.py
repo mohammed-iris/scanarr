@@ -654,7 +654,8 @@ def unsorted_pass(osub, tmdb, cfg):
     if not os.path.isdir(root):
         return 0
     start = time.time()
-    todo = [c for c in _unsorted_candidates(root, start) if not activity.review_exists_for(c[0])]
+    reviewed = activity.reviewed_paths()
+    todo = [c for c in _unsorted_candidates(root, start) if c[0] not in reviewed]
     if not todo:
         return 0
     total, done, tried = len(todo), 0, 0

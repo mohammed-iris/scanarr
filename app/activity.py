@@ -107,14 +107,15 @@ def recent(limit=300):
 
 def prune(log_days, renames_days, now=None):
     """Delete old history so the database can't grow forever. 0 = keep. The Log keeps at least 30 days
-    (Downloads -> Completed is built from it). Pending reviews are never deleted. Returns rows removed."""
+    (Downloads -> Completed is built from it). Pending and dismissed reviews are never deleted. Returns rows removed."""
     now = now if now is not None else time.time()
     removed = 0
     with _lock, _conn() as c:
         if log_days:
             cut = now - max(30, int(log_days)) * 86400
             removed += c.execute("DELETE FROM activity WHERE ts < ?", (cut,)).rowcount
-            removed += c.execute("DELETE FROM reviews WHERE ts < ? AND status != 'pending'", (cut,)).rowcount
+            # finished reviews only: pending ones still need you, dismissed ones keep Unsorted files from coming back
+            removed += c.execute("DELETE FROM reviews WHERE ts < ? AND status = 'done'", (cut,)).rowcount
         if renames_days:
             cut = now - max(1, int(renames_days)) * 86400
             removed += c.execute("DELETE FROM renames WHERE ts < ?", (cut,)).rowcount
@@ -182,8 +183,13 @@ def set_review_status(rid, status):
 
 def review_exists_for(path):
     """True if a pending OR dismissed review covers this file (Unsorted folder), so it isn't re-queued."""
+    return path in reviewed_paths()
+
+
+def reviewed_paths():
+    """Every file covered by a pending or dismissed review - read once per Unsorted pass, not once per file."""
     rows = _q("SELECT items FROM reviews WHERE status IN ('pending','dismissed')")
-    return any(any(i.get("src") == path for i in json.loads(r["items"])) for r in rows)
+    return {i.get("src") for r in rows for i in json.loads(r["items"] or "[]")}
 
 
 # subtitle retries
@@ -306,7 +312,7 @@ def _wrow(r):
 
 def watch_add(query, cat, filters, seen):
     return _q("INSERT INTO watch(query, cat, filters, created, last_check, seen, hits) VALUES(?,?,?,?,?,?,?)",
-              (query, cat, json.dumps(filters), time.time(), time.time(), json.dumps(sorted(set(seen))), "[]"))
+              (query, cat, json.dumps(filters), time.time(), time.time(), json.dumps(list(dict.fromkeys(seen))), "[]"))
 
 
 def watches():
@@ -322,7 +328,7 @@ def watch_update(wid, seen=None, hits=None, checked=True):
     if not w:
         return
     _q("UPDATE watch SET seen=?, hits=?, last_check=? WHERE id=?",
-       (json.dumps(sorted(set(seen if seen is not None else w["seen"]))),
+       (json.dumps(list(dict.fromkeys(seen if seen is not None else w["seen"]))),
         json.dumps(hits if hits is not None else w["hits"]),
         time.time() if checked else w["last_check"], wid))
 

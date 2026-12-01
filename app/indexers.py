@@ -97,8 +97,14 @@ def _parse_item(item, indexer_name):
         "torrent_url": link,
         "category": top_category(cats),
         "infohash": infohash,
-        "comments": item.findtext("comments") or "",
+        "comments": _web_link(item.findtext("comments")),
     }
+
+
+def _web_link(u):
+    """Indexer pages are shown as links: only plain web addresses, never javascript: or data: URLs."""
+    u = (u or "").strip()
+    return u if re.match(r"^https?://", u, re.I) else ""
 
 
 # ---------------------------------------------------------------- junk flags + best pick

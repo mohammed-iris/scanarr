@@ -6,8 +6,10 @@ import struct
 
 import httpx
 
+from .version import __version__
+
 API = "https://api.opensubtitles.com/api/v1"
-UA = "Scanarr v0.1"
+UA = f"Scanarr v{__version__}"   # OpenSubtitles asks apps to send their real name and version
 
 
 def os_hash(path):

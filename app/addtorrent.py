@@ -113,7 +113,10 @@ def read_magnet(link):
             if len(v) == 40:
                 h = v.lower()
             elif len(v) == 32:
-                h = base64.b32decode(v.upper()).hex()
+                try:
+                    h = base64.b32decode(v.upper()).hex()
+                except ValueError:
+                    raise BadTorrent("magnet link has a damaged info hash") from None
     if not h and not any(x.startswith("urn:btmh:") for x in q.get("xt", [])):
         raise BadTorrent("magnet link has no info hash")
     name = unquote_plus(q.get("dn", [""])[0]) or (h or "magnet link")
