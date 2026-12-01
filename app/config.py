@@ -40,7 +40,7 @@ DEFAULTS = {
     # Search result preferences: used for junk flags and the "Best pick" badge
     "prefs": {"quality": "1080p", "max_gb_movie": 4, "max_gb_episode": 1.5,
               "hide_cam": True, "hide_suspicious": False},
-    "indexer_timeout": 15,     # seconds; slow indexers are cut off so searches stay fast
+    "indexer_timeout": 40,     # seconds; an indexer answering after half of this is shown as slow
     "ntfy_url": "",            # optional push notifications, e.g. https://ntfy.sh/your-secret-topic
     "notify_done": True,       # also push "Ready: <name>" when a download is renamed and on disk (never for Extras)
     # Completed as seen from your computer, for "Copy path" in Files, e.g. \\UGREEN-NAS\Media or C:\My Data\Completed
@@ -90,6 +90,8 @@ def _migrate(d):
     sf = d.get("subfolders") or {}
     if sf.get("xxx") == "XXX":
         sf["xxx"] = "Extras"
+    if d.get("indexer_timeout") == 15:  # old default cut off slow sites like The Pirate Bay
+        d["indexer_timeout"] = 40
     return d
 
 
