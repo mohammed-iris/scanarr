@@ -1,4 +1,4 @@
-"""Setup wizard: random login required for everything except /api/ping; removes itself after a good install."""
+"""Setup wizard: secret link (or your own login) required for everything except /api/ping; removes itself after a good install."""
 import base64
 
 from fastapi.testclient import TestClient
@@ -10,25 +10,38 @@ def _auth(user, pw):
     return {"Authorization": "Basic " + base64.b64encode(f"{user}:{pw}".encode()).decode()}
 
 
-def test_login_is_random_and_required():
-    u, p = setup_app.LOGIN["user"], setup_app.LOGIN["password"]
-    assert u.startswith("setup-") and len(p) >= 16
+def test_link_key_is_random_and_required():
+    k = setup_app.KEY
+    assert len(k) >= 20
     c = TestClient(setup_app.app)
     assert c.get("/api/ping").status_code == 200                    # open: only says it's up
-    for path in ("/", "/api/env", "/api/job"):
-        r = c.get(path)
-        assert r.status_code == 401 and "Basic" in r.headers["www-authenticate"]
-    assert c.get("/api/job", headers=_auth(u, "wrong")).status_code == 401
-    assert c.get("/api/job", headers=_auth("setup-xxxx", p)).status_code == 401
-    assert c.get("/api/job", headers={"Authorization": "Basic !!!"}).status_code == 401
-    assert c.get("/api/job", headers=_auth(u, p)).status_code == 200
+    r = c.get("/")
+    assert r.status_code == 401 and "SETUP KEY" in r.text and "www-authenticate" not in r.headers   # page, no popup
+    for path in ("/api/env", "/api/job"):
+        assert c.get(path).status_code == 401
+    assert c.get("/?key=wrong").status_code == 401 and "not right" in c.get("/?key=wrong").text
+    assert c.get("/api/job", headers=_auth(setup_app.LOGIN["user"], setup_app.LOGIN["password"])).status_code == 401  # no hidden login
     assert c.post("/api/uninstall", json={"confirm": "UNINSTALL"}).status_code == 401
 
 
-def test_login_printed_in_log(capsys):
+def test_link_signs_in_and_hides_the_key():
+    c = TestClient(setup_app.app)
+    r = c.get(f"/?key={setup_app.KEY}", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/"                   # key leaves the address bar
+    ck = r.headers["set-cookie"].lower()
+    assert "httponly" in ck and "samesite=strict" in ck
+    assert c.get("/api/job").status_code == 200                                    # cookie from now on
+    assert c.get("/").status_code == 200
+    c2 = TestClient(setup_app.app)
+    c2.cookies.set(setup_app.COOKIE, "guess")
+    assert c2.get("/api/job").status_code == 401
+    assert c2.get(f"/api/job?key={setup_app.KEY}").status_code == 401              # the key in a URL only works on pages
+
+
+def test_link_printed_in_log(capsys):
     setup_app.show_login()
     out = capsys.readouterr().out
-    assert f"SETUP LOGIN  user: {setup_app.LOGIN['user']}  password: {setup_app.LOGIN['password']}" in out
+    assert f"http://<this-machine>:9700/?key={setup_app.KEY}" in out and f"SETUP KEY: {setup_app.KEY}" in out
 
 
 def test_auto_stop_only_after_success(monkeypatch):
@@ -69,7 +82,7 @@ def test_using_the_wizard_resets_the_idle_clock():
     c = TestClient(setup_app.app)
     assert c.get("/api/ping").status_code == 200 and setup_app.LAST_USE["ts"] == 0.0       # open path: not "use"
     assert c.get("/api/ping2", auth=("x", "y")).status_code == 401 and setup_app.LAST_USE["ts"] == 0.0
-    c.get("/", auth=(setup_app.LOGIN["user"], setup_app.LOGIN["password"]))
+    c.get(f"/?key={setup_app.KEY}")
     assert setup_app.LAST_USE["ts"] > 0
 
 
@@ -83,6 +96,9 @@ def test_own_login_from_environment(monkeypatch, capsys):
         m.show_login()
         out = capsys.readouterr().out
         assert "Pw7x" not in out and "your login" in out and "WARNING" in out      # never printed, weak warned
+        c = TestClient(m.app)
+        assert c.get("/api/job", headers=_auth("iris", "Pw7x")).status_code == 200
+        assert "Basic" in c.get("/?basic=1").headers["www-authenticate"]
     finally:
         monkeypatch.delenv("SETUP_USERNAME")
         monkeypatch.delenv("SETUP_PASSWORD")

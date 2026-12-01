@@ -81,11 +81,32 @@ docker run -d --name scanarr-setup -p 9700:9700 --user 0:0 -v /var/run/docker.so
 1. Open **Docker → Project → Create**. Name it `scanarr-setup`.
 2. Paste the contents of [`docker-compose.yml`](docker-compose.yml) from this repository and **Deploy**.
 
-Then open **`http://<that-machine>:9700`** in a browser (for example `http://localhost:9700` on the laptop, or `http://192.168.1.50:9700` for the NAS).
+### Open the wizard: the sign-in link is in its log
 
-**Wizard login:** the wizard can create and remove containers, so it asks for a login. A new random user and password are made every time it starts and printed in its log: on the NAS, **Docker → Containers → scanarr-setup → Logs** (look for `SETUP LOGIN`); on a computer, `docker logs scanarr-setup`. The Windows one-line setup shows it for you and copies the password.
+The wizard can create and remove containers, so it's protected by a **secret link that's new every time it starts**. Opening the link signs you in; there's nothing to type. (The Windows one-line setup opens it for you.)
 
-Rather pick your own? Add `SETUP_USERNAME` and `SETUP_PASSWORD` (10+ characters) under `environment:` in the wizard's compose file, or `-e SETUP_USERNAME=... -e SETUP_PASSWORD=...` to the `docker run` command. The log then confirms it without printing the password.
+Find it in the wizard's log, in the box that starts with *open this link to sign in*:
+
+| Where the wizard runs | Where to see its log |
+|---|---|
+| UGREEN NAS | Docker app → **Container** → `scanarr-setup` → **Log** |
+| Synology NAS | Container Manager → **Container** → `scanarr-setup` → **Log** |
+| Windows or Mac (Docker Desktop) | Docker Desktop → **Containers** → `scanarr-setup` → **Logs** tab |
+| Any terminal | `docker logs scanarr-setup` |
+
+It looks like this:
+
+```
+  Scanarr setup wizard - open this link to sign in (new every time it starts):
+
+    http://<this-machine>:9700/?key=Xk3v...
+
+  SETUP KEY: Xk3v...
+```
+
+Replace `<this-machine>` with the machine's address: `localhost` on the same computer, or the NAS's IP such as `192.168.1.50`. Opened `http://<this-machine>:9700` without the link? The page asks for the **SETUP KEY**: copy it from the same box. The key changes every time the wizard starts, so always take the newest one.
+
+Rather use a login you choose? Add `SETUP_USERNAME` and `SETUP_PASSWORD` (10+ characters) under `environment:` in the wizard's compose file, or `-e SETUP_USERNAME=... -e SETUP_PASSWORD=...` to the `docker run` command. The link keeps working too.
 
 **The wizard never stays around:** it removes itself 2 minutes after a successful install (or right away with its button), and after 60 minutes without use if no install was finished. Scanarr keeps running; start the wizard again whenever you need it.
 

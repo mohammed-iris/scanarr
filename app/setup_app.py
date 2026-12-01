@@ -4,9 +4,9 @@ With Docker access (the Docker socket mounted), it validates folders/ports with 
 deploys the stack and runs an end-to-end check. Without it (some NAS UIs block the socket), it still
 validates what it can and gives you ONE compose file to paste into your Docker UI.
 
-It can create and remove containers, so it's protected: every start makes a random login, printed in the
-container's log (Docker -> Containers -> scanarr-setup -> Logs), unless you choose one with SETUP_USERNAME and
-SETUP_PASSWORD. It never stays around: it removes itself 2 minutes after a successful install, and after
+It can create and remove containers, so it's protected: every start makes a new secret link, printed in the
+container's log (Docker -> Containers -> scanarr-setup -> Logs). Opening it signs you in - nothing to type.
+SETUP_USERNAME / SETUP_PASSWORD add a login of your own choosing instead. It never stays around: it removes itself 2 minutes after a successful install, and after
 60 minutes without use if nobody finishes one (SETUP_AUTO_STOP_MINUTES / SETUP_IDLE_MINUTES, 0 = off).
 """
 import base64
@@ -22,7 +22,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import Body, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import stack
@@ -33,6 +33,8 @@ CUSTOM_LOGIN = bool(os.environ.get("SETUP_USERNAME") and os.environ.get("SETUP_P
 LOGIN = {"user": os.environ.get("SETUP_USERNAME") if CUSTOM_LOGIN else
          "setup-" + "".join(secrets.choice("abcdefghijkmnpqrstuvwxyz23456789") for _ in range(4)),
          "password": os.environ.get("SETUP_PASSWORD") if CUSTOM_LOGIN else secrets.token_urlsafe(12)}
+KEY = os.environ.get("SETUP_KEY") or secrets.token_urlsafe(18)   # the secret in the one-click link
+COOKIE = "scanarr_setup"
 OPEN_PATHS = {"/api/ping"}   # answers only {"ok": true}; the Windows script uses it to wait for the wizard
 
 
@@ -48,17 +50,23 @@ IDLE_MINUTES = _minutes("SETUP_IDLE_MINUTES", "60")            # nobody used it 
 LAST_USE = {"ts": time.time()}
 
 
+def setup_link(host="<this-machine>", port=9700):
+    return f"http://{host}:{port}/?key={KEY}"
+
+
 def show_login():
     line = "=" * 64
+    print(f"\n{line}\n  Scanarr setup wizard - open this link to sign in (new every time it starts):\n\n"
+          f"    {setup_link()}\n\n"
+          f"  <this-machine> = this computer's or NAS's address, e.g. 192.168.1.50 (or localhost on this computer).\n"
+          f"  Changed the port? Use yours instead of 9700.\n"
+          f"  SETUP KEY: {KEY}\n{line}\n", flush=True)
     if CUSTOM_LOGIN:
         weak = len(LOGIN["password"]) < 10
         print(f"\n{line}\n  Scanarr setup wizard - using your login from SETUP_USERNAME / SETUP_PASSWORD\n"
               f"  SETUP LOGIN  user: {LOGIN['user']}  password: (the one you set)\n"
               + ("  WARNING: SETUP_PASSWORD is shorter than 10 characters - choose a longer one.\n" if weak else "")
               + f"{line}\n", flush=True)
-    else:
-        print(f"\n{line}\n  Scanarr setup wizard - login (new every time it starts)\n"
-              f"  SETUP LOGIN  user: {LOGIN['user']}  password: {LOGIN['password']}\n{line}\n", flush=True)
     if IDLE_MINUTES:
         print(f"  The wizard removes itself after {IDLE_MINUTES} minutes without use.\n", flush=True)
 
@@ -92,8 +100,12 @@ app = FastAPI(title="Scanarr setup", docs_url=None, redoc_url=None, openapi_url=
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 
 
+def _key_ok(value):
+    return bool(value) and hmac.compare_digest(str(value).encode(), KEY.encode())
+
+
 def _authorized(header):
-    if not header or not header.lower().startswith("basic "):
+    if not CUSTOM_LOGIN or not header or not header.lower().startswith("basic "):
         return False
     try:
         user, _, pw = base64.b64decode(header[6:].strip()).decode("utf-8").partition(":")
@@ -104,15 +116,47 @@ def _authorized(header):
 
 @app.middleware("http")
 async def require_login(request: Request, call_next):
-    if request.url.path in OPEN_PATHS:
+    path = request.url.path
+    if path in OPEN_PATHS:
         return await call_next(request)
-    if _authorized(request.headers.get("authorization")):
+    key = request.query_params.get("key")
+    if key is not None and request.method == "GET" and not path.startswith("/api/"):
+        if not _key_ok(key.strip()):
+            return _signin_page(wrong=True)
+        # opened the link: remember it in a cookie and drop the key from the address bar
+        r = RedirectResponse(path, status_code=303)
+        r.set_cookie(COOKIE, KEY, httponly=True, samesite="strict", path="/")
         LAST_USE["ts"] = time.time()
-    else:
-        return Response("Login required. The setup wizard's login is in its container log "
-                        "(Docker -> Containers -> scanarr-setup -> Logs).", status_code=401,
+        return r
+    if _key_ok(request.cookies.get(COOKIE)) or _authorized(request.headers.get("authorization")):
+        LAST_USE["ts"] = time.time()
+        return await call_next(request)
+    if CUSTOM_LOGIN and request.query_params.get("basic"):          # your own SETUP_USERNAME: browser login box
+        return Response("Login required.", status_code=401,
                         headers={"WWW-Authenticate": 'Basic realm="Scanarr setup", charset="UTF-8"'})
-    return await call_next(request)
+    if path.startswith("/api/"):
+        return Response("Sign in first: open the link from the wizard's log (Docker -> Containers -> scanarr-setup -> Logs).",
+                        status_code=401)
+    return _signin_page()
+
+
+def _signin_page(wrong=False):
+    """No secret yet: a one-field page instead of a browser login box. The key is in the container's log."""
+    basic = ' Or <a href="/?basic=1">sign in with your SETUP_USERNAME</a>.' if CUSTOM_LOGIN else ""
+    html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scanarr setup</title><link rel="icon" href="/static/icon-192.png"><style>
+body{{font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:#1e1e1e;color:#ccc;display:grid;place-items:center;min-height:100vh;margin:0}}
+.c{{background:#252526;border:1px solid #3c3c3c;border-radius:8px;padding:26px 28px;max-width:460px;margin:16px}}
+h1{{font-size:18px;font-weight:500;color:#e7e7e7;margin:0 0 8px}}p{{color:#8b8b8b;margin:0 0 14px}}code{{color:#4ec9b0}}
+input{{font:13px ui-monospace,Consolas,monospace;width:100%;box-sizing:border-box;background:#313131;color:#ccc;border:1px solid #3c3c3c;border-radius:3px;padding:8px 10px;margin-bottom:10px}}
+button{{background:#0078d4;color:#fff;border:0;border-radius:3px;padding:8px 18px;font:inherit;cursor:pointer}}.bad{{color:#f48771}}a{{color:#2489db}}
+</style></head><body><div class="c"><h1>Scanarr setup</h1>
+<p>Open the link from the wizard's log, or paste the <b>SETUP KEY</b> from it here.</p>
+<p>Where's the log? Docker app → Containers → <code>scanarr-setup</code> → Logs, or <code>docker logs scanarr-setup</code>.{basic}</p>
+{'<p class="bad">That key is not right. It changes every time the wizard starts - take the newest one.</p>' if wrong else ''}
+<form method="get" action="/"><input name="key" placeholder="SETUP KEY" autocomplete="off" spellcheck="false" autofocus><button>Sign in</button></form>
+</div></body></html>"""
+    return HTMLResponse(html, status_code=401)
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
