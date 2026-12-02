@@ -1,5 +1,7 @@
 """Parallel search across Torznab indexers."""
 import asyncio
+import json
+import time
 import re
 import xml.etree.ElementTree as ET
 from urllib.parse import quote
@@ -286,7 +288,7 @@ async def prowlarr_indexers(pcfg, max_age=300):
         if r.status_code == 401:
             raise RuntimeError("Prowlarr rejected the API key")
         r.raise_for_status()
-    data = [{"name": i.get("name") or f"Indexer {i['id']}", "url": f"{url}/{i['id']}/api",
+    data = [{"name": i.get("name") or f"Indexer {i['id']}", "url": f"{url}/{i['id']}/api", "id": i["id"],
              "apikey": key, "enabled": True, "source": "prowlarr", "privacy": i.get("privacy")}
             for i in r.json() if i.get("enable") and i.get("protocol", "torrent") == "torrent"]
     c.update(ts=time.time(), key=(url, key), data=data)
@@ -309,14 +311,91 @@ async def all_indexers(cfg):
     return found + extra, errors
 
 
+async def _caps(client, idx):
+    params = {"t": "caps"}
+    if idx.get("apikey"):
+        params["apikey"] = idx["apikey"]
+    r = await client.get(idx["url"], params=params)
+    r.raise_for_status()
+    root = ET.fromstring(r.text)
+    if root.tag == "error":
+        raise RuntimeError(root.get("description"))
+    return True
+
+
 async def test_indexer(idx):
     async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
-        params = {"t": "caps"}
-        if idx.get("apikey"):
-            params["apikey"] = idx["apikey"]
-        r = await client.get(idx["url"], params=params)
-        r.raise_for_status()
-        root = ET.fromstring(r.text)
-        if root.tag == "error":
-            raise RuntimeError(root.get("description"))
-        return True
+        return await _caps(client, idx)
+
+
+# ---- indexer tests (the same test as Prowlarr's "Test" / "Test All Indexers") ----
+TESTS = {}               # name -> {"ok", "ms", "error", "at"}
+RETEST_SECONDS = 600     # a test younger than this is reused when a search asks again
+TEST_TIMEOUT = 60
+
+
+def _failures(body):
+    """Prowlarr's reason for a failed test (it answers with a list of validation failures)."""
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return None
+    if isinstance(data, list):
+        return "; ".join(f["errorMessage"] for f in data if isinstance(f, dict) and f.get("errorMessage")) or None
+    if isinstance(data, dict):
+        return data.get("message") or data.get("errorMessage")
+    return None
+
+
+async def _prowlarr_test(client, pcfg, iid):
+    url, key = (pcfg.get("url") or "").rstrip("/"), pcfg.get("api_key") or ""
+    hdr = {"X-Api-Key": key}
+    r = await client.get(f"{url}/api/v1/indexer/{iid}", headers=hdr)
+    r.raise_for_status()
+    t = await client.post(f"{url}/api/v1/indexer/test", headers=hdr, json=r.json())
+    if t.status_code < 300:
+        return None
+    return _failures(t.text) or f"Prowlarr answered HTTP {t.status_code}"
+
+
+def _store_test(name, ok, ms, err):
+    TESTS[name] = {"ok": ok, "ms": ms, "error": err, "at": time.time()}
+    h = HEALTH.get(name)
+    if ok and h:  # a passing test brings a paused indexer straight back
+        h["streak"], h["skip_until"] = 0, 0
+    return TESTS[name]
+
+
+async def test_one(client, idx, pcfg):
+    name = idx.get("name") or idx["url"]
+    t0 = time.monotonic()
+    try:
+        if idx.get("source") == "prowlarr" and idx.get("id") is not None:
+            err = await asyncio.wait_for(_prowlarr_test(client, pcfg, idx["id"]), TEST_TIMEOUT)
+        else:
+            await asyncio.wait_for(_caps(client, idx), TEST_TIMEOUT)
+            err = None
+    except (asyncio.TimeoutError, httpx.TimeoutException):
+        err = f"no answer within {TEST_TIMEOUT} s"
+    except Exception as e:
+        err = str(e).split("\n")[0] or type(e).__name__
+    return _store_test(name, err is None, int((time.monotonic() - t0) * 1000), err and err[:200])
+
+
+async def test_many(idxs, pcfg, fresh=True):
+    """Test several indexers, 4 at a time. fresh=False reuses a test from the last 10 minutes."""
+    sem, out, todo = asyncio.Semaphore(4), {}, []
+    for i in idxs:
+        name = i.get("name") or i["url"]
+        t = TESTS.get(name)
+        if not fresh and t and time.time() - t["at"] < RETEST_SECONDS:
+            out[name] = t
+        else:
+            todo.append(i)
+    if todo:
+        async with httpx.AsyncClient(timeout=TEST_TIMEOUT + 5, follow_redirects=True) as client:
+            async def one(i):
+                async with sem:
+                    return i.get("name") or i["url"], await test_one(client, i, pcfg)
+            out.update(dict(await asyncio.gather(*(one(i) for i in todo))))
+    return out

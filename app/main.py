@@ -78,9 +78,11 @@ async def lifespan(_app):
     _loop["loop"] = asyncio.get_running_loop()
     task = asyncio.create_task(_worker())
     sync = asyncio.create_task(_sync_updater())
+    tests = asyncio.create_task(_test_indexers_periodically())
     yield
     task.cancel()
     sync.cancel()
+    tests.cancel()
 
 
 async def _sync_updater():
@@ -88,6 +90,21 @@ async def _sync_updater():
     await asyncio.sleep(60)
     from . import updates
     await asyncio.to_thread(updates.sync_updater)
+
+
+async def _test_indexers_periodically():
+    """Test every indexer 90 s after start, then every indexer_test_hours (default 6; 0 = off)."""
+    await asyncio.sleep(90)
+    while True:
+        cfg = config.load()
+        hours = float(cfg.get("indexer_test_hours") or 0)
+        if hours > 0:
+            try:
+                idx, _ = await indexers.all_indexers(cfg)
+                await indexers.test_many([i for i in idx if i.get("enabled", True)], cfg.get("prowlarr") or {})
+            except Exception:
+                pass
+        await asyncio.sleep(max(hours, 1) * 3600 if hours > 0 else 3600)
 
 
 app = FastAPI(title="Scanarr", lifespan=lifespan)
@@ -274,10 +291,25 @@ async def indexer_health():
         err = h.get("last_error") or ""
         out.append({"name": n, "status": status, "last_ms": h.get("last_ms"), "success": round(100 * h.get("ok", 0) / tot) if tot else None,
                     "cloudflare": bool(re.search(r"cloudflare|flaresolverr|captcha|challenge", err, re.I)) and status in ("failing", "skipped"),
-                    "searches": tot, "last_error": h.get("last_error"),
+                    "searches": tot, "last_error": h.get("last_error"), "test": indexers.TESTS.get(n),
                     "skip_mins": max(0, int((h.get("skip_until", 0) - _t.time()) / 60)) if indexers.skipped(n) else 0})
     st = config.load().get("stack") or {}
     return {"indexers": out, "errors": errors, "flaresolverr": bool(st.get("flaresolverr")), "managed": bool(st.get("managed"))}
+
+
+@app.post("/api/indexers/test")
+async def indexers_test(payload: dict = Body(default={})):
+    """Test all indexers (Test all button), or the ones named (a search found them slow / not answering;
+    a test from the last 10 minutes is reused then)."""
+    cfg = config.load()
+    idx, errors = await indexers.all_indexers(cfg)
+    names = payload.get("names")
+    if names:
+        idx = [i for i in idx if i["name"] in names]
+    if not idx:
+        raise HTTPException(400, errors[0]["error"] if errors else "No indexers to test.")
+    res = await indexers.test_many(idx, cfg.get("prowlarr") or {}, fresh=not names or bool(payload.get("fresh")))
+    return {"results": res, "errors": errors}
 
 
 @app.post("/api/indexer-health/reset")
@@ -997,9 +1029,10 @@ async def health():
         found = await indexers.prowlarr_indexers(cfg["prowlarr"])
         out["prowlarr"] = {"ok": bool(found) or not cfg["prowlarr"].get("api_key"),
                            "msg": f"{len(found)} indexers" if cfg["prowlarr"].get("api_key") else "not set up",
-                           "count": len(found), "names": [i["name"] for i in found]}
+                           "count": len(found), "names": [i["name"] for i in found],
+                           "failing": [i["name"] for i in found if (indexers.TESTS.get(i["name"]) or {}).get("ok") is False]}
     except Exception as e:
-        out["prowlarr"] = {"ok": False, "msg": str(e)[:120], "count": 0, "names": []}
+        out["prowlarr"] = {"ok": False, "msg": str(e)[:120], "count": 0, "names": [], "failing": []}
 
     # qBit + folders + disk
     def qbit_part():
