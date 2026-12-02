@@ -13,7 +13,7 @@ import shutil
 import threading
 import time
 
-from . import fswatch, activity, config, folders, naming
+from . import fswatch, activity, config, folderguard, folders, naming
 from .qbit import QBit
 from .subtitles import OpenSubtitles, os_hash
 
@@ -373,6 +373,7 @@ def _undo_target(src, cfg):
 
 
 def undo(rid, cfg=None):
+    folderguard.guard()
     r = activity.get_rename(rid)
     if not r or r["undone"]:
         raise ValueError("nothing to undo")
@@ -935,6 +936,8 @@ def move_legacy_xxx(cfg):
 def awake_housekeeping(osub, tmdb, cfg):
     """Everything that needs the HDD but isn't urgent. Runs only when the HDD is already spinning
     (a download just finished), on "Check now", or at the daily time if you chose that."""
+    if folderguard.check(cfg, deep=True):     # the disk is awake now anyway: read the marker files
+        return 0
     watching = start_watching(cfg)
     _events["unsorted_dirty"] = False
     done = unsorted_pass(osub, tmdb, cfg)
@@ -1017,6 +1020,32 @@ def disk_guard_pass(qb, cfg, torrents):
     return []
 
 
+_fg = {"lost": []}
+
+
+def folder_guard_pass(qb, cfg, torrents):
+    """Collection/Temp missing (disk not mounted)? Pause downloads and tell you once; resume when it's back."""
+    try:
+        lost = folderguard.check(cfg)
+    except Exception as e:
+        log.warning("folder check: %s", e)
+        return False
+    try:
+        n = folderguard.pause_pass(qb, torrents, lost)
+    except Exception as e:
+        log.warning("pausing for a missing folder: %s", e)
+        n = []
+    was, _fg["lost"] = _fg["lost"], lost
+    if lost and lost != was:
+        msg = folderguard.message(lost) + (f" ({len(n)} download(s) paused.)" if n else "")
+        activity.log("Folder missing", "paused", "", msg)
+        from . import watch
+        watch.notify(cfg, "Scanarr: folder missing", msg, tags="warning")
+    elif was and not lost:
+        activity.log("Folder back", "resumed", "", "Collection and Temp are the real folders again - downloads and renaming continue.")
+    return bool(lost)
+
+
 # ---------------------------------------------------------------- main loop body
 def make_clients(cfg):
     o = cfg.get("opensubtitles") or {}
@@ -1093,6 +1122,11 @@ def _run_once(cfg, manual):
     except Exception as e:
         log.warning("history cleanup: %s", e)
     try:
+        from . import backups
+        backups.daily(cfg)                       # SSD only: settings + history, once a day
+    except Exception as e:
+        log.warning("automatic backup: %s", e)
+    try:
         qb = QBit.from_cfg(cfg["qbit"])
         try:
             try:
@@ -1103,6 +1137,8 @@ def _run_once(cfg, manual):
             folders.attach(cfg, qb)              # qBit API
             rev = config.categories_rev(cfg)
             torrents = qb.list()                 # qBit API - fetched once, shared by every pass
+            if folder_guard_pass(qb, cfg, torrents):
+                return done                      # a folder isn't the real one: pause, move nothing
             try:
                 disk_guard_pass(qb, cfg, torrents)
             except Exception as e:
@@ -1133,6 +1169,7 @@ def _run_once(cfg, manual):
 
 def approve_review(rid, targets, cfg):
     """targets: list of destination paths relative to Completed (user-edited), one per item."""
+    folderguard.guard()
     folders.attach(cfg)
     r = activity.get_review(rid)
     if not r or r["status"] != "pending":

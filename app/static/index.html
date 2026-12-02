@@ -92,6 +92,7 @@ body.noside #work{grid-template-columns:48px 0 1fr}body.noside #side{display:non
 .pill{font-size:11px;border-radius:9px;padding:0 7px;background:#3a3a3a;color:var(--dim)}
 .pill.bad{background:#5a1d1d;color:var(--bad)}
 .pill.warn{background:#4a3d16;color:var(--warn)}
+.lostbanner{background:#3a2020;color:var(--bad);font-size:12.5px;padding:8px 12px;border-bottom:1px solid var(--line);line-height:1.5}
 .view{display:none;flex:1;flex-direction:column;min-height:0}
 .view.on{display:flex}
 .split{flex:1;display:flex;flex-direction:column;min-height:0}
@@ -339,6 +340,7 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
         <div class="toolbar"><span id="fcrumb"></span><span class="grow"></span>
           <button class="btn sec2 xs" id="frefresh" title="Look at the folders again now (wakes the HDD if it's asleep)">Refresh</button>
           <button class="btn xs" id="forganize" title="Rename and file anything waiting: finished downloads and files dropped into Unsorted">Organize now</button></div>
+        <div class="lostbanner" id="lostfld" hidden><span id="lostmsg"></span> <button class="btn sec2 xs" onclick="confirmFolders()">This is the right folder</button></div>
         <div class="toolbar" style="padding-top:4px;padding-bottom:4px;min-height:28px"><code id="fhost" class="dim" style="font:12px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></code></div>
         <div class="grid"><table id="ftable"><colgroup><col><col style="width:90px"><col style="width:110px"></colgroup>
           <thead><tr><th>Name</th><th class="num">Size</th><th class="num">Modified</th></tr></thead><tbody></tbody></table></div>
@@ -495,6 +497,9 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
           <div class="set"><div class="t">Backup &amp; restore</div><div class="d">One file with all settings (API keys and login included, so keep it private) and the rename history. Restoring replaces the current ones.</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sec2" href="/api/backup" style="text-decoration:none">Download backup</a>
               <label class="btn sec2" style="cursor:pointer">Restore from file…<input type="file" accept=".zip" id="restorefile" hidden></label></div></div>
+          <div class="set"><div class="t">Automatic backups</div><div class="d">Once a day Scanarr saves the same backup file in your Config folder (<code id="bkfolder"></code>). If a power cut damages the settings or history, Scanarr puts the newest one back by itself when it starts. To restore one by hand: download it here, then use <b>Restore from file</b>.</div>
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span class="dim">Keep the last</span><input data-p="backup_keep" type="number" min="0" style="max-width:80px"><span class="dim">days · 0 = off</span></div>
+            <div id="bklist" class="d"></div></div>
 
           <h2 id="s-login">Login</h2>
           <div class="set"><div class="t">Username</div><input data-p="auth.username" autocomplete="off"></div>
@@ -995,6 +1000,11 @@ const tAgo=t=>{const m=Math.round((Date.now()/1000-t)/60);return m<1?'just now':
 function testCell(t){if(!t)return'<span class="dim">—</span>';
   return t.ok?`<span class="ok" title="Passed ${tAgo(t.at)}">✓ ${(t.ms/1000).toFixed(1)} s · ${tAgo(t.at)}</span>`
     :`<span class="bad" title="${esc(t.error||'')}">✗ ${esc((t.error||'failed').slice(0,40))}${(t.error||'').length>40?'…':''} · ${tAgo(t.at)}</span>`}
+async function confirmFolders(){if(!confirm('Only do this if Collection and Temp really are the right folders (for example, you replaced the disk). Use these folders from now on?'))return;
+  try{await api('/api/folders/confirm',{method:'POST'});toast('Folders confirmed - downloads continue','ok');window._fl=0;pollHealth(true)}catch(e){toast(e.message,'bad')}}
+async function loadBackups(){try{const d=await api('/api/backups');$('#bkfolder').textContent=d.folder;
+  $('#bklist').innerHTML=d.backups.length?d.backups.map(b=>`<div><a style="color:var(--acc2)" href="/api/backups/${encodeURIComponent(b.name)}">${esc(b.name)}</a> <span class="dim">· ${size(b.size)}</span></div>`).join('')
+    :'<span class="dim">The first one is made a few minutes after Scanarr starts.</span>'}catch{}}
 async function testIdx(b){const n=b.dataset.n;b.disabled=true;b.textContent='Testing…';
   try{await api('/api/indexers/test',{method:'POST',body:JSON.stringify({names:[n],fresh:true})})}catch(e){toast(e.message,'bad')}
   loadHealthTable();pollHealth(true)}
@@ -1007,7 +1017,7 @@ async function loadHealthTable(){try{const d=await api('/api/indexer-health');
     ||'<tr><td colspan="6" class="dim">No indexers yet.</td></tr>';
   const cf=d.indexers.filter(x=>x.cloudflare).map(x=>x.name);
   $('#ihcf').innerHTML=cf.length?`<div class="warn" style="font-size:12px;margin-top:6px">⚠ ${esc(cf.join(', '))}: blocked by Cloudflare. ${d.flaresolverr?'FlareSolverr is set up; if this continues, FlareSolverr may need an update (Apps → Check for updates).':d.managed?'Run the setup wizard again and tick <b>FlareSolverr</b> under Extras.':'Add FlareSolverr to Prowlarr (Settings → Indexers → Indexer proxies) and give these indexers its tag.'}</div>`:''}catch{}}
-async function loadSettings(){loadQbOpts();reorgPoll();S=await api('/api/settings');renderKinds();loadHealthTable();api('/api/health').then(h=>showFolders(h.folders,h.qbit?.msg)).catch(()=>{});$$('[data-p]').forEach(el=>{let v=getP(S,el.dataset.p);if(Array.isArray(v))v=v.join(', ');el.value=String(v??'')});renderIdx();pollHealth(true);loadStackFolders()}
+async function loadSettings(){loadQbOpts();reorgPoll();S=await api('/api/settings');renderKinds();loadHealthTable();loadBackups();api('/api/health').then(h=>showFolders(h.folders,h.qbit?.msg)).catch(()=>{});$$('[data-p]').forEach(el=>{let v=getP(S,el.dataset.p);if(Array.isArray(v))v=v.join(', ');el.value=String(v??'')});renderIdx();pollHealth(true);loadStackFolders()}
 function renderIdx(){$('#idxlist').innerHTML=S.indexers.map((x,i)=>`<div class="idxrow">
   <input value="${esc(x.name)}" placeholder="Name" oninput="S.indexers[${i}].name=this.value">
   <input value="${esc(x.url)}" placeholder="http://host:port/api" oninput="S.indexers[${i}].url=this.value">
@@ -1279,10 +1289,14 @@ async function pollHealth(force){try{const h=await api('/api/health'+(force?'?t=
   const pf=h.prowlarr.failing||[];if(h.prowlarr.ok&&pf.length){$('#st-pr').innerHTML=`${dot(true)} Prowlarr <span class="sbadt">· ${pf.length} failing</span>`;$('#st-pr').title='Last test failed: '+pf.join(', ')+'\nSettings → Indexer health';}
   const low=(h.min_free_gb||0)*1024**3;
   if(h.folder_warning&&!window._fw){window._fw=1;toast('⚠ '+h.folder_warning,'bad')}
+  if(h.folder_lost&&!window._fl){window._fl=1;toast('⚠ '+h.folder_lost,'bad')}if(!h.folder_lost)window._fl=0;
+  if(h.startup_warning&&!window._sw){window._sw=1;toast('⚠ '+h.startup_warning,'bad')}
+  $('#lostfld').hidden=!h.folder_lost;$('#lostmsg').textContent=h.folder_lost||'';
   if($('#qbfix'))$('#qbfix').hidden=!(h.folder_warning&&S?.stack?.managed);
   $('#st-disk').innerHTML=h.disk?Object.entries(h.disk).map(([k,v])=>`<span class="${v<low*1.5?'sbadt':''}">${k==='temp'?'Temp (SSD)':'Collection'} ${size(v)} free</span>`).join('&nbsp;·&nbsp;'):'';
   const pg=h.progress||{};
   if(h.folder_warning)$('#st-disk').innerHTML=`<span class="sbadt">⚠ Folder not on your disk</span> `+$('#st-disk').innerHTML;
+  if(h.folder_lost)$('#st-disk').innerHTML=`<span class="sbad">⚠ Folder missing - downloads paused</span> `+$('#st-disk').innerHTML;
   $('#st-disk').title=(h.folders?`Collection: ${h.folders.completed}\nTemp: ${h.folders.temp||'—'}`:'')+
     (pg.library_files!=null?`\nLibrary: ${pg.library_files.toLocaleString()} videos indexed`:'')+
     (pg.events?`\nChange tracking: ${pg.events.active?'on - '+pg.events.reason:'scans ('+pg.events.reason+')'}`:'');
