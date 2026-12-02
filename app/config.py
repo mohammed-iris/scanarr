@@ -53,6 +53,7 @@ DEFAULTS = {
     "renames_keep_days": 0,    # Renamed history (what Undo uses); 0 = keep forever
     "auto_remove": True,       # remove finished torrents from qBit (no seeding)
     "min_free_gb": 2,          # refuse downloads that would leave less than this free
+    "backup_keep": 7,          # automatic daily backups of settings + history kept in Config/backups (0 = off)
     "disk_guard_gb": 10,       # pause downloads when Temp or Completed has less than this free (0 = off)
     # slower downloads during these hours (qBittorrent's own scheduler; e.g. keep the internet free in the evening)
     "dead_hours": 6,           # no progress for this long = dead

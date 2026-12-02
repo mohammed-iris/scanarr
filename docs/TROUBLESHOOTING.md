@@ -70,6 +70,15 @@ The movie/TV torrent contained a program (`.exe`, `.scr`, ...), a classic malwar
 **Downloads paused by themselves**
 Temp or Collection dropped below the free space set in Settings (*disk guard*, default 10 GB). Free up space and they resume automatically.
 
+**"Folder missing - downloads paused"**
+Scanarr keeps a small hidden file called `.scanarr-folder` in Collection and Temp. If it's gone, the folder Scanarr sees isn't your real one. This usually means the disk wasn't connected or mounted when Docker started, so Docker created an empty folder in its place. Downloads are paused and nothing is moved, so your system drive doesn't fill up.
+- **The disk is back:** Scanarr notices within a few minutes and carries on. You can also restart the containers (Apps → Restart, or `docker compose -p scanarr restart`).
+- **You replaced the disk on purpose:** in **Files**, press **This is the right folder**.
+- Don't delete `.scanarr-folder`.
+
+**Settings or history "restored from the backup"**
+A power cut can damage a file while it's being saved. When Scanarr starts, it checks its settings and history database. If one of them is damaged, Scanarr keeps it under a new name (`*.damaged-…`) and puts back the newest automatic backup from `<Config>/backups`. Your downloaded files are never affected.
+
 ## Searching
 
 **No results, or an indexer shows an error**

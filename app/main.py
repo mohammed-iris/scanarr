@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
-from . import activity, addtorrent, auth, config, folders, indexers, naming, processor, proxy, watch
+from . import activity, addtorrent, auth, backups, config, folderguard, folders, indexers, naming, processor, proxy, watch
 from .qbit import QBit, QBitError
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -74,6 +74,7 @@ async def _worker():
 
 @asynccontextmanager
 async def lifespan(_app):
+    backups.startup_check()          # a settings file or database damaged by a power cut: restore from backup
     auth.ensure(announce=True)
     _loop["loop"] = asyncio.get_running_loop()
     task = asyncio.create_task(_worker())
@@ -989,6 +990,8 @@ def reorganize_start(phase: str):
     if phase not in ("preview", "apply"):
         raise HTTPException(404, "unknown step")
     try:
+        if phase == "apply":
+            folderguard.guard()
         if not reorganize.start(phase, config.load()):
             raise HTTPException(409, "Re-organize is already running.")
     except ValueError as e:
@@ -1056,6 +1059,8 @@ async def health():
             qb.close()
         return res
     out.update(await asyncio.to_thread(qbit_part))
+    out["folder_lost"] = folderguard.message()
+    out["startup_warning"] = " ".join(backups.startup_messages()) or None
     out["min_free_gb"] = cfg.get("min_free_gb")
     from .version import __version__ as _ver
     out["version"] = _ver
@@ -1137,32 +1142,41 @@ def put_settings(new: dict = Body(...)):
 # ---------------- backup / restore ----------------
 @app.get("/api/backup")
 def backup():
-    import io
-    import sqlite3
-    import tempfile
-    import zipfile
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        if not os.path.exists(config.SETTINGS_FILE):
-            config.save(config.load())
-        with open(config.SETTINGS_FILE, "rb") as f:
-            z.writestr("settings.json", f.read())
-        dbp = os.path.join(config.CONFIG_DIR, "scanarr.db")
-        if os.path.exists(dbp):
-            with tempfile.TemporaryDirectory() as td:  # consistent copy even while running
-                tmp = os.path.join(td, "scanarr.db")
-                src, dst = sqlite3.connect(dbp), sqlite3.connect(tmp)
-                with dst:
-                    src.backup(dst)
-                src.close()
-                dst.close()
-                with open(tmp, "rb") as f:
-                    z.writestr("scanarr.db", f.read())
-        z.writestr("README.txt", "Scanarr backup: settings (including API keys and login) and history.\n"
-                                 "Restore it in Scanarr > Settings > Backup. Keep it private.\n")
+    data = backups.make_zip()
     name = time.strftime("scanarr-backup-%Y%m%d-%H%M.zip")
-    return Response(buf.getvalue(), media_type="application/zip",
+    return Response(data, media_type="application/zip",
                     headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@app.get("/api/backups")
+def backups_list():
+    cfg = config.load()
+    return {"backups": backups.listing(), "keep": cfg.get("backup_keep"), "folder": backups.folder(),
+            "startup": backups.startup_messages()}
+
+
+@app.get("/api/backups/{name}")
+def backups_get(name: str):
+    try:
+        data = backups.read(name)
+    except OSError:
+        raise HTTPException(404, "No such backup.")
+    return Response(data, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@app.post("/api/folders/confirm")
+def folders_confirm():
+    """'This is the right folder': adopt the current Collection/Temp again (e.g. after replacing the disk)."""
+    try:
+        cfg = folders.attach(config.load())
+    except folders.FoldersUnavailable as e:
+        raise HTTPException(400, str(e))
+    folderguard.confirm(cfg)
+    processor._fg["lost"] = []
+    activity.log("Folder confirmed", "ok", "", "You confirmed Collection and Temp are the right folders.")
+    _health_cache["ts"] = 0
+    wake()
+    return {"ok": True}
 
 
 @app.post("/api/restore")

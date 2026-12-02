@@ -5,6 +5,13 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.4.5] - 2026-12-02
+
+### Added
+- **Missing-disk guard.** Scanarr keeps a small hidden file (`.scanarr-folder`) in Collection and Temp. If the disk wasn't mounted when Docker started, Docker silently puts an empty folder in its place on the system drive. When Scanarr finds that stand-in folder, it pauses downloads, moves nothing, shows **Folder missing** in red (status bar, Files, a notification) and carries on once the disk is back. If you replaced the disk on purpose, use **Files → This is the right folder**. This doesn't wake a sleeping disk: normally Scanarr only compares the kernel's mount table, and reads the hidden file only when that changes or during housekeeping.
+- **Automatic backups:** once a day, settings and history are saved to `<Config>/backups`, and the last 7 are kept (Settings → Backup; 0 = off). Each one can be downloaded and restored like a manual backup.
+- **Damage check at startup:** if a power cut damaged the settings or the history database, Scanarr keeps the damaged file under a new name, restores the newest automatic backup and tells you.
+
 ## [1.4.4] - 2026-12-02
 
 ### Added
