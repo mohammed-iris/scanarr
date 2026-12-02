@@ -5,6 +5,16 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.4.4] - 2026-12-02
+
+### Added
+- **Test all** (Settings → Indexer health) runs Prowlarr's own test on every indexer. Each row also has a **Test** button and a **Last test** column with the time taken or the reason it failed. Your own Torznab feeds get a basic check instead.
+- **Background tests:** every indexer is tested 90 s after Scanarr starts and then every 6 hours. Change this under "Test every indexer every … hours" (0 = off). If a test fails, the status bar shows **Prowlarr · N failing**.
+- **Slow or skipped in a search:** Scanarr tests that indexer right away. Its label then shows **test ✓** (probably a one-off; the tooltip shows how long the test took) or **test ✗** (it turns red; the tooltip gives the reason). A test from the last 10 minutes is reused.
+
+### Changed
+- If a test passes, an indexer paused for 30 minutes comes back straight away. **Retry now** is now **Test & retry**.
+
 ## [1.4.3] - 2026-12-01
 
 ### Changed
