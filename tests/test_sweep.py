@@ -1,4 +1,5 @@
 from app import activity
+from tests.test_flow import env  # noqa: F401 (autouse: temporary config folder)
 
 
 def test_show_dir_finds_language_folder_and_ignores_lookalikes():
