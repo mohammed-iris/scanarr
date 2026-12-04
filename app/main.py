@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
-from . import activity, addtorrent, auth, backups, config, folderguard, folders, indexers, naming, processor, proxy, watch
+from . import activity, addtorrent, auth, backups, config, folderguard, folders, indexers, youtube, naming, processor, proxy, watch
 from .qbit import QBit, QBitError
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -80,6 +80,7 @@ async def lifespan(_app):
     task = asyncio.create_task(_worker())
     sync = asyncio.create_task(_sync_updater())
     tests = asyncio.create_task(_test_indexers_periodically())
+    youtube.start_worker()           # YouTube downloads: one at a time, in its own thread
     yield
     task.cancel()
     sync.cancel()
@@ -769,6 +770,22 @@ def get_renames():
     return activity.renames()
 
 
+@app.get("/api/renames.csv")
+def renames_csv():
+    """Every rename Scanarr remembers: original name and path next to the new one (a record to keep)."""
+    import csv as _csv
+    import io as _io
+    import time as _t
+    buf = _io.StringIO()
+    w = _csv.writer(buf)
+    w.writerow(["When", "Download", "Original name", "Original path", "New name", "New path", "Undone"])
+    for r in activity.renames(1000000):
+        w.writerow([_t.strftime("%Y-%m-%d %H:%M", _t.localtime(r["ts"])), r["label"], os.path.basename(r["src"]), r["src"],
+                    os.path.basename(r["dst"]), r["dst"], "yes" if r["undone"] else ""])
+    return Response("\ufeff" + buf.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="scanarr-renamed-{_t.strftime("%Y%m%d")}.csv"'})
+
+
 @app.post("/api/renames/{rid}/undo")
 def undo(rid: int):
     try:
@@ -933,6 +950,101 @@ def stack_folders_change(body: dict = Body(...)):
             raise HTTPException(409, f"{len(busy)} download(s) still in Temp (e.g. {busy[0]}). Let them finish first: their "
                                      "unfinished data stays in the old Temp folder and they would start again from zero.")
     return _agent_call(updates.folders_change, temp, completed)
+
+
+# ---------------- YouTube (and other sites yt-dlp knows) ----------------
+@app.get("/api/youtube/status")
+def yt_status():
+    return youtube.status()
+
+
+@app.get("/api/youtube/jobs")
+def yt_jobs():
+    return {"jobs": activity.yt_list(300), **youtube.status()}
+
+
+@app.get("/api/youtube/search")
+def yt_search(q: str, n: int = 20):
+    q = q.strip()
+    if not q:
+        raise HTTPException(400, "Type something to search for.")
+    try:
+        if youtube.is_link(q):
+            p = youtube.probe(q)
+            return {"link": True, **p}
+        return {"link": False, "results": youtube.search(q, n)}
+    except Exception as e:
+        raise HTTPException(502, str(e)[:300])
+
+
+@app.post("/api/youtube/add")
+def yt_add(payload: dict = Body(...)):
+    items = payload.get("items") or ([payload] if payload.get("url") else [])
+    ids = youtube.add(items)
+    if not ids:
+        raise HTTPException(400, "Nothing to download: no valid link.")
+    return {"ok": True, "ids": ids}
+
+
+@app.post("/api/youtube/csv")
+def yt_csv(payload: dict = Body(...)):
+    rows = youtube.parse_csv(payload.get("text") or "", payload.get("mode") or "movie")
+    if not rows:
+        raise HTTPException(400, "No rows found. The first row should have column names like Title, Year, Language, YouTube link.")
+    counts = {}
+    for r in rows:
+        counts[r["status"]] = counts.get(r["status"], 0) + 1
+    return {"rows": rows, "counts": counts}
+
+
+@app.post("/api/youtube/jobs/{jid}/{action}")
+def yt_job(jid: int, action: str):
+    if action == "cancel":
+        ok = youtube.cancel(jid)
+    elif action == "retry":
+        ok = youtube.retry(jid)
+    elif action == "remove":
+        activity.yt_remove(jid)
+        ok = True
+    else:
+        raise HTTPException(400, "unknown action")
+    if not ok:
+        raise HTTPException(409, "Can't do that to this download right now.")
+    return {"ok": True}
+
+
+@app.post("/api/youtube/update")
+def yt_update():
+    v = youtube.update(force=True)
+    if not v:
+        raise HTTPException(502, "Couldn't update yt-dlp right now (no internet, or PyPI unreachable). Scanarr keeps the current version.")
+    return {"ok": True, "version": v}
+
+
+@app.post("/api/youtube/cookies")
+def yt_cookies(payload: dict = Body(...)):
+    """Your YouTube cookies (cookies.txt, Netscape format) for when YouTube asks for a sign-in."""
+    text = payload.get("text") or ""
+    if payload.get("remove"):
+        try:
+            os.remove(youtube.cookies_file())
+        except OSError:
+            pass
+        return {"ok": True, "cookies": False}
+    if "youtube.com" not in text or "\t" not in text:
+        raise HTTPException(400, "That doesn't look like a cookies.txt file for youtube.com (Netscape format).")
+    with open(youtube.cookies_file(), "w", encoding="utf-8") as f:
+        f.write(text)
+    try:
+        os.chmod(youtube.cookies_file(), 0o600)
+    except OSError:
+        pass
+    return {"ok": True, "cookies": True}
+
+
+@app.get("/api/youtube/cookies")
+def yt_cookies_get():
+    return {"cookies": os.path.isfile(youtube.cookies_file())}
 
 
 @app.post("/api/history/clear")

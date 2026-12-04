@@ -15,3 +15,11 @@ jobs:
       - run: python -m pytest -q
       - name: Check the Mac/Linux setup scripts
         run: pip install shellcheck-py && shellcheck -S warning scripts/setup-unix.sh launchers/scanarr-setup.sh "launchers/Scanarr Setup.command"
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the Docker image (not pushed)
+        run: docker build -t scanarr-ci .
+      - name: YouTube tools are in it
+        run: docker run --rm --entrypoint sh scanarr-ci -c "ffmpeg -version | head -1 && deno --version | head -1 && python -m yt_dlp --version"

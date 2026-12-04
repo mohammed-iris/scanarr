@@ -5,7 +5,7 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
-Coming in **1.5.0** (three parts; this is the first).
+Coming in **1.5.0** (three parts).
 
 ### Changed
 - **One path for every download.** Unfinished downloads stay in `Temp`, one folder per source (`Temp/Prowlarr`, `Temp/QBit`). Finished movie and TV downloads land in **`Collection/Unsorted`** and are sorted from there (identified, subtitles, clean name, filed), exactly like files you drop in yourself. `Incoming` is retired: what's left in it moves to Unsorted automatically. Torrents you add in qBittorrent itself are pointed at `Temp/QBit` and Unsorted too.
@@ -13,6 +13,19 @@ Coming in **1.5.0** (three parts; this is the first).
 - **Extras get a folder per studio** (`Extras/<Studio>/Studio - Title (2023)`) when the name has a studio. Ones without stay in `Extras`. No database is used.
 
 ### Added
+- **YouTube downloads** (and Vimeo, Dailymotion, Internet Archive and the other sites yt-dlp knows). Search has a **Prowlarr · YouTube** switch.
+  - Search YouTube (with **Full movies only, 70+ min**) or paste a video or playlist link. Each video can be saved as:
+    - **Movie:** title, year and language are guessed from the video's name and can be edited. It goes into Unsorted with a note, then into `Movies/<Language>/Title (Year)/` like any movie.
+    - **Video:** `YouTube/<channel>/` with an .nfo.
+    - **Audio:** `Music/<artist>/<album>/`, MP3/M4A/Opus with tags written in, one file per chapter if you like.
+  - **Playlists** list every video with checkboxes.
+  - **Import CSV** takes a file or rows pasted from a sheet (Title, Year, Language, YouTube link; Mode and Quality optional). It shows a preview first (ready / in library / already downloaded / bad link) before anything starts.
+  - YouTube's own subtitles in your languages are kept, and the usual subtitle search fills the gaps.
+  - **Gentle by default:** one download at a time, 60 s between downloads, slow retries (an hour, then two...). Downloads in progress show in **Downloads → YouTube** (cancel, retry).
+  - **Safety:** the disk-full and missing-disk guards pause the queue too, a video is never downloaded twice (yt-dlp's archive), and **Clear log** clears finished YouTube downloads.
+  - **yt-dlp:** lives in `<Config>/tools/yt-dlp` and updates itself daily (Settings → YouTube → Update now). The image now includes ffmpeg and Deno, which YouTube needs.
+  - **Optional `cookies.txt`** for when YouTube keeps asking to "confirm you're not a bot".
+- **Renamed → Download list (CSV):** every original name next to its new name and path, as a spreadsheet. Each movie's `.nfo` also keeps its original file name (`<originalfilename>`), so the record stays with the file.
 - **Scanarr's own `.nfo` for Jellyfin:** next to each movie (and `tvshow.nfo` per show), with the title, year, original title, plot, language and TMDb id. Jellyfin uses the id to show the right film and fetch its poster. Undo and Re-organize move or remove it with the film. Release `.nfo` and `.txt` files from torrents are deleted. Settings → Organizing → .nfo files.
 - **Notes from a source:** a file in Unsorted can come with a small note (`<file>.scanarr.json`) saying what it is: title, year, language, source. The note wins over the file name, and with a title and year no TMDb match is needed. YouTube downloads (next part) use this.
 

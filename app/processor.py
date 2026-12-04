@@ -179,7 +179,8 @@ def plan_videos(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True
                 m = match if isinstance(match, dict) else {}
                 extra["nfo"] = {"title": title, "year": year, "original_title": m.get("original_title"),
                                 "plot": m.get("plot") or note.get("plot"), "tmdb_id": m.get("id") or note.get("tmdb_id"),
-                                "tags": [t for t in (lang,) if t], "source": note.get("source")}
+                                "tags": [t for t in (lang,) if t], "source": note.get("source"),
+                                "release": os.path.basename(f["name"])}
         else:
             show = note.get("title") or finfo.get("title") or tinfo.get("title")
             season = finfo.get("season") or tinfo.get("season") or 1
@@ -867,7 +868,16 @@ def unsorted_pass(osub, tmdb, cfg):
             items = plan_videos(os.path.splitext(n)[0], [{"name": rel, "size": size}], kind, cfg, tmdb, note=note)
             for it in items:
                 it["src"] = p
-            execute(items, note.get("title") or n, cfg, osub)
+            stem = os.path.splitext(n)[0]
+            subs = [x for x in os.listdir(os.path.dirname(p)) if x.lower().endswith(".srt") and x.startswith(stem + ".")]
+            rel_dir = os.path.dirname(rel)
+            shipped = [{"name": (rel_dir + "/" if rel_dir else "") + x, "size": 1} for x in subs]
+            execute(items, note.get("title") or n, cfg, osub, all_files=[{"name": rel, "size": size}] + shipped, base=root)
+            for x in subs:                       # copied next to the renamed video: the originals go
+                try:
+                    os.remove(os.path.join(os.path.dirname(p), x))
+                except OSError:
+                    pass
             if note.get("_path") and note["_path"] == p + NOTE_SUFFIX:
                 try:
                     os.remove(note["_path"])
