@@ -27,12 +27,31 @@ input[type=checkbox]{accent-color:var(--acc)}
 
 #app{display:grid;grid-template-rows:minmax(0,1fr) 24px;height:100vh}
 /* title bar with command-center search */
-#sbar{display:flex;gap:8px;align-items:center;padding:10px 14px 6px;flex:none}
-#cmd{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:#262626;border:1px solid var(--line2);border-radius:8px;padding:0 12px;height:38px}
-#cmd:focus-within{border-color:var(--selb)}
-#cmd input{flex:1;min-width:0;background:none;border:0;padding:0;height:36px;font-size:14px}
-#cmd select{background:none;border:0;padding:0 2px;color:var(--dim);height:34px}
-#sbar .btn{height:38px;border-radius:8px;padding:0 14px}
+#sbar{display:flex;gap:8px;align-items:center;padding:12px 14px 8px;flex:none}
+#cmd{flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:var(--input);border:1px solid var(--line2);border-radius:12px;padding:0 8px 0 4px;height:42px;transition:border-color .15s,box-shadow .15s}
+#cmd:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
+#cmd input{flex:1;min-width:0;background:none;border:0;padding:0;height:40px;font-size:14.5px}
+#cmd input:focus{outline:none}
+#cmd select{appearance:none;-webkit-appearance:none;background:var(--hover) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23999' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center;border:1px solid var(--line2);border-radius:8px;padding:0 26px 0 10px;height:30px;color:var(--text);font-size:12.5px;cursor:pointer}
+#cmd .srcseg{background:none;border:0;border-right:1px solid var(--line2);border-radius:0;padding:0 8px 0 2px;margin-right:4px;align-self:stretch;align-items:center}
+#cmd .srcseg button{height:32px;padding:0 12px;border-radius:8px;font-size:13px}
+#cmd .srcseg button:not(.on):hover{background:var(--hover);color:var(--text)}
+#sbar .btn{height:42px;border-radius:12px;padding:0 16px;font-size:13.5px}
+#sbar .btn.sec2{background:none;border:1px solid var(--line2)}
+#cmd{position:relative}
+#qclear{flex:none;width:24px;height:24px;border:0;border-radius:50%;background:var(--hover);color:var(--text);display:grid;place-items:center;cursor:pointer;padding:0}
+#qclear:hover{background:var(--line2)}#qclear[hidden]{display:none}
+#qrecent{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:6px;z-index:30;box-shadow:0 12px 30px #0008}
+#qrecent[hidden]{display:none}
+#qrecent .rh{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);padding:4px 8px}
+#qrecent .ri{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;cursor:pointer;font-size:13.5px}
+#qrecent .ri.on,#qrecent .ri:hover{background:var(--sel)}
+#qrecent .ri .x{margin-left:auto;color:var(--dim);font-size:11px}
+#ftextbox{flex:0 1 220px;display:flex;align-items:center;gap:8px;height:42px;padding:0 12px;border:1px solid var(--line2);border-radius:12px;background:var(--input);box-sizing:border-box;min-width:140px}
+#ftextbox:focus-within{border-color:var(--acc)}
+#ftextbox .i{width:14px;height:14px;color:var(--dim);flex:none}
+#ftext{flex:1;min-width:0;border:0;background:none;padding:0;height:40px;font-size:13px}#ftext:focus{outline:none}
+#rhelp{padding:28px 16px;text-align:center;color:var(--dim)}#rhelp .acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 #cmd kbd{font:11px var(--mono);color:var(--dim);border:1px solid var(--line2);border-radius:3px;padding:0 4px}
 
 #work{display:grid;grid-template-columns:48px var(--sidew,230px) 1fr;min-height:0}
@@ -69,7 +88,6 @@ tr.ro{cursor:default}
 .fclear{border:0;background:none;color:var(--acc2);cursor:pointer;font-size:12px;padding:0 4px}
 .srcs{font-size:10px;border-radius:8px;padding:0 5px;margin-left:4px;background:#3a3a3a;color:var(--dim)}
 body.noside #work{grid-template-columns:48px 0 1fr}body.noside #side{display:none}
-#sidetoggle.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .field{padding:3px 8px}.field input{width:100%}
 .seg{display:flex;background:var(--input);border:1px solid var(--line2);border-radius:6px;margin:2px 8px}
 .seg button{flex:1;border:0;background:none;color:#a8a8a8;font-size:11.5px;padding:3px 0;border-radius:5px;cursor:pointer}
@@ -95,8 +113,7 @@ body.noside #work{grid-template-columns:48px 0 1fr}body.noside #side{display:non
 .srcseg{display:flex;gap:2px;background:var(--input);border:1px solid var(--line);border-radius:8px;padding:2px;flex:none}
 .srcseg button{border:0;background:none;color:var(--dim);font:inherit;font-size:12.5px;padding:5px 10px;border-radius:6px;cursor:pointer}
 .srcseg button.on{background:var(--acc);color:#fff}
-@media (min-width:821px){body.src-yt.vsearch #work{grid-template-columns:48px 0 1fr}body.src-yt.vsearch #side{visibility:hidden;overflow:hidden;border:0;padding:0}}
-body.src-yt #cat,body.src-yt #watchbtn,body.src-yt #sidetoggle,body.src-yt #fchips,body.src-yt #ftext,body.src-yt #rerrs,body.src-yt #rtable{display:none}
+body.src-yt #cat,body.src-yt #watchbtn,body.src-yt #fchips,body.src-yt #rerrs,body.src-yt #rtable{display:none}
 body:not(.src-yt) .ytonly,body:not(.src-yt) #yttable{display:none!important}
 .ymode{display:flex;gap:2px;background:var(--input);border:1px solid var(--line);border-radius:8px;padding:2px;margin:6px 0 10px}
 .ymode button{flex:1;border:0;background:none;color:var(--dim);font:inherit;font-size:13px;padding:7px;border-radius:6px;cursor:pointer}
@@ -212,7 +229,8 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
   .donly{display:none!important}
   /* search bar: filters + full-width search + add */
   #sbar{padding:10px 10px 6px;gap:6px}
-  #cmd{height:42px;border-radius:10px}#cmd input{font-size:16px;height:40px}#cmd select{max-width:84px}
+  #cmd{height:auto;min-height:44px;border-radius:12px;flex-wrap:wrap;padding:4px 6px}#cmd input{font-size:16px;height:38px}#cmd select{max-width:96px}
+  #cmd .srcseg{flex:1 0 100%;border-right:0;border-bottom:1px solid var(--line2);padding:0 0 4px;margin:0 0 2px}#cmd .srcseg button{flex:1}
   #sbar .btn{height:42px;min-width:44px;font-size:18px;padding:0 12px;position:relative}
   #mfcount:not(:empty){position:absolute;top:-5px;right:-5px;min-width:16px;height:16px;border-radius:8px;background:var(--acc);color:#fff;font-size:10px;line-height:16px}
   /* bottom tab bar */
@@ -305,24 +323,28 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
         <div class="tabs"><div class="tab">Search <span class="sub" id="qlabel"></span></div></div>
         <div id="sbar">
           <button id="mfilter" class="monly btn sec2" title="Filters" aria-label="Filters"><svg class="i" style="width:18px;height:18px" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span id="mfcount"></span></button>
-          <div class="srcseg" role="tablist" aria-label="Search source"><button type="button" data-src="prowlarr" title="Torrents found through your Prowlarr indexers">Prowlarr</button><button type="button" data-src="qbit" title="Torrents found with qBittorrent's own search plugins">QBit</button><button type="button" data-src="yt" title="YouTube and other video sites (yt-dlp): videos, playlists, a whole list from a CSV">YouTube</button></div>
           <form id="cmd" autocomplete="off" role="search">
+            <div class="srcseg" role="tablist" aria-label="Search source"><button type="button" data-src="prowlarr" title="Torrents found through your Prowlarr indexers">Prowlarr</button><button type="button" data-src="qbit" title="Torrents found with qBittorrent's own search plugins">QBit</button><button type="button" data-src="yt" title="YouTube and other video sites (yt-dlp): videos, playlists, a whole list from a CSV">YouTube</button></div>
             <svg class="i" style="width:16px;height:16px;color:var(--dim)" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>
-            <input id="q" aria-label="Search all indexers" placeholder="Search all indexers…" enterkeyhint="search">
+            <input id="q" aria-label="Search all indexers" placeholder="Search all indexers…" enterkeyhint="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="qrecent">
+            <button type="button" id="qclear" hidden aria-label="Clear the search" title="Clear the search and results (Esc)"><svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" stroke-width="1.6"/></svg></button>
             <select id="cat" title="Search in category" aria-label="Category"><option value="all">All</option><option value="movies">Movies</option><option value="tv">TV</option><option value="audio">Audio</option><option value="books">Books</option><option value="pc">PC</option><option value="console">Console</option><option value="xxx">Extras</option><option value="other">Other</option></select>
             <kbd class="donly">/</kbd>
+            <div id="qrecent" role="listbox" hidden></div>
           </form>
+          <label id="ftextbox" class="donly"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><input id="ftext" placeholder="Filter results…" aria-label="Filter results"></label>
           <button class="btn sec2 donly" id="watchbtn" hidden onclick="watchThis()" title="Re-check this search automatically and tell me when something new appears">☆ Watch</button>
           <button class="btn" onclick="openAdd()" title="Add a .torrent file or magnet link (or drop a .torrent anywhere)" aria-label="Add torrent">+<span class="donly"> Add</span></button>
         </div>
-        <div class="toolbar" style="border-bottom:0;min-height:26px;padding-top:0;padding-bottom:4px"><button class="btn sec2 xs donly" id="sidetoggle" title="Show or hide the filters panel">☰ Filters<span id="fcount"></span></button><span id="rcount" class="dim"></span><span id="rerrs"></span><span class="grow"></span>
-          <input id="ftext" placeholder="Filter titles…" style="width:200px;height:26px"><label class="ytonly dim" style="display:flex;align-items:center;gap:6px;font-size:12.5px"><input type="checkbox" id="ytfull" checked> Full movies only (70+ min)</label><button class="btn sec2 xs ytonly" onclick="openCsv()" title="Download a whole list: a CSV file or rows pasted from a sheet (Title, Year, Language, YouTube link)">Import CSV…</button></div>
+        <div class="toolbar" style="border-bottom:0;min-height:26px;padding-top:0;padding-bottom:4px"><span id="fcount" hidden></span><span id="rcount" class="dim"></span><span id="rerrs"></span><span class="grow"></span>
+          <button class="btn sec2 xs ytonly" onclick="openCsv()" title="Download a whole list: a CSV file or rows pasted from a sheet (Title, Year, Language, YouTube link)">Import CSV…</button></div>
         <div id="fchips"></div>
         <div class="split">
           <div class="grid" id="rgrid">
+            <div id="rhelp" hidden></div>
             <div class="empty" id="rempty"><h2>Search every indexer at once</h2><div class="dim" id="recent"></div></div>
-            <table id="yttable" hidden><colgroup><col><col style="width:160px"><col style="width:76px"><col style="width:76px"><col style="width:86px"></colgroup>
-              <thead><tr><th>Title</th><th>Channel</th><th class="num">Length</th><th class="num">Views</th><th>Uploaded</th></tr></thead><tbody></tbody></table>
+            <table id="yttable" hidden><colgroup><col><col style="width:180px"><col style="width:76px"><col style="width:76px"></colgroup>
+              <thead><tr><th>Title</th><th>Channel</th><th class="num">Length</th><th class="num">Views</th></tr></thead><tbody></tbody></table>
             <table id="rtable" hidden><colgroup><col><col style="width:80px"><col style="width:130px"><col style="width:86px"><col style="width:64px"><col style="width:64px"><col style="width:62px"></colgroup>
               <thead><tr><th data-k="title">Name</th><th data-k="category">Category</th><th data-k="indexer">Indexer</th><th data-k="size" class="num">Size</th><th data-k="seeders" class="num s">Seeds</th><th data-k="leechers" class="num">Peers</th><th data-k="published" class="num">Age</th></tr></thead>
               <tbody></tbody></table>
@@ -592,6 +614,14 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
   <div id="ycsvres" style="margin-top:10px;max-height:40vh;overflow:auto"></div>
   <div class="mbtns" style="margin-top:12px;align-items:center"><span id="ycsvsum" class="dim" style="margin-right:auto"></span>
     <button class="btn sec2" onclick="previewCsv()">Preview</button><button class="btn" id="ycsvgo" disabled onclick="startCsv()">Start</button></div></div></div>
+<div id="rmodal" class="modal" hidden><div class="mbox big" style="max-width:980px">
+  <div style="display:flex;align-items:center;gap:8px"><div class="mt" style="flex:1;margin:0">Re-organize: check the changes</div><button class="btn sec2 xs" onclick="$('#rmodal').hidden=true">✕</button></div>
+  <div class="d dim" style="margin:6px 0 10px">Only the ticked files are moved. Every move can be undone in Renamed.</div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="rall" checked> Select all</label>
+    <input id="rfilter" placeholder="Filter…" style="width:220px;height:28px;border-radius:8px"><span id="rcountsel" class="dim" style="font-size:12.5px"></span></div>
+  <div id="rlist" style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:8px"></div>
+  <div class="mbtns" style="margin-top:12px;align-items:center"><span class="dim" style="margin-right:auto;font-size:12px" id="rskipnote"></span>
+    <button class="btn sec2" onclick="$('#rmodal').hidden=true">Cancel</button><button class="btn" id="rgo">Apply</button></div></div></div>
 <div id="dropzone" hidden><div>Drop a .torrent or .csv file to add it</div></div>
 <div id="palette" class="modal" hidden style="padding-top:8vh"><div class="mbox big" style="padding:8px">
   <input placeholder="Type a command…  (Ctrl+Shift+P / Ctrl+K)" style="width:100%;font-size:15px;padding:8px 10px">
@@ -656,7 +686,7 @@ const sidebars={
 };
 const closed=new Set();
 function sec(title,body){return`<div class="sec ${closed.has(title)?'closed':''}"><div class="st" onclick="closed.has('${title}')?closed.delete('${title}'):closed.add('${title}');drawSide()">${title}</div><div class="sb">${body}</div></div>`}
-function drawSide(){$('#side').innerHTML=sidebars[view]()}
+function drawSide(){$('#side').innerHTML=(view==='search'&&SRC==='yt'?ytSide:sidebars[view])()}
 const GROUPS={activity:[['review','Needs review'],['renamed','Renamed'],['log','Log']],system:[['settings','Settings'],['apps','Apps']]};
 const groupOf=v=>Object.keys(GROUPS).find(g=>GROUPS[g].some(([x])=>x===v));
 let GLAST={};try{GLAST=JSON.parse(localStorage.getItem('scanarr.gtab')||'{}')}catch{}
@@ -675,6 +705,7 @@ $('#moremenu').onclick=e=>{if(e.target.id==='moremenu')e.target.hidden=true};
 
 /* ---------- search ---------- */
 let rows=[],sortK='seeders',sortDir=-1,selIdx=-1,shown=[];
+let lastQ=null,lastYQ=null;
 let SRC='prowlarr';try{const v=localStorage.getItem('scanarr.src');if(v==='yt'||v==='qbit')SRC=v}catch{}
 const F={q:new Set(),seeds:0,idx:new Set(),lang:new Set(),minGB:0,maxGB:0,age:0,noSeeds:false,owned:false};
 const G={on:true,open:new Set()};try{G.on=localStorage.getItem('scanarr.group')!=='0'}catch{}
@@ -731,11 +762,9 @@ function activeChips(){const c=[];
 let CHIPS=[];
 function drawChips(){CHIPS=rows.length?activeChips():[];
   $('#fchips').innerHTML=CHIPS.length?CHIPS.map(([l],i)=>`<span class="fchip">${esc(l)}<button title="Remove" onclick="dropChip(${i})">✕</button></span>`).join('')+(CHIPS.length>1?'<button class="fclear" onclick="resetFilters()">Reset all</button>':''):'';
-  $('#fcount').textContent=CHIPS.length?` (${CHIPS.length})`:'';$('#mfcount').textContent=CHIPS.length||''}
+  $('#fcount').textContent=CHIPS.length?String(CHIPS.length):'';$('#mfcount').textContent=CHIPS.length||''}
 function dropChip(i){CHIPS[i]?.[1]();render();drawSide()}
-try{if(localStorage.getItem('scanarr.noside')==='1')document.body.classList.add('noside')}catch{}
-$('#sidetoggle').classList.toggle('on',!document.body.classList.contains('noside'));
-$('#sidetoggle').onclick=()=>{const off=document.body.classList.toggle('noside');$('#sidetoggle').classList.toggle('on',!off);try{localStorage.setItem('scanarr.noside',off?'1':'0')}catch{}};
+try{localStorage.removeItem('scanarr.noside')}catch{}   /* the sidebar is always shown on desktop now */
 function setCat(c){$('#cat').value=c;drawSide();if($('#q').value.trim())$('#cmd').requestSubmit()}
 function toggleQ(q){F.q.has(q)?F.q.delete(q):F.q.add(q);render();drawSide()}
 function toggleIdx(n){F.idx.has(n)?F.idx.delete(n):F.idx.add(n);render();drawSide()}
@@ -746,7 +775,11 @@ function catCounts(){const c={};rows.forEach(r=>c[r.category]=(c[r.category]||0)
   return CATLIST.filter(k=>!rows.length||c[k]).map(k=>`<label class="li"><input type="checkbox" ${hiddenCats.has(k)?'':'checked'} onchange="toggleCat('${k}')">${k}${rows.length?`<span class="n">${c[k]||0}</span>`:''}</label>`).join('')}
 function idxCounts(){if(!rows.length)return'<div class="li dim">Search to see indexers</div>';const c={};rows.forEach(r=>srcsOf(r).forEach(n=>c[n]=(c[n]||0)+1));
   return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([n,k])=>`<label class="li"><input type="checkbox" ${F.idx.has(n)?'':'checked'} onchange="toggleIdx('${esc(n).replace(/'/g,"\\'")}')">${esc(n)}<span class="n">${k}</span></label>`).join('')}
-$('#cmd').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(!q)return;if(mobile())$('#q').blur();if(SRC==='yt')return ytSearch(q);
+$('#cmd').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(!q)return;recentClose();if(mobile())$('#q').blur();
+  if(/^magnet:/i.test(q)){$('#q').value='';qclearShow();openAdd({magnet:q});return}          // a magnet: add it
+  if(/^https?:\/\/\S+$/i.test(q)&&!/\.torrent(\?\S*)?$/i.test(q)){if(SRC!=='yt')setSrc('yt');$('#q').value=q;qclearShow();return ytSearch(q)}   // a video link: YouTube tab
+  if(/^https?:\/\/\S+\.torrent(\?\S*)?$/i.test(q)){$('#q').value='';qclearShow();openAdd({magnet:q});return}
+  if(SRC==='yt')return ytSearch(q);
   show('search');recentAdd(q);$('#qlabel').textContent='— '+q;$('#rcount').textContent=SRC==='qbit'?"Searching with qBittorrent's plugins…":'Searching all indexers…';G.open.clear();$('#rerrs').innerHTML='';
   try{const d=await api(`/api/search?q=${encodeURIComponent(q)}&cat=${$('#cat').value}&src=${SRC==='qbit'?'qbit':'prowlarr'}`);rows=d.results.map(r=>({...r,quality:r.quality||quality(r.title),flags:r.flags||[],langs:langsOf(r.title)}));F.idx.clear();F.lang.clear();selIdx=-1;
     lastQ={q,cat:$('#cat').value};$('#watchbtn').hidden=false;
@@ -764,7 +797,7 @@ async function checkPills(){const ps=$$('#rerrs .pill.warn[data-n]');if(!ps.leng
       p.title=base+'\n'+(t.ok?`Test passed in ${Math.max(1,Math.round(t.ms/1000))} s - probably a one-off.`:`Test failed too: ${t.error||'no reason given'}`);
       p.insertAdjacentHTML('beforeend',t.ok?' · test ✓':' · test ✗');if(!t.ok)p.className='pill bad'})}
   catch{ps.forEach(p=>p.title=p.title.replace(/\nTesting it now…$/,''))}}
-$('#ftext').oninput=render;
+$('#ftext').oninput=()=>SRC==='yt'?ytApply():render();
 $$('#rtable th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortDir=sortK===k?-sortDir:(k==='title'||k==='indexer'?1:-1);sortK=k;render()});
 const J={cam:true,small:false};
 const flagTag=f=>({cam:'<span class="tag fbad" title="Camera / telesync recording - poor quality">CAM</span>',
@@ -785,7 +818,7 @@ function render(){if(SRC==='yt')return;
   const best=list.filter(r=>r.score>0&&!r.flags.includes('cam')&&!r.flags.includes('small')).reduce((a,b)=>!a||b.score>a.score?b:a,null);
   $('#rtable tbody').innerHTML=shown.map((r,i)=>{const m=meta[i];return`<tr data-i="${i}" class="${i===selIdx?'sel':''}${m.sub?' sub':''}"><td title="${esc(r.title)}">${r===best?'<span class="best" title="Best mix of quality, size and seeds for your preferences">Best</span>':''}${esc(r.title)}${qtag(r.quality)}${r.flags.map(flagTag).join('')}${r.in_library?'<span class="tag lib" title="You already have this">In library</span>':''}${m.n?`<button class="grp" data-g="${esc(m.k)}" title="Other releases of the same title">${G.open.has(m.k)?'▾':'▸'} ${m.n} more</button>`:''}</td><td class="dim">${esc(r.category)}</td><td class="dim" title="${esc(srcsOf(r).join(', '))}">${esc(r.indexer)}${srcsOf(r).length>1?`<span class="srcs">+${srcsOf(r).length-1}</span>`:''}</td>
     <td class="num">${size(r.size)}</td><td class="num ${r.seeders?'ok':'dim'}">${r.seeders}</td><td class="num dim">${r.leechers}</td><td class="num dim">${ago(r.published)}</td><td class="mact monly"><button class="btn xs" data-dl="${i}">Download</button></td></tr>`}).join('');
-  $('#rtable').hidden=!rows.length;$('#rempty').hidden=!!rows.length;if(!rows.length)drawRecent();document.body.classList.toggle('noresults',!rows.length);
+  $('#rtable').hidden=!rows.length;$('#rempty').hidden=!!rows.length||!!lastQ;if(!rows.length)drawRecent();document.body.classList.toggle('noresults',!rows.length);helpTorrent();
   if(rows.length){const hid=rows.length-list.length,folded=list.length-shown.length;$('#rcount').textContent=`${list.length} results`+(folded?` in ${shown.length-meta.filter(m=>m.sub).length} titles`:'')+(hid?` · ${hid} hidden by filters`:'')}
   drawChips()
 }
@@ -997,7 +1030,7 @@ $('#forganize').onclick=async()=>{const b=$('#forganize');b.disabled=true;
 $('#procnow').onclick=async()=>{await api('/api/process',{method:'POST'});toast('Checking…');setTimeout(()=>{loadRen();pollHealth(true)},4000)};
 
 /* ---------- watchlist ---------- */
-let lastQ=null,W=[];
+let W=[];
 async function watchThis(){if(!lastQ){toast('Search for something first');return}
   const filters={quality:[...F.q],hide_cam:J.cam,hide_small:J.small,min_seeds:F.seeds,hidden_cats:[...hiddenCats],must:$('#ftext').value.trim()};
   try{await api('/api/watch',{method:'POST',body:JSON.stringify({query:lastQ.q,cat:lastQ.cat,filters,seen:rows.map(r=>r.infohash).filter(Boolean)})});
@@ -1140,14 +1173,26 @@ function reorgRender(j){const b=$('#reorgbox'),ap=$('#reorgapply'),pv=$('#reorgp
   const row=(x,y)=>`<div style="font-size:12px;padding:2px 0;border-bottom:1px solid var(--line)"><span class="dim">${esc(x)}</span><br>→ <span class="clean">${esc(y)}</span></div>`;
   const skip=j.skipped.length?`<details style="margin-top:6px"><summary class="dim" style="font-size:12px;cursor:pointer">${j.skipped.length} left alone (not sure)</summary>${j.skipped.map(x=>`<div style="font-size:12px" class="dim">${esc(x.path)} - ${esc(x.why)}</div>`).join('')}</details>`:'';
   if(j.phase==='apply'){b.innerHTML=`<div class="ok" style="font-size:12px">✓ Renamed ${j.applied}. Undo any of them in Renamed.</div>${j.failed.length?`<div class="warn" style="font-size:12px;margin-top:4px">${j.failed.length} not renamed:</div>${j.failed.map(x=>`<div class="dim" style="font-size:12px">${esc(x.path)} - ${esc(x.why)}</div>`).join('')}`:''}`;ap.hidden=true;return}
-  const n=j.changes.length;
-  b.innerHTML=`<div style="font-size:12px;margin-bottom:6px">${n?`<b>${n}</b> file${n>1?'s':''} would be renamed`:'<span class="ok">✓ Everything already has a clean name</span>'} <span class="dim">· ${j.unchanged.toLocaleString()} already fine</span></div>
-    ${n?`<div style="max-height:320px;overflow:auto">${j.changes.map(c=>row(c.from,c.to)).join('')}</div>`:''}${skip}`;
-  ap.hidden=!n;ap.textContent=`Apply ${n} rename${n>1?'s':''}`}
+  const n=j.changes.length;R.changes=j.changes;R.skipped=j.skipped.length;
+  b.innerHTML=`<div style="font-size:12px;margin-bottom:6px">${n?`<b>${n}</b> file${n>1?'s':''} would be moved or renamed`:'<span class="ok">✓ Everything already has a clean name and place</span>'} <span class="dim">· ${j.unchanged.toLocaleString()} already fine</span></div>${skip}`;
+  ap.hidden=!n;ap.textContent=`Review ${n} change${n>1?'s':''}…`;
+  if(n&&R.open){R.open=false;reorgModal()}}
+const R={changes:[],sel:new Set(),open:false,skipped:0};
+function reorgModal(){R.sel=new Set(R.changes.map((c,i)=>i));$('#rall').checked=true;$('#rfilter').value='';reorgList();$('#rmodal').hidden=false;
+  $('#rskipnote').textContent=R.skipped?`${R.skipped} file${R.skipped>1?'s':''} left alone (Scanarr isn't sure about them)`:''}
+function reorgList(){const w=$('#rfilter').value.toLowerCase();
+  $('#rlist').innerHTML=R.changes.map((c,i)=>(!w||(c.from+' '+c.to).toLowerCase().includes(w))?`<label style="display:flex;gap:10px;align-items:flex-start;padding:7px 10px;border-bottom:1px solid var(--line);cursor:pointer;font-size:12.5px"><input type="checkbox" data-r="${i}" ${R.sel.has(i)?'checked':''} style="margin-top:2px"><span style="min-width:0;word-break:break-word"><span class="dim">${esc(c.from)}</span><br>→ <span class="clean">${esc(c.to)}</span></span></label>`:'').join('');
+  reorgCount()}
+function reorgCount(){const n=R.sel.size;$('#rcountsel').textContent=`${n} of ${R.changes.length} selected`;$('#rgo').disabled=!n;$('#rgo').textContent=`Apply ${n} change${n===1?'':'s'}`;$('#rall').checked=n===R.changes.length;$('#rall').indeterminate=n>0&&n<R.changes.length}
+$('#rlist').onchange=e=>{const c=e.target.closest('[data-r]');if(!c)return;const i=+c.dataset.r;c.checked?R.sel.add(i):R.sel.delete(i);reorgCount()};
+$('#rall').onchange=e=>{R.sel=e.target.checked?new Set(R.changes.map((c,i)=>i)):new Set();reorgList()};
+$('#rfilter').oninput=reorgList;
+$('#rgo').onclick=async()=>{const sel=[...R.sel].sort((a,b)=>a-b);if(!sel.length)return;$('#rmodal').hidden=true;
+  try{await api('/api/reorganize/apply',{method:'POST',body:JSON.stringify({selected:sel})})}catch(e){toast(e.message,'bad');return}setTimeout(reorgPoll,300)};
 async function reorgPoll(){let j;try{j=await api('/api/reorganize')}catch{return}reorgRender(j);if(j.state==='running')setTimeout(reorgPoll,1500);else if(j.phase==='apply'&&j.state==='done')loadRen()}
 async function reorgStart(phase){try{await api('/api/reorganize/'+phase,{method:'POST'})}catch(e){toast(e.message,'bad');return}setTimeout(reorgPoll,300)}
-$('#reorgprev').onclick=()=>reorgStart('preview');
-$('#reorgapply').onclick=()=>{if(confirm($('#reorgapply').textContent+'? Each one can be undone in Renamed.'))reorgStart('apply')};
+$('#reorgprev').onclick=()=>{R.open=true;reorgStart('preview')};
+$('#reorgapply').onclick=reorgModal;
 $('#restorefile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   if(!await confirmBox('Restore this backup?',`${f.name} will replace your current settings and history.`,'Restore'))return;
   try{const r=await fetch('/api/restore',{method:'POST',body:f});const d=await r.json();if(!r.ok)throw new Error(d.detail);
@@ -1391,35 +1436,74 @@ api('/api/settings').then(s=>{S=s;J.cam=s.prefs?.hide_cam!==false;J.small=!!s.pr
 if(mobile())$('#q').placeholder='Search all indexers…';
 pollStatus();pollHealth();setInterval(()=>{if(!document.hidden)pollStatus()},10000);setInterval(()=>{if(!document.hidden)pollHealth()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){pollStatus();pollHealth()}});drawSide();
+
+/* YouTube filters in the sidebar: same parts as the torrent filters (sec, seg, li toggles, checkbox lists) */
+const YF={len:'full',views:0,have:false,live:true,extras:true,dubbed:false,sort:'rel',n:20,hideLang:new Set(),hideCh:new Set()};
+try{const o=JSON.parse(localStorage.getItem('scanarr.yf')||'{}');for(const k of ['len','views','have','live','extras','dubbed','sort','n'])if(k in o)YF[k]=o[k]}catch{}
+function saveYF(){try{localStorage.setItem('scanarr.yf',JSON.stringify({len:YF.len,views:YF.views,have:YF.have,live:YF.live,extras:YF.extras,dubbed:YF.dubbed,sort:YF.sort,n:YF.n}))}catch{}}
+const YT_EXTRAS=/\b(trailer|teaser|promo|song|songs|jukebox|lyrics?|scenes?|clips?|making|interview|review|reaction|shorts|bgm|climax)\b/i;
+const YT_DUB=/\bdub(bed)?\b/i;
+const ytLang=r=>{if(YT_DUB.test(r.title||''))return'Dubbed';const t=(r.title||'').toLowerCase();return YLANGS.find(l=>new RegExp('\\b'+l.toLowerCase()+'\\b').test(t))||'Not named'};
+const ytLenOk=r=>{const d=r.duration;if(d==null||YF.len==='any')return true;return YF.len==='full'?d>=4200:YF.len==='mid'?d>=1200&&d<4200:d<1200};
+function ytFilter(rows){const words=$('#ftext').value.toLowerCase().split(/\s+/).filter(Boolean);let out=rows.filter(r=>words.every(w=>(r.title||'').toLowerCase().includes(w))&&ytLenOk(r)&&(!YF.views||(r.views||0)>=YF.views)&&!(YF.have&&r.have)&&!(YF.live&&r.live)
+    &&!(YF.extras&&YT_EXTRAS.test(r.title||''))&&!(YF.dubbed&&YT_DUB.test(r.title||''))&&!YF.hideLang.has(ytLang(r))&&!YF.hideCh.has(r.channel||'—'));
+  if(YF.sort==='views')out=out.slice().sort((a,b)=>(b.views||0)-(a.views||0));else if(YF.sort==='len')out=out.slice().sort((a,b)=>(b.duration||0)-(a.duration||0));
+  return out}
+function ytApply(){saveYF();YT.sel=-1;ytRender();drawSide();if(!YT.pl){YT.shown.length?ytSelect(0):ytEmptyPanel()}}
+function ytToggleSet(set,k){set.has(k)?set.delete(k):set.add(k);ytApply()}
+function ytChanged(){return !!$('#ftext').value.trim()||YF.len!=='full'||YF.views||YF.have||!YF.live||!YF.extras||YF.dubbed||YF.sort!=='rel'||YF.hideLang.size||YF.hideCh.size}
+function ytReset(){$('#ftext').value='';Object.assign(YF,{len:'full',views:0,have:false,live:true,extras:true,dubbed:false,sort:'rel'});YF.hideLang.clear();YF.hideCh.clear();ytApply()}
+function ytCounts(f){const c={};YT.rows.forEach(r=>{const k=f(r);c[k]=(c[k]||0)+1});return Object.entries(c).sort((a,b)=>b[1]-a[1])}
+function ytChecks(list,set,fn){if(!YT.rows.length)return'<div class="li dim">Search to see them</div>';
+  return list.map(([k,n])=>`<label class="li"><input type="checkbox" ${set.has(k)?'':'checked'} onchange="${fn}(${esc(JSON.stringify(k))})">${esc(k)}<span class="n">${n}</span></label>`).join('')}
+function ytLangT(k){ytToggleSet(YF.hideLang,k)}function ytChT(k){ytToggleSet(YF.hideCh,k)}
+function ytSide(){const n=f=>YT.rows.filter(f).length||'';
+  if(YT.pl)return`<div class="sh">Playlist</div><div class="sidenote">Every video of the playlist is listed; tick the ones to download. Filters apply to searches.</div>`;
+  return`<div class="sh" style="justify-content:space-between">Filters ${ytChanged()?'<button class="fclear" onclick="ytReset()">Reset</button>':''}</div>
+    ${sec('Length',`<div class="seg">${[['any','Any','Any length'],['full','Movie','70 minutes or more'],['mid','20–70','20 to 70 minutes'],['short','<20','Under 20 minutes']].map(([k,l,t])=>`<button class="${YF.len===k?'on':''}" title="${t}" onclick="YF.len='${k}';ytApply()">${l}</button>`).join('')}</div>`)}
+    ${sec('Views',`<div class="seg">${[[0,'Any'],[1e4,'10K+'],[1e5,'100K+'],[1e6,'1M+']].map(([v,l])=>`<button class="${YF.views===v?'on':''}" onclick="YF.views=${v};ytApply()">${l}</button>`).join('')}</div>`)}
+    ${sec('Hide',`<div class="li" onclick="YF.have=!YF.have;ytApply()">Downloaded or queued<span class="n">${n(r=>r.have)}</span><span class="tg ${YF.have?'on':''}"></span></div>
+      <div class="li" onclick="YF.live=!YF.live;ytApply()">Live and upcoming<span class="n">${n(r=>r.live)}</span><span class="tg ${YF.live?'on':''}"></span></div>
+      <div class="li" onclick="YF.extras=!YF.extras;ytApply()" title="Trailers, teasers, songs, scenes, clips, reviews">Trailers, songs, clips<span class="n">${n(r=>YT_EXTRAS.test(r.title||''))}</span><span class="tg ${YF.extras?'on':''}"></span></div>
+      <div class="li" onclick="YF.dubbed=!YF.dubbed;ytApply()" title="e.g. 'South Indian movie dubbed in Hindi'">Dubbed versions<span class="n">${n(r=>YT_DUB.test(r.title||''))}</span><span class="tg ${YF.dubbed?'on':''}"></span></div>`)}
+    ${sec('Results',`<div class="seg">${[['rel','Relevance'],['views','Views'],['len','Length']].map(([k,l])=>`<button class="${YF.sort===k?'on':''}" onclick="YF.sort='${k}';ytApply()">${l}</button>`).join('')}</div>
+      <div class="li dim" style="cursor:default">Per search<span class="grow"></span></div><div class="seg">${[20,50].map(v=>`<button class="${YF.n===v?'on':''}" onclick="YF.n=${v};saveYF();drawSide();if(lastYQ)ytSearch(lastYQ)">${v}</button>`).join('')}</div>`)}
+    ${sec('Language',ytChecks(ytCounts(ytLang),YF.hideLang,'ytLangT'))}
+    ${sec('Channel',ytChecks(ytCounts(r=>r.channel||'—'),YF.hideCh,'ytChT'))}
+    <div class="monly sheetgo"><button class="btn" style="width:100%;height:46px;font-size:15px" onclick="closeOverlays()">Show ${YT.shown.length} result${YT.shown.length===1?'':'s'}</button></div>`}
 /* ---------------- YouTube (yt-dlp): search, links, playlists, CSV, queue ---------------- */
 const YT={rows:[],shown:[],sel:-1,pl:null,mode:'movie',plsel:new Set(),csv:null};
 const ytDur=s=>{if(s==null)return'—';s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
 const ytViews=n=>n==null?'—':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?Math.round(n/1e3)+'K':String(n);
 const ytDay=d=>d&&/^\d{8}$/.test(d)?`${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6)}`:'—';
 const YLANGS=['Malayalam','Tamil','Hindi','Telugu','Kannada','English','Bengali','Marathi','Korean','Japanese','Chinese','Arabic','French','Spanish','German','Italian'];
-function setSrc(s){const was=SRC;SRC=['yt','qbit'].includes(s)?s:'prowlarr';try{localStorage.setItem('scanarr.src',SRC)}catch{}
+const TABS={prowlarr:{},qbit:{},yt:{}};
+function saveTab(t){if(t==='yt'){TABS.yt={q:$('#q').value};return}
+  TABS[t]={q:$('#q').value,rows,sel:selIdx,errs:$('#rerrs').innerHTML,lastQ,label:$('#qlabel').textContent}}
+function setSrc(s){const was=SRC;if(was!==s)saveTab(was);SRC=['yt','qbit'].includes(s)?s:'prowlarr';try{localStorage.setItem('scanarr.src',SRC)}catch{}
   document.body.classList.toggle('src-yt',SRC==='yt');$$('.srcseg button').forEach(b=>b.classList.toggle('on',b.dataset.src===SRC));
   const h2=$('#rempty h2');if(h2)h2.textContent=SRC==='yt'?'Search YouTube, or paste a link':SRC==='qbit'?"Search with qBittorrent's plugins":'Search every indexer at once';
   const ph=SRC==='yt'?'Search YouTube, or paste a video or playlist link…':SRC==='qbit'?"Search with qBittorrent's plugins…":'Search all indexers…';$('#q').placeholder=ph;$('#q').setAttribute('aria-label',ph);
+  if(was!==SRC){const t=TABS[SRC]||{};$('#q').value=t.q||'';
+    if(SRC!=='yt'){rows=t.rows||[];selIdx=t.sel??-1;$('#rerrs').innerHTML=t.errs||'';lastQ=t.lastQ||null;$('#qlabel').textContent=t.label||'';$('#watchbtn').hidden=!lastQ}
+    else $('#qlabel').textContent=lastYQ?'— '+lastYQ:''}
+  qclearShow();drawSide();
   if(SRC==='yt'){ytRender();if(YT.pl)ytPlaylistPanel();else if(YT.sel>=0)ytSelect(YT.sel);else ytEmptyPanel()}
-  else if(was!==SRC&&was!=='yt'&&lastQ&&lastQ.q&&$('#q').value.trim()===lastQ.q){$('#cmd').requestSubmit()}   // same search, other engine
   else{render();if(selIdx>=0&&selIdx<shown.length)select(selIdx);else $('#detail').innerHTML='<div class="dim" style="padding:8px 0">Select a result to see details and what it will be renamed to.</div>'}}
 $$('.srcseg button').forEach(b=>b.onclick=()=>{setSrc(b.dataset.src);$('#q').focus()});
-async function ytSearch(q){show('search');recentAdd(q);$('#qlabel').textContent='— '+q;
+async function ytSearch(q){lastYQ=q;show('search');recentAdd(q);$('#qlabel').textContent='— '+q;
   $('#rcount').textContent=/^https?:/i.test(q)?'Reading the link…':'Searching YouTube…';YT.pl=null;YT.sel=-1;
-  try{const d=await api(`/api/youtube/search?q=${encodeURIComponent(q)}`);
+  try{const d=await api(`/api/youtube/search?q=${encodeURIComponent(q)}&n=${YF.n}`);
     if(d.link&&d.kind==='playlist'){YT.pl=d;YT.rows=d.entries;YT.plsel=new Set(d.entries.map((e,i)=>e.have?-1:i).filter(i=>i>=0))}
     else YT.rows=d.link?[d]:(d.results||[]);
-    ytRender();if(YT.pl)ytPlaylistPanel();else if(YT.shown.length)ytSelect(0);else ytEmptyPanel()}
+    ytRender();drawSide();if(YT.pl)ytPlaylistPanel();else if(YT.shown.length)ytSelect(0);else ytEmptyPanel()}
   catch(e){YT.rows=[];ytRender();$('#rcount').innerHTML=`<span class="bad">${esc(e.message)}</span>`}}
 function ytCount(){const h=YT.rows.length-YT.shown.length;
-  return YT.pl?`Playlist · ${YT.rows.length} videos`:`${YT.shown.length} result${YT.shown.length===1?'':'s'}`+(h?` · ${h} hidden (shorter than 70 min)`:'')}
-function ytRender(){const full=$('#ytfull').checked&&!YT.pl&&YT.rows.length>1;
-  YT.shown=YT.rows.filter(r=>!full||r.duration==null||r.duration>=4200);
-  $('#yttable tbody').innerHTML=YT.shown.map((r,i)=>{const k=YT.rows.indexOf(r);return`<tr data-i="${i}" class="${i===YT.sel&&!YT.pl?'sel':''}"><td title="${esc(r.title)}">${YT.pl?`<input type="checkbox" data-pl="${k}" ${YT.plsel.has(k)?'checked':''} aria-label="Select" style="margin-right:6px">`:''}${esc(r.title)}${r.have?'<span class="tag lib" title="Downloaded or queued already">Have it</span>':''}${r.live?'<span class="tag">live</span>':''}</td><td class="dim">${esc(r.channel||'')}</td><td class="num">${ytDur(r.duration)}</td><td class="num">${ytViews(r.views)}</td><td class="dim">${ytDay(r.uploaded)}</td></tr>`}).join('');
-  $('#yttable').hidden=!YT.shown.length;$('#rempty').hidden=!!YT.rows.length;document.body.classList.toggle('noresults',!YT.rows.length);
+  return YT.pl?`Playlist · ${YT.rows.length} videos`:`${YT.shown.length} result${YT.shown.length===1?'':'s'}`+(h?` · ${h} hidden by filters`:'')}
+function ytRender(){YT.shown=YT.pl?YT.rows.slice():ytFilter(YT.rows);
+  $('#yttable tbody').innerHTML=YT.shown.map((r,i)=>{const k=YT.rows.indexOf(r);return`<tr data-i="${i}" class="${i===YT.sel&&!YT.pl?'sel':''}"><td title="${esc(r.title)}">${YT.pl?`<input type="checkbox" data-pl="${k}" ${YT.plsel.has(k)?'checked':''} aria-label="Select" style="margin-right:6px">`:''}${esc(r.title)}${r.have?'<span class="tag lib" title="Downloaded or queued already">Have it</span>':''}${r.live?'<span class="tag">live</span>':''}</td><td class="dim">${esc(r.channel||'')}</td><td class="num">${ytDur(r.duration)}</td><td class="num">${ytViews(r.views)}</td></tr>`}).join('');
+  $('#yttable').hidden=!YT.shown.length;$('#rempty').hidden=!!YT.rows.length||!!lastYQ;document.body.classList.toggle('noresults',!YT.rows.length);helpYt();
   $('#rcount').textContent=YT.rows.length?ytCount():''}
-$('#ytfull').onchange=()=>{YT.sel=-1;ytRender();if(YT.shown.length&&!YT.pl)ytSelect(0)};
 $('#yttable tbody').onclick=e=>{const c=e.target.closest('[data-pl]');if(c){e.stopPropagation();const k=+c.dataset.pl;c.checked?YT.plsel.add(k):YT.plsel.delete(k);ytPlaylistPanel();return}
   const tr=e.target.closest('tr');if(tr&&!YT.pl){ytSelect(+tr.dataset.i);if(mobile())document.body.classList.add('sheet')}};
 function ytModeBtns(){return`<div class="ymode" role="tablist" aria-label="Save as">${[['movie','Movie'],['video','Video'],['audio','Audio']].map(([m,l])=>`<button type="button" class="${YT.mode===m?'on':''}" onclick="ytSetMode('${m}')">${l}</button>`).join('')}</div>`}
@@ -1427,8 +1511,8 @@ function ytSetMode(m){YT.mode=m;try{localStorage.setItem('scanarr.ytmode',m)}cat
 try{const m=localStorage.getItem('scanarr.ytmode');if(['movie','video','audio'].includes(m))YT.mode=m}catch{}
 const ytQ=()=>`<label class="w2">Quality<select id="yt-q"><option value="">As in Settings</option><option value="best">Best</option><option value="2160">Up to 4K</option><option value="1080">Up to 1080p</option><option value="720">Up to 720p</option><option value="480">Up to 480p</option></select></label>`;
 function ytFields(r){const g=r.guess||{};
-  if(YT.mode==='movie')return`<div class="yform"><label class="w2">Title<input id="yt-title" value="${esc(g.title||r.title)}"></label><label>Year<input id="yt-year" inputmode="numeric" value="${g.year||''}" placeholder="e.g. 1982"></label><label>Language<input id="yt-lang" list="ytlangs" value="${esc(g.language||'')}" placeholder="original language"></label>${ytQ()}</div><datalist id="ytlangs">${YLANGS.map(l=>`<option>${l}</option>`).join('')}</datalist>
-    <div class="dim" style="font-size:12px;margin-top:8px;line-height:1.5">Temp/YouTube → Unsorted → <b>Movies/${esc(g.language||'Language')}/${esc(g.title||'Title')} (${g.year||'Year'})/</b>, with an .nfo. Subtitles: YouTube's own, then the usual search.</div>`;
+  if(YT.mode==='movie'){const sure=g.sure!==false&&g.title;return`<div class="yform"><label class="w2">Title${sure?'':' <span style="color:var(--warn)">· couldn\'t tell from the video\'s name: type the movie\'s title</span>'}<input id="yt-title" value="${esc(sure?g.title:'')}" placeholder="the movie's title" style="${sure?'':'border-color:var(--warn)'}"></label><label>Year<input id="yt-year" inputmode="numeric" value="${g.year||''}" placeholder="e.g. 1982"></label><label>Language<input id="yt-lang" list="ytlangs" value="${esc(g.language||'')}" placeholder="original language"></label>${ytQ()}</div><datalist id="ytlangs">${YLANGS.map(l=>`<option>${l}</option>`).join('')}</datalist>
+    <div class="dim" style="font-size:12px;margin-top:8px;line-height:1.5">Temp/YouTube → Unsorted → <b>Movies/${esc(g.language||'Language')}/${esc(sure?g.title:'Title')} (${g.year||'Year'})/</b>, with an .nfo. Subtitles: YouTube's own, then the usual search.</div>`}
   if(YT.mode==='video')return`<div class="yform"><label class="w2">Name<input id="yt-title" value="${esc(r.title)}"></label>${ytQ()}</div><div class="dim" style="font-size:12px;margin-top:8px">Temp/YouTube → <b>YouTube/${esc(r.channel||'channel')}/</b>, with an .nfo (channel, date, link).</div>`;
   return`<div class="yform"><label class="w2">Title<input id="yt-title" value="${esc(r.title)}"></label><label>Artist<input id="yt-artist" value="${esc(r.channel||'')}"></label><label>Album<input id="yt-album" value="${esc(g.title||r.title)}"></label></div><div class="dim" style="font-size:12px;margin-top:8px">→ <b>Music/artist/album/</b>, with the tags written into the file. A video with chapters becomes one file per chapter (Settings → YouTube).</div>`}
 function ytEmptyPanel(){$('#detail').innerHTML='<div class="dim" style="padding:8px 0;line-height:1.6">Search YouTube, or paste a video or playlist link. Pick a result to download it as a <b>Movie</b>, a <b>Video</b> or <b>Audio</b>. For a whole list, use <b>Import CSV</b>.</div>'}
@@ -1439,7 +1523,8 @@ function ytSelect(i){if(i<0||i>=YT.shown.length)return ytEmptyPanel();YT.sel=i;$
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn" onclick="ytDownload()">Download</button>${/^https?:/.test(r.url||'')?`<a class="btn sec2" href="${esc(r.url)}" target="_blank" rel="noopener">Open on YouTube</a>`:''}</div>`}
 const ytv=id=>($('#'+id)?.value||'').trim();
 async function ytDownload(){const r=YT.shown[YT.sel];if(!r)return;
-  const it={url:r.url,mode:YT.mode,channel:r.channel,quality:ytv('yt-q')||undefined,title:ytv('yt-title')||r.title};
+  const it={url:r.url,mode:YT.mode,channel:r.channel,quality:ytv('yt-q')||undefined,title:ytv('yt-title')||(YT.mode==='movie'?'':r.title),label:r.title};
+  if(YT.mode==='movie'&&!ytv('yt-title')){toast("Type the movie's title first",'bad');$('#yt-title')?.focus();return}
   if(YT.mode==='movie'){it.year=parseInt(ytv('yt-year'))||undefined;it.language=ytv('yt-lang')||undefined;
     if(!it.year&&!confirm('No year given. Scanarr may ask you to check the name in Needs review. Download anyway?'))return}
   if(YT.mode==='audio'){it.artist=ytv('yt-artist');it.album=ytv('yt-album')}
@@ -1499,6 +1584,48 @@ async function qbPlugin(a,body){try{await api('/api/qbit/plugins/'+a,{method:'PO
   setTimeout(qbPlugins,a==='enable'?100:2500)}
 $('#qbpinst').onclick=()=>{const u=$('#qbpurl').value.trim();if(u)qbPlugin('install',{url:u}).then(()=>$('#qbpurl').value='')};
 $('#qbpupd').onclick=()=>qbPlugin('update');
+
+/* ✕ / Esc: clear the search on this tab */
+function qclearShow(){$('#qclear').hidden=!$('#q').value}
+function clearSearch(){$('#q').value='';qclearShow();recentClose();$('#qlabel').textContent='';$('#rhelp').hidden=true;
+  if(SRC==='yt'){YT.rows=[];YT.shown=[];YT.pl=null;YT.sel=-1;lastYQ=null;ytRender();ytEmptyPanel()}
+  else{rows=[];selIdx=-1;lastQ=null;$('#rerrs').innerHTML='';$('#rcount').textContent='';$('#watchbtn').hidden=true;render();
+    $('#detail').innerHTML='<div class="dim" style="padding:8px 0">Select a result to see details and what it will be renamed to.</div>'}
+  drawSide();saveTab(SRC);$('#q').focus()}
+$('#qclear').onclick=clearSearch;
+/* nothing to show after a search: say why and offer the next step */
+function helpBox(html){const h=$('#rhelp');h.hidden=!html;if(html){h.innerHTML=html;$('#rempty').hidden=true}}
+const hbtn=(label,fn)=>`<button class="btn sec2" onclick="${fn}">${label}</button>`;
+function tryIn(src,q){setSrc(src);$('#q').value=q;qclearShow();$('#cmd').requestSubmit()}
+function helpTorrent(){if(SRC==='yt')return;const q=lastQ&&lastQ.q;if(!q){helpBox('');return}
+  if(!rows.length){helpBox(`<div style="font-size:15px;color:var(--text)">Nothing found for “${esc(q)}”.</div><div class="acts">${SRC==='prowlarr'?hbtn("Try qBittorrent's plugins",`tryIn('qbit',${esc(JSON.stringify(q))})`):hbtn('Try Prowlarr',`tryIn('prowlarr',${esc(JSON.stringify(q))})`)}${hbtn('Search YouTube for this',`tryIn('yt',${esc(JSON.stringify(q))})`)}</div>`);return}
+  if(!shown.length){helpBox(`<div style="font-size:15px;color:var(--text)">All ${rows.length} results are hidden by your filters.</div><div class="acts">${hbtn('Reset filters','resetFilters()')}</div>`);return}
+  helpBox('')}
+function helpYt(){if(SRC!=='yt')return;const q=lastYQ;if(!q||YT.pl){helpBox('');return}
+  if(!YT.rows.length){helpBox(`<div style="font-size:15px;color:var(--text)">Nothing on YouTube for “${esc(q)}”.</div><div class="acts">${/^https?:/i.test(q)?'':hbtn('Search Prowlarr',`tryIn('prowlarr',${esc(JSON.stringify(q))})`)+hbtn("Try qBittorrent's plugins",`tryIn('qbit',${esc(JSON.stringify(q))})`)}</div>`);return}
+  if(!YT.shown.length){helpBox(`<div style="font-size:15px;color:var(--text)">All ${YT.rows.length} results are hidden by your filters.</div><div class="acts">${hbtn('Reset filters','ytReset()')}</div>`);return}
+  helpBox('')}
+/* recent searches: a dropdown under the search box */
+let RI=-1;
+function recentItems(){const v=$('#q').value.trim().toLowerCase();return recentGet().filter(x=>!v||(x.toLowerCase().includes(v)&&x.toLowerCase()!==v)).slice(0,8)}
+function recentOpen(){const it=recentItems(),box=$('#qrecent');if(!it.length){recentClose();return}RI=-1;
+  box.innerHTML=`<div class="rh">Recent searches</div>${it.map((x,i)=>`<div class="ri" role="option" data-i="${i}" data-q="${esc(x)}"><svg class="i" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="color:var(--dim)"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8"/></svg>${esc(x)}<span class="x" data-del="${esc(x)}" title="Remove from recent">✕</span></div>`).join('')}`;
+  box.hidden=false;$('#q').setAttribute('aria-expanded','true')}
+function recentClose(){$('#qrecent').hidden=true;$('#q').setAttribute('aria-expanded','false');RI=-1}
+function recentMark(){$$('#qrecent .ri').forEach((el,i)=>el.classList.toggle('on',i===RI))}
+$('#qrecent').onmousedown=e=>{e.preventDefault();const d=e.target.closest('[data-del]');
+  if(d){try{localStorage.setItem('scanarr.recent',JSON.stringify(recentGet().filter(x=>x!==d.dataset.del)))}catch{};recentOpen();return}
+  const r=e.target.closest('.ri');if(r){$('#q').value=r.dataset.q;qclearShow();recentClose();$('#cmd').requestSubmit()}};
+$('#q').addEventListener('focus',recentOpen);
+$('#q').addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==$('#q'))recentClose()},120));
+$('#q').addEventListener('input',()=>{qclearShow();recentOpen()});
+$('#q').addEventListener('keydown',e=>{const open=!$('#qrecent').hidden,n=$$('#qrecent .ri').length;
+  if(e.key==='ArrowDown'&&open){e.preventDefault();RI=(RI+1)%n;recentMark()}
+  else if(e.key==='ArrowUp'&&open){e.preventDefault();RI=(RI-1+n)%n;recentMark()}
+  else if(e.key==='Enter'&&open&&RI>=0){e.preventDefault();$('#q').value=$$('#qrecent .ri')[RI].dataset.q;recentClose();$('#cmd').requestSubmit()}
+  else if(e.key==='Escape'){e.preventDefault();if(open)recentClose();else clearSearch()}});
+/* pasting a link searches right away (a magnet is added, a video link opens in YouTube) */
+$('#q').addEventListener('paste',()=>setTimeout(()=>{const v=$('#q').value.trim();if(/^(magnet:|https?:\/\/)\S+$/i.test(v))$('#cmd').requestSubmit()},0));
 setSrc(SRC);
 </script>
 </body>

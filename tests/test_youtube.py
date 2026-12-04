@@ -24,10 +24,17 @@ def cfg(tmp_path):
 
 def test_guess_movie_from_youtube_titles():
     g = youtube.guess_movie
-    assert g("Yavanika (1982) | Malayalam Full Movie | Mammootty") == {"title": "Yavanika", "year": 1982, "language": "Malayalam"}
+    assert g("Yavanika (1982) | Malayalam Full Movie | Mammootty") == {"title": "Yavanika", "year": 1982, "language": "Malayalam", "sure": True}
     assert g("Yavanika Full Movie | 4K Remastered | English Subtitles | Bharat Gopi")["language"] is None
     assert g("Kireedam (1989) Malayalam Full Movie - Mohanlal")["title"] == "Kireedam"
     assert g("Boeing Boeing | Mohanlal Comedy Full Movie")["title"] == "Boeing Boeing"
+    # clickbait titles: the name in capitals, else not sure (left for you to type)
+    assert g("Liam Neeson In DEADLY SHADOWS | A Secret Agent Uncovers a Deadly Conspiracy |Hollywood Action Movie!")["title"] == "Deadly Shadows"
+    assert g("THORNFALL (2026)Scott Adkins x Tony Jaa | THORNFALL (2026)") == {"title": "Thornfall", "year": 2026, "language": None, "sure": True}
+    assert g("THE PUNISHMENT: Jason Statham Best Action Movie | Full English Movie HD")["title"] == "The Punishment"
+    d = g("Allu Arjun | New (2026) Released South Indian Movie Dubbed In Hindi | South Thriller Action Movie")
+    assert d["sure"] is False and d["language"] is None
+    assert g("\U0001F525 This Action Movie Will Make Your Heart Race! He Hunts a Gang of Killers | English")["sure"] is False
 
 
 def test_video_id_and_links():

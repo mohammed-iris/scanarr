@@ -123,21 +123,55 @@ _JUNK_WORDS = re.compile(
     r"subtitles?|dubbed|exclusive|watch\s*online|free)\b", re.I)
 
 
+_CLICKBAIT = re.compile(
+    r"\b(this|these|will|make|makes|you|your|he|she|they|his|her|hunts?|must|watch|best|top|new|latest|released|"
+    r"superhit|super\s*hit|blockbuster|dubbed|south\s*indian|hollywood|bollywood|action\s+movie|thriller\s+movie|"
+    r"secret|agent|uncovers?|without|mercy|gang|killers?)\b", re.I)
+_CAPS_RUN = re.compile(r"(?<![\w'])[A-Z][A-Z0-9'&:.\-]*(?:\s+[A-Z0-9][A-Z0-9'&:.\-]*)*(?![\w'])")
+
+
+def _tidy_title(x, language=None):
+    x = re.sub(r"[\[(]?\b(19[2-9]\d|20[0-4]\d)\b[\])]?", " ", x)
+    if language:
+        x = re.sub(rf"\b{re.escape(language)}\b", " ", x, flags=re.I)
+    x = _JUNK_WORDS.sub(" ", x)
+    x = re.sub(r"[\[\]()#|:!?]+", " ", x)
+    x = re.sub(r"\s+", " ", x).strip(" -.,&'")
+    return x
+
+
 def guess_movie(title):
-    """'Yavanika (1982) | Malayalam Full Movie | Mammootty' -> title Yavanika, year 1982, language Malayalam."""
+    """The film's name from a YouTube title, e.g. 'Yavanika (1982) | Malayalam Full Movie | Mammootty' -> Yavanika,
+    1982, Malayalam; 'Liam Neeson In DEADLY SHADOWS | A Secret Agent...' -> Deadly Shadows. sure=False when the
+    title is mostly clickbait: the box is then left empty for you to fill in rather than guessed wrong."""
     t = naming.fix_mojibake(title or "")
+    t = re.sub(r"[^\w\s|()\[\]:'&,.!?\-\u2022\u2013\u2014]", " ", t)          # emoji and symbols
     t = re.sub(r"\b(with\s+)?(english|eng|malayalam|tamil|hindi|arabic)\s*(sub(title)?s?|subbed|cc)\b", " ", t, flags=re.I)
     language = naming.language_from_release(t)
+    named = language
+    if re.search(r"\bdub(bed)?\b", t, re.I):
+        language = None                              # 'Dubbed in Hindi': that's not the film's original language
     ym = re.search(r"\b(19[2-9]\d|20[0-4]\d)\b", t)
     year = int(ym.group(1)) if ym else None
-    first = re.split(r"\s[|•–—]\s|\s\|\s|\s-\s|\|", t)[0]
-    first = re.sub(r"[\[(]?\b(19[2-9]\d|20[0-4]\d)\b[\])]?", " ", first)
-    if language:
-        first = re.sub(rf"\b{re.escape(language)}\b", " ", first, flags=re.I)
-    first = _JUNK_WORDS.sub(" ", first)
-    first = re.sub(r"[\[\]()#|:]+", " ", first)
-    first = re.sub(r"\s+", " ", first).strip(" -")
-    return {"title": first or t.strip(), "year": year, "language": language}
+    segments = [x for x in re.split(r"\s*[|\u2022\u2013\u2014]\s*|\s-\s", t) if x.strip()]
+    cand, sure = None, False
+    for run in _CAPS_RUN.findall(t):                     # 'DEADLY SHADOWS', 'THE PUNISHMENT:', 'THORNFALL'
+        c = _tidy_title(run, named)
+        letters = re.sub(r"[^A-Za-z]", "", c)
+        if len(letters) >= 4 and not re.fullmatch(r"(?i)(hd|fhd|uhd|hq|4k|full|movie|new|official|english|hindi)+", letters):
+            cand, sure = c.title() if c.isupper() else c, True
+            break
+    if not cand and ym:                                  # 'Yavanika (1982) | ...': what's before the year
+        seg = next((x for x in segments if ym.group(1) in x), "")
+        c = _tidy_title(seg[:seg.find(ym.group(1))], named)
+        if c and not _CLICKBAIT.search(c):
+            cand, sure = c, True
+    if not cand and segments:
+        c = _tidy_title(segments[0], named)
+        if c:
+            cand = c
+            sure = not _CLICKBAIT.search(t) and len(c.split()) <= 5
+    return {"title": cand or "", "year": year, "language": language, "sure": bool(cand and sure)}
 
 
 def _entry(e):
