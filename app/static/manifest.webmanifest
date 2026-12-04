@@ -4,8 +4,8 @@
   "description": "One search for all your torrent indexers, clean renames and subtitles",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#1e1e1e",
-  "theme_color": "#1f1f1f",
+  "background_color": "#141417",
+  "theme_color": "#141417",
   "icons": [
     {
       "src": "/static/icon-192.png",

@@ -6,62 +6,61 @@
 <title>Scanarr setup</title>
 <link rel="icon" href="/static/icon-192.png">
 <script src="/static/qrcode.js"></script>
+<link rel="stylesheet" href="/static/theme.css">
 <style>
-:root{--bg:#1e1e1e;--side:#252526;--line:#2b2b2b;--line2:#3c3c3c;--text:#cccccc;--dim:#8b8b8b;--bright:#e7e7e7;--acc:#0078d4;--acc2:#2489db;
-  --ok:#89d185;--bad:#f48771;--warn:#cca700;--input:#313131;--mono:ui-monospace,"Cascadia Code",Consolas,monospace}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
-body{font:13px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+body{font:13px/1.5 var(--font);background:var(--l1b);color:var(--text)}
 #app{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
-aside{background:var(--side);border-right:1px solid var(--line);padding:18px 0}
-aside h1{font-size:15px;color:var(--bright);margin:0 20px 4px;display:flex;align-items:center;gap:8px}
+aside{background:var(--l1);border-right:1px solid var(--line);padding:18px 0}
+aside h1{font-size:15px;font-weight:600;color:var(--bright);margin:0 20px 4px;display:flex;align-items:center;gap:8px}
 aside .sub{color:var(--dim);font-size:12px;margin:0 20px 18px}
-.stepl{padding:7px 20px;display:flex;gap:10px;align-items:center;color:var(--dim);cursor:pointer}
+.stepl{margin:1px 10px;border-radius:var(--r);padding:7px 10px;transition:background .15s;display:flex;gap:10px;align-items:center;color:var(--dim);cursor:pointer}
 .stepl .n{width:20px;height:20px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;font-size:11px}
-.stepl.on{color:var(--bright);background:#04395e;outline:1px solid var(--acc);outline-offset:-1px}
-.stepl.done .n{background:#388a34;border-color:#388a34;color:#fff}
+.stepl.on{color:var(--acctext);background:var(--sel);box-shadow:inset 0 0 0 1px rgba(124,108,246,.35)}.stepl:not(.lock):hover{background:var(--hover)}
+.stepl.done .n{background:var(--ok);border-color:var(--ok);color:#06240f}
 .stepl.lock{opacity:.45;cursor:default}
 main{padding:28px 36px 90px;max-width:900px}
-h2{font-size:22px;font-weight:400;color:var(--bright);margin:0 0 6px}
+h2{font-size:22px;font-weight:600;letter-spacing:-.01em;color:var(--bright);margin:0 0 6px}
 .lead{color:var(--dim);margin:0 0 22px;max-width:720px}
-.f{margin:0 0 20px;padding:12px 14px;border-left:2px solid transparent;border-radius:2px}
-.f:hover{background:#2a2d2e55}
-.f.ok{border-left-color:#388a34}.f.warn{border-left-color:var(--warn)}.f.error{border-left-color:var(--bad)}
+.f{margin:0 0 14px;padding:12px 14px;background:var(--l2);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-card)}
+
+.f.ok{border-left-color:var(--ok)}.f.warn{border-left-color:var(--warn)}.f.error{border-left-color:var(--bad)}
 .f label{display:block;font-weight:600;color:var(--bright);margin-bottom:2px}
-.rec{color:var(--dim);font-size:12px;margin-bottom:6px}.rec b{color:#4ec9b0;font-weight:500}
-input,select{font:inherit;color:var(--text);background:var(--input);border:1px solid var(--line2);border-radius:2px;padding:6px 9px;outline:none}
-input:focus,select:focus{border-color:var(--acc)}
+.rec{color:var(--dim);font-size:12px;margin-bottom:6px}.rec b{color:var(--acctext);font-weight:500}
+input,select{font:inherit;color:var(--text);background:var(--input);border:1px solid var(--line2);border-radius:var(--r);padding:7px 10px;outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--ring)}
 input[type=text],input[type=password],input[type=number],input[type=url]{width:100%;max-width:520px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .msg{font-size:12px;margin-top:6px}.msg div::before{margin-right:6px}
 .msg.ok{color:var(--ok)}.msg.warn{color:var(--warn)}.msg.error{color:var(--bad)}
 .msg.ok div::before{content:"✓"}.msg.warn div::before{content:"⚠"}.msg.error div::before{content:"✕"}.msg.info{color:var(--dim)}
-.btn{background:var(--acc);color:#fff;border:0;border-radius:2px;padding:7px 16px;cursor:pointer;font:inherit}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:var(--r);padding:7px 16px;cursor:pointer;font:inherit;font-weight:500;box-shadow:var(--shadow-btn);transition:background .15s}
 .btn:hover{background:var(--acc2)}.btn:disabled{opacity:.45;cursor:default}
-.btn.sec{background:#3a3d41;color:var(--text)}.btn.sec:hover{background:#45494e}.btn.danger{background:#a1260d}
+.btn.sec{background:var(--l3);color:var(--text);box-shadow:inset 0 0 0 1px var(--line2)}.btn.sec:hover{background:var(--hover2)}.btn.danger{background:#dc2626}
 .btn.sm{padding:4px 10px;font-size:12px}
-.nav{position:fixed;left:250px;right:0;bottom:0;background:var(--side);border-top:1px solid var(--line);padding:12px 36px;display:flex;gap:10px;align-items:center}
+.nav{position:fixed;left:250px;right:0;bottom:0;background:var(--l1);box-shadow:0 -8px 24px rgba(0,0,0,.25);border-top:1px solid var(--line);padding:12px 36px;display:flex;gap:10px;align-items:center}
 .nav .grow{flex:1}
 .chk{display:grid;grid-template-columns:22px 160px 1fr;gap:6px;align-items:center;padding:5px 0}
 .chk .w{color:var(--dim);font-size:12px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--line2);border-radius:12px;padding:2px 10px;cursor:pointer;user-select:none}
-.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
-table.sum{border-collapse:collapse;width:100%;max-width:760px}table.sum td{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--line2);border-radius:999px;transition:background .15s;padding:2px 10px;cursor:pointer;user-select:none}
+.chip.on{background:var(--sel);border-color:var(--acc);color:var(--acctext)}
+table.sum{border-collapse:collapse;width:100%;max-width:760px}table.sum td{padding:7px 10px;border-bottom:1px solid var(--rowline);vertical-align:top}
 table.sum td:first-child{color:var(--dim);width:200px}table.sum td.m{font-family:var(--mono);font-size:12px;word-break:break-all}
-.card{background:var(--side);border:1px solid var(--line2);border-radius:6px;padding:14px 16px;margin-bottom:14px}
+.card{background:var(--l2);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-card);padding:14px 16px;margin-bottom:14px}
 .steps .s{display:flex;gap:10px;padding:6px 0;align-items:flex-start}.steps .ic{width:18px;text-align:center}
 .steps .run .ic{color:var(--acc2)}.steps .ok .ic{color:var(--ok)}.steps .error .ic{color:var(--bad)}.steps .warn .ic{color:var(--warn)}
-pre{background:#111;border:1px solid var(--line2);padding:12px;overflow:auto;max-height:360px;font:12px/1.5 var(--mono)}
-.tag{font-size:11px;border:1px solid var(--line2);border-radius:3px;padding:0 5px;color:var(--dim)}
-.banner{background:#04395e;border:1px solid var(--acc);border-radius:4px;padding:10px 12px;margin-bottom:16px}
-.banner.warn{background:#3a2f00;border-color:#6b5600}
+pre{background:var(--l0);border:1px solid var(--line2);border-radius:var(--r);padding:12px;overflow:auto;max-height:360px;font:12px/1.5 var(--mono)}
+.tag{font-size:11px;border:1px solid var(--line2);border-radius:5px;padding:0 5px;color:var(--dim)}
+.banner{background:var(--sel);border:1px solid var(--selb);border-radius:var(--r-lg);padding:10px 12px;margin-bottom:16px}
+.banner.warn{background:var(--warnbg);border-color:rgba(251,191,36,.4)}
 .pw{display:flex;gap:6px;max-width:520px}.pw input{flex:1}
-.meter{height:4px;background:#333;border-radius:2px;max-width:520px;margin-top:6px}.meter i{display:block;height:4px;border-radius:2px}
+.meter{height:4px;background:var(--l3);border-radius:2px;max-width:520px;margin-top:6px}.meter i{display:block;height:4px;border-radius:2px}
 .hidden{display:none!important}
 a{color:var(--acc2)}
-.seg{display:inline-flex;border:1px solid var(--line2);border-radius:4px;overflow:hidden}
-.seg button{font:inherit;background:var(--input);color:var(--text);border:0;border-right:1px solid var(--line2);padding:7px 16px;cursor:pointer}
-.seg button:last-child{border-right:0}.seg button:hover{background:#3a3d41}
-.seg button.on{background:var(--acc);color:#fff}
+.seg{display:inline-flex;gap:2px;padding:2px;background:var(--l0);border:1px solid var(--line);border-radius:var(--r)}
+.seg button{font:inherit;background:none;color:var(--dim);border:0;border-radius:7px;padding:6px 16px;cursor:pointer;transition:background .15s,color .15s}
+.seg button:hover{color:var(--bright)}
+.seg button.on{background:var(--l3);color:var(--bright);box-shadow:var(--shadow-btn)}
 .det{font-size:11px;color:var(--ok);margin-left:8px}
 @media (max-width:820px){#app{grid-template-columns:1fr}aside{display:none}.nav{left:0;padding:10px 14px}main{padding:18px 14px 90px}}
 </style>
@@ -107,7 +106,7 @@ const sug=k=>(ENV.suggest_all[DEV]||ENV.suggest)[k];
 function platSub(){const p=ENV.platform;
   $('#platsub').innerHTML=(ENV.docker?[DEVNAME[DEV]+(p.ugreen&&DEV==='nas'?' (UGREEN)':''),p.arch].filter(Boolean).map(esc).join(' · ')+
       `<br>${esc(p.os&&p.os!=='unknown'?p.os:'Docker')}${p.docker?' '+esc(p.docker):''}`
-    :`${esc(DEVNAME[DEV])}<br><span style="color:#cca700">No Docker access (manual mode)</span>`)}
+    :`${esc(DEVNAME[DEV])}<br><span style="color:var(--warn)">No Docker access (manual mode)</span>`)}
 // NAS and Linux share one choice: same path style; only the suggested folders differ
 function setDevice(d){
   if(d==='nas'&&ENV.device==='linux')d='linux';
@@ -177,7 +176,7 @@ login(){
     const rp={status:passMsgs.some(m=>/at least|must|repetitive/.test(m))?'error':r.status==='error'&&!userErr.length?'error':r.status,messages:passMsgs};
     if(!A.password)Object.assign(rp,{status:'error',messages:['Enter or generate a password.']});
     msg($('#m_pass'),rp);setV('pass',rp,$('#f_pass'));
-    $('#meter').style.width=(r.score*25)+'%';$('#meter').style.background=['#f48771','#f48771','#cca700','#89d185','#89d185'][r.score];
+    $('#meter').style.width=(r.score*25)+'%';$('#meter').style.background=['var(--bad)','var(--bad)','var(--warn)','var(--ok)','var(--ok)'][r.score];
     const r2=A._pass2===A.password&&A.password?{status:'ok',messages:['Matches.']}:{status:'error',messages:['Passwords don\'t match.']};msg($('#m_pass2'),r2);setV('pass2',r2,$('#f_pass2'))},300);
   ['#i_user','#i_pass','#i_pass2'].forEach(s=>$(s).oninput=chk);chk();
   $('#showpw').onclick=()=>{const t=$('#i_pass').type==='password'?'text':'password';$('#i_pass').type=t;$('#i_pass2').type=t;$('#showpw').textContent=t==='text'?'Hide':'Show'};
@@ -284,7 +283,7 @@ $('#next').onclick=async()=>{
   if(id==='welcome'&&ENV.existing&&mode==='install'){if(!confirm('Scanarr is already installed. A fresh install keeps your existing settings files but recreates the containers. Continue?'))return}
   const bad=stepErrors(id);if(bad.length){
     const pending=bad.every(k=>V[k]===undefined);
-    $('#navmsg').innerHTML=pending?'<span style="color:#8b8b8b">Still checking… one moment.</span>':'<span style="color:#f48771">Fix the fields marked in red first.</span>';
+    $('#navmsg').innerHTML=pending?'<span style="color:var(--dim)">Still checking… one moment.</span>':'<span style="color:var(--bad)">Fix the fields marked in red first.</span>';
     if(pending)setTimeout(()=>{if(STEPS[step][0]===id&&!stepErrors(id).length)$('#next').click()},1500);
     return}
   step++;maxStep=Math.max(maxStep,step);render()};
@@ -293,7 +292,7 @@ $('#back').onclick=()=>{if(step>0){step--;render()}};
 /* ---------------- repair / update / uninstall ---------------- */
 function startRepair(){Object.assign(A,ENV.prefill||{});A._pass2=A.password;mode='repair';for(const k of ['temp','completed','config'])delete V[k];step=1;maxStep=6;render()}
 async function startUpdate(){Object.assign(A,ENV.prefill||{});A._pass2=A.password;mode='repair';step=7;maxStep=7;render()}
-function showUninstall(){$('#unbox').innerHTML=`<div class="card" style="margin-top:12px;border-color:#a1260d"><b>Uninstall</b><p class="rec">Removes the containers. Your <b>Collection folder (all your movies, TV, files) is never deleted</b>.</p>
+function showUninstall(){$('#unbox').innerHTML=`<div class="card" style="margin-top:12px;border-color:#dc2626"><b>Uninstall</b><p class="rec">Removes the containers. Your <b>Collection folder (all your movies, TV, files) is never deleted</b>.</p>
   <label class="chk" style="font-weight:400"><input type="checkbox" id="u_cfg"><span>Also delete app settings</span><span class="w">qBittorrent, Prowlarr and Scanarr settings + history in the Config folder</span></label>
   <label class="chk" style="font-weight:400"><input type="checkbox" id="u_tmp"><span>Also empty Temp</span><span class="w">unfinished downloads</span></label>
   <div class="row" style="margin-top:8px">Type <b>UNINSTALL</b>: <input type="text" id="u_conf" style="max-width:160px"><button class="btn danger" id="u_go">Uninstall</button></div><div class="msg" id="u_msg"></div></div>`;

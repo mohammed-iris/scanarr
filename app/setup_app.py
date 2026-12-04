@@ -145,11 +145,12 @@ def _signin_page(wrong=False):
     basic = ' Or <a href="/?basic=1">sign in with your SETUP_USERNAME</a>.' if CUSTOM_LOGIN else ""
     html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Scanarr setup</title><link rel="icon" href="/static/icon-192.png"><style>
-body{{font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:#1e1e1e;color:#ccc;display:grid;place-items:center;min-height:100vh;margin:0}}
-.c{{background:#252526;border:1px solid #3c3c3c;border-radius:8px;padding:26px 28px;max-width:460px;margin:16px}}
-h1{{font-size:18px;font-weight:500;color:#e7e7e7;margin:0 0 8px}}p{{color:#8b8b8b;margin:0 0 14px}}code{{color:#4ec9b0}}
-input{{font:13px ui-monospace,Consolas,monospace;width:100%;box-sizing:border-box;background:#313131;color:#ccc;border:1px solid #3c3c3c;border-radius:3px;padding:8px 10px;margin-bottom:10px}}
-button{{background:#0078d4;color:#fff;border:0;border-radius:3px;padding:8px 18px;font:inherit;cursor:pointer}}.bad{{color:#f48771}}a{{color:#2489db}}
+body{{font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:#141417;color:#d6d6dc;display:grid;place-items:center;min-height:100vh;margin:0}}
+.c{{background:#222228;border:1px solid rgba(255,255,255,.06);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:26px 28px;max-width:460px;margin:16px}}
+h1{{font-size:18px;font-weight:600;color:#f1f1f4;margin:0 0 8px}}p{{color:#9a9aa6;margin:0 0 14px}}code{{color:#c9c1ff}}
+input{{font:13px ui-monospace,Consolas,monospace;width:100%;box-sizing:border-box;background:#141417;color:#d6d6dc;border:1px solid rgba(255,255,255,.12);border-radius:9px;padding:9px 10px;margin-bottom:10px;outline:none}}
+input:focus{{border-color:#7c6cf6;box-shadow:0 0 0 3px rgba(124,108,246,.22)}}
+button{{background:#7c6cf6;color:#fff;border:0;border-radius:9px;padding:9px 18px;font:inherit;font-weight:500;cursor:pointer}}.bad{{color:#f87171}}a{{color:#9d91ff}}
 </style></head><body><div class="c"><h1>Scanarr setup</h1>
 <p>Open the link from the wizard's log, or paste the <b>SETUP KEY</b> from it here.</p>
 <p>Where's the log? Docker app → Containers → <code>scanarr-setup</code> → Logs, or <code>docker logs scanarr-setup</code>.{basic}</p>
