@@ -23,6 +23,9 @@ CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS dircache(path TEXT PRIMARY KEY, mtime INTEGER, seen REAL, files TEXT, subdirs TEXT);
 CREATE TABLE IF NOT EXISTS watch(id INTEGER PRIMARY KEY, query TEXT, cat TEXT, filters TEXT, created REAL,
     last_check REAL, seen TEXT, hits TEXT);
+CREATE TABLE IF NOT EXISTS yt_jobs(id INTEGER PRIMARY KEY, ts REAL, url TEXT, video_id TEXT, mode TEXT,
+    opts TEXT, title TEXT, status TEXT DEFAULT 'queued', progress REAL DEFAULT 0, speed TEXT, eta TEXT,
+    error TEXT, attempts INTEGER DEFAULT 0, next_try REAL DEFAULT 0, dst TEXT, updated REAL);
 """
 
 
@@ -129,7 +132,8 @@ def clear_history():
     with _lock:
         with _conn() as c:
             n = (c.execute("DELETE FROM activity").rowcount + c.execute("DELETE FROM renames").rowcount
-                 + c.execute("DELETE FROM reviews WHERE status = 'done'").rowcount)
+                 + c.execute("DELETE FROM reviews WHERE status = 'done'").rowcount
+                 + c.execute("DELETE FROM yt_jobs WHERE status NOT IN ('queued', 'downloading')").rowcount)
         c = _conn()
         c.execute("VACUUM")                          # rewrite the file, so the old names don't linger in free space
         c.execute("PRAGMA wal_checkpoint(TRUNCATE)")  # and empty the write-ahead log, which can hold them too
@@ -388,3 +392,60 @@ def kv_json(k, default=None):
 
 def kv_set_json(k, v):
     kv_set(k, json.dumps(v))
+
+
+# YouTube / yt-dlp download queue
+YT_FIELDS = ("status", "progress", "speed", "eta", "error", "attempts", "next_try", "dst", "title")
+
+
+def _yrow(r):
+    if not r:
+        return None
+    d = dict(r)
+    d["opts"] = json.loads(d.get("opts") or "{}")
+    return d
+
+
+def yt_add(url, mode, opts, title="", video_id=None):
+    now = time.time()
+    with _lock, _conn() as c:
+        cur = c.execute("INSERT INTO yt_jobs(ts, url, video_id, mode, opts, title, status, updated) VALUES(?,?,?,?,?,?,?,?)",
+                        (now, url, video_id, mode, json.dumps(opts or {}), title or "", "queued", now))
+        return cur.lastrowid
+
+
+def yt_get(jid):
+    return _yrow(_q("SELECT * FROM yt_jobs WHERE id=?", (jid,), one=True))
+
+
+def yt_list(limit=300):
+    return [_yrow(r) for r in _q("SELECT * FROM yt_jobs ORDER BY CASE status WHEN 'downloading' THEN 0 "
+                                  "WHEN 'queued' THEN 1 ELSE 2 END, id DESC LIMIT ?", (limit,))]
+
+
+def yt_update(jid, **f):
+    f = {k: v for k, v in f.items() if k in YT_FIELDS}
+    if not f:
+        return
+    f["updated"] = time.time()
+    _q(f"UPDATE yt_jobs SET {', '.join(k + '=?' for k in f)} WHERE id=?", (*f.values(), jid))
+
+
+def yt_next(now=None):
+    now = now if now is not None else time.time()
+    return _yrow(_q("SELECT * FROM yt_jobs WHERE status='queued' AND next_try <= ? ORDER BY id LIMIT 1", (now,), one=True))
+
+
+def yt_remove(jid):
+    _q("DELETE FROM yt_jobs WHERE id=? AND status != 'downloading'", (jid,))
+
+
+def yt_active_ids():
+    """Video ids already queued, downloading or done (so a CSV or playlist doesn't add them twice)."""
+    return {r["video_id"] for r in _q("SELECT video_id FROM yt_jobs WHERE video_id IS NOT NULL AND status IN "
+                                      "('queued', 'downloading', 'done')")}
+
+
+def yt_reset_stuck():
+    """After a restart nothing is downloading any more: put those back in the queue."""
+    _q("UPDATE yt_jobs SET status='queued', progress=0, speed=NULL, eta=NULL WHERE status='downloading'")

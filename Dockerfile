@@ -2,7 +2,11 @@
 #   docker run ... ghcr.io/mohammed-iris/scanarr            -> Scanarr (port 9797)
 #   docker run ... ghcr.io/mohammed-iris/scanarr setup      -> setup wizard (port 9700)
 ARG DOCKER_CLI_IMAGE=docker:29-cli
+ARG FFMPEG_IMAGE=mwader/static-ffmpeg:8.1
+ARG DENO_IMAGE=denoland/deno:bin
 FROM ${DOCKER_CLI_IMAGE} AS dockercli
+FROM ${FFMPEG_IMAGE} AS ffmpeg
+FROM ${DENO_IMAGE} AS deno
 
 FROM python:3.12-slim
 LABEL org.opencontainers.image.title="Scanarr" \
@@ -16,6 +20,9 @@ WORKDIR /opt/scanarr
 # Docker CLI + compose plugin: only used by the setup wizard (and only if you give it the Docker socket)
 COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=dockercli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+# YouTube downloads: ffmpeg merges video+audio and converts audio; Deno is the JavaScript runtime yt-dlp needs for YouTube
+COPY --from=ffmpeg /ffmpeg /ffprobe /usr/local/bin/
+COPY --from=deno /deno /usr/local/bin/deno
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt \
  && groupadd -g 1000 scanarr && useradd -u 1000 -g 1000 -M -d /tmp scanarr \

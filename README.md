@@ -40,14 +40,17 @@ one login for all three, qBittorrent's and Prowlarr's pages opened through Scana
 
 ```
 Temp/                          <- unfinished downloads only (SSD)
-  Prowlarr/  QBit/
+  Prowlarr/  QBit/  YouTube/
 Collection/                    <- finished files (HDD)
   Unsorted/                    <- finished movie/TV downloads + files you drop in by hand: Scanarr sorts them
   Movies/<Language>/Title (Year)/Title (Year).mkv  (+ subtitles, .nfo)
   TV/<Language>/Show/Season 01/Show S01E01 - Episode Title.mkv
   Extras/<Studio>/Studio - Title (2023).mkv
+  YouTube/<channel>/   Music/<artist>/<album>/
   Audio/ Books/ Software/ Games/ Other/
 ```
+
+YouTube downloads (Search → **YouTube**: a link, a playlist, a search or a whole CSV list) go to `Temp/YouTube`, then as a **Movie** through Unsorted into `Movies/<Language>/`, as a **Video** into `YouTube/<channel>/`, or as **Audio** into `Music/<artist>/<album>/`.
 
 Sorting is a move inside Collection, so it's instant, and only one copy exists. The language is the film's original language (from TMDb). Each movie gets a small `.nfo` with its TMDb id, so Jellyfin shows the right film and poster.
 

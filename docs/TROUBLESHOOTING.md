@@ -90,6 +90,19 @@ A power cut can damage a file while it's being saved. When Scanarr starts, it ch
 **No results, or an indexer shows an error**
 Open Apps → **Open Prowlarr** and test the indexer there. Some sites block certain countries or networks. Sites behind Cloudflare need **FlareSolverr** (turn it on in the wizard). Searches give up on an indexer after 15 seconds so one slow site doesn't hold up the rest (Settings → Prowlarr).
 
+## YouTube
+
+**"YouTube wants a sign-in to prove this isn't a bot"**
+YouTube does this when one address downloads a lot, and always for servers in data centres. Scanarr waits an hour and tries again, then two hours, and so on. If it keeps happening:
+- lower the pace in Settings → YouTube (longer pause, a speed limit)
+- or add a `cookies.txt` there: sign in to YouTube in your browser (a spare account is best), export the cookies for youtube.com with a "cookies.txt" extension, and choose the file.
+
+**"yt-dlp not found" / downloads fail right after a YouTube change**
+Press **Settings → YouTube → Update now**. Scanarr also updates yt-dlp once a day by itself (it needs internet access to pypi.org).
+
+**A YouTube movie went to Needs review**
+Movies without a year, or whose name couldn't be read, wait there. Fix the title and year and approve. With **Import CSV** you can give the exact title, year and language up front.
+
 ## Subtitles
 
 **No subtitles were downloaded**

@@ -92,6 +92,16 @@ body.noside #work{grid-template-columns:48px 0 1fr}body.noside #side{display:non
 .pill{font-size:11px;border-radius:9px;padding:0 7px;background:#3a3a3a;color:var(--dim)}
 .pill.bad{background:#5a1d1d;color:var(--bad)}
 .pill.warn{background:#4a3d16;color:var(--warn)}
+.srcseg{display:flex;gap:2px;background:var(--input);border:1px solid var(--line);border-radius:8px;padding:2px;flex:none}
+.srcseg button{border:0;background:none;color:var(--dim);font:inherit;font-size:12.5px;padding:5px 10px;border-radius:6px;cursor:pointer}
+.srcseg button.on{background:var(--acc);color:#fff}
+@media (min-width:821px){body.src-yt.vsearch #work{grid-template-columns:48px 0 1fr}body.src-yt.vsearch #side{visibility:hidden;overflow:hidden;border:0;padding:0}}
+body.src-yt #cat,body.src-yt #watchbtn,body.src-yt #sidetoggle,body.src-yt #fchips,body.src-yt #ftext,body.src-yt #rerrs,body.src-yt #rtable{display:none}
+body:not(.src-yt) .ytonly,body:not(.src-yt) #yttable{display:none!important}
+.ymode{display:flex;gap:2px;background:var(--input);border:1px solid var(--line);border-radius:8px;padding:2px;margin:6px 0 10px}
+.ymode button{flex:1;border:0;background:none;color:var(--dim);font:inherit;font-size:13px;padding:7px;border-radius:6px;cursor:pointer}
+.ymode button.on{background:var(--acc);color:#fff}
+.yform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.yform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--dim)}.yform .w2{grid-column:span 2}
 .lostbanner{background:#3a2020;color:var(--bad);font-size:12.5px;padding:8px 12px;border-bottom:1px solid var(--line);line-height:1.5}
 .view{display:none;flex:1;flex-direction:column;min-height:0}
 .view.on{display:flex}
@@ -272,7 +282,7 @@ table.kinds{max-width:860px;table-layout:auto;margin-top:4px}table.kinds th{posi
 a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
 </style>
 </head>
-<body class="noresults">
+<body class="noresults vsearch">
 <div id="app">
   <div id="work">
     <nav id="actbar">
@@ -295,6 +305,7 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
         <div class="tabs"><div class="tab">Search <span class="sub" id="qlabel"></span></div></div>
         <div id="sbar">
           <button id="mfilter" class="monly btn sec2" title="Filters" aria-label="Filters"><svg class="i" style="width:18px;height:18px" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span id="mfcount"></span></button>
+          <div class="srcseg" role="tablist" aria-label="Search source"><button type="button" data-src="prowlarr" title="Torrents found through your Prowlarr indexers">Prowlarr</button><button type="button" data-src="yt" title="YouTube and other video sites (yt-dlp): videos, playlists, a whole list from a CSV">YouTube</button></div>
           <form id="cmd" autocomplete="off" role="search">
             <svg class="i" style="width:16px;height:16px;color:var(--dim)" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>
             <input id="q" aria-label="Search all indexers" placeholder="Search all indexers…" enterkeyhint="search">
@@ -305,11 +316,13 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
           <button class="btn" onclick="openAdd()" title="Add a .torrent file or magnet link (or drop a .torrent anywhere)" aria-label="Add torrent">+<span class="donly"> Add</span></button>
         </div>
         <div class="toolbar" style="border-bottom:0;min-height:26px;padding-top:0;padding-bottom:4px"><button class="btn sec2 xs donly" id="sidetoggle" title="Show or hide the filters panel">☰ Filters<span id="fcount"></span></button><span id="rcount" class="dim"></span><span id="rerrs"></span><span class="grow"></span>
-          <input id="ftext" placeholder="Filter titles…" style="width:200px;height:26px"></div>
+          <input id="ftext" placeholder="Filter titles…" style="width:200px;height:26px"><label class="ytonly dim" style="display:flex;align-items:center;gap:6px;font-size:12.5px"><input type="checkbox" id="ytfull" checked> Full movies only (70+ min)</label><button class="btn sec2 xs ytonly" onclick="openCsv()" title="Download a whole list: a CSV file or rows pasted from a sheet (Title, Year, Language, YouTube link)">Import CSV…</button></div>
         <div id="fchips"></div>
         <div class="split">
           <div class="grid" id="rgrid">
             <div class="empty" id="rempty"><h2>Search every indexer at once</h2><div class="dim" id="recent"></div></div>
+            <table id="yttable" hidden><colgroup><col><col style="width:160px"><col style="width:76px"><col style="width:76px"><col style="width:86px"></colgroup>
+              <thead><tr><th>Title</th><th>Channel</th><th class="num">Length</th><th class="num">Views</th><th>Uploaded</th></tr></thead><tbody></tbody></table>
             <table id="rtable" hidden><colgroup><col><col style="width:80px"><col style="width:130px"><col style="width:86px"><col style="width:64px"><col style="width:64px"><col style="width:62px"></colgroup>
               <thead><tr><th data-k="title">Name</th><th data-k="category">Category</th><th data-k="indexer">Indexer</th><th data-k="size" class="num">Size</th><th data-k="seeders" class="num s">Seeds</th><th data-k="leechers" class="num">Peers</th><th data-k="published" class="num">Age</th></tr></thead>
               <tbody></tbody></table>
@@ -332,6 +345,10 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
         <div class="grid"><table id="dtable"><colgroup><col><col style="width:80px"><col style="width:86px"><col style="width:150px"><col style="width:110px"><col style="width:90px"><col style="width:70px"><col style="width:70px"></colgroup>
           <thead><tr><th data-k="name">Name</th><th data-k="kind">Type</th><th data-k="size" class="num">Size</th><th data-k="progress">Progress</th><th data-k="state">Status</th><th data-k="dlspeed" class="num">Speed</th><th data-k="eta" class="num">ETA</th><th data-k="added_on" class="num">When</th></tr></thead>
           <tbody></tbody></table></div>
+        <div id="ytbox" hidden style="border-top:1px solid var(--line);max-height:42%;display:flex;flex-direction:column;min-height:0">
+          <div class="toolbar"><b style="font-size:13px">YouTube</b><span id="ytstat" class="dim" style="font-size:12.5px"></span><span class="grow"></span><button class="btn sec2 xs" onclick="ytClearDone()" title="Remove finished, failed and skipped downloads from this list">Clear finished</button></div>
+          <div class="grid" style="flex:1;min-height:0"><table id="ytjobs"><colgroup><col><col style="width:70px"><col style="width:150px"><col style="width:110px"><col style="width:120px"></colgroup>
+            <thead><tr><th>Name</th><th>As</th><th>Progress</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div></div>
       </div>
 
       <!-- FILES -->
@@ -359,7 +376,7 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
       <div class="view" id="v-renamed">
         <div class="gtabs" data-g="activity"></div>
         <div class="tabs"><div class="tab">Renamed <span class="sub">every rename can be undone</span></div></div>
-        <div class="toolbar"><button class="btn sec2 xs" id="procnow">Check now</button><span class="grow"></span><input id="nfilter" placeholder="Filter…" style="width:220px"></div>
+        <div class="toolbar"><button class="btn sec2 xs" id="procnow">Check now</button><a class="btn sec2 xs" href="/api/renames.csv" download title="Every original name next to its new name, as a spreadsheet file">Download list (CSV)</a><span class="grow"></span><input id="nfilter" placeholder="Filter…" style="width:220px"></div>
         <div class="grid"><table id="ntable"><colgroup><col style="width:140px"><col style="width:32%"><col><col style="width:70px"><col style="width:120px"></colgroup>
           <thead><tr><th>When</th><th>Original</th><th>Renamed to</th><th>Subs</th><th></th></tr></thead><tbody></tbody></table></div>
       </div>
@@ -458,6 +475,24 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
           <div class="set"><button class="btn sec2 xs" id="testosub">Test OpenSubtitles</button> <span id="osubres"></span></div>
           <div class="set"><div class="t">Retry missing subtitles <span>· days</span></div><div class="d">New releases often have no subtitles yet. Scanarr retries once a day.</div><input data-p="subtitle_retry_days" type="number" min="0" style="max-width:120px"></div>
 
+          <h2 id="s-youtube">YouTube</h2>
+          <div class="set"><div class="t">yt-dlp</div><div class="d">The downloader behind the YouTube tab (it also knows Vimeo, Dailymotion, Internet Archive and hundreds of other sites). YouTube changes often, so Scanarr updates it once a day by itself.</div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="ytver" class="dim"></span><button class="btn sec2 xs" id="ytupd">Update now</button>
+            <label class="dim" style="display:flex;gap:6px;align-items:center"><select data-p="youtube.auto_update" data-bool><option value="true">Update daily</option><option value="false">Don't update by itself</option></select></label></div></div>
+          <div class="set"><div class="t">Quality</div><div class="yform" style="max-width:640px">
+            <label>Video resolution<select data-p="youtube.quality"><option value="best">Best available</option><option value="2160">Up to 4K</option><option value="1080">Up to 1080p</option><option value="720">Up to 720p</option><option value="480">Up to 480p</option></select></label>
+            <label>Video file<select data-p="youtube.container"><option value="mkv">MKV</option><option value="mp4">MP4</option></select></label>
+            <label>Audio format<select data-p="youtube.audio_format"><option value="mp3">MP3 (plays everywhere)</option><option value="m4a">M4A (original quality)</option><option value="opus">Opus (smallest)</option></select></label>
+            <label>Audio: one file per chapter<select data-p="youtube.split_chapters" data-bool><option value="true">Yes (a songs jukebox becomes songs)</option><option value="false">No, one file</option></select></label></div></div>
+          <div class="set"><div class="t">Subtitles and folders</div><div class="yform" style="max-width:640px">
+            <label>YouTube's own subtitles<select data-p="youtube.subtitles" data-bool><option value="true">Yes, in my subtitle languages</option><option value="false">No</option></select></label>
+            <label>Automatic captions too<select data-p="youtube.auto_captions" data-bool><option value="false">No</option><option value="true">Yes</option></select></label>
+            <label class="w2">Video: folder<select data-p="youtube.folder_by"><option value="channel">YouTube/&lt;channel&gt;/</option><option value="playlist">YouTube/&lt;playlist&gt;/ when downloaded from a playlist</option></select></label></div>
+            <div class="d" style="margin-top:6px">Movie → <code>Unsorted</code>, then <code>Movies/&lt;Language&gt;/Title (Year)/</code> like any movie. Video → <code>YouTube/&lt;channel&gt;/</code>. Audio → <code>Music/&lt;artist&gt;/&lt;album&gt;/</code>.</div></div>
+          <div class="set"><div class="t">Being gentle with YouTube</div><div class="d">Downloads run one at a time. YouTube blocks IPs that download too fast, so keep these patient.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="dim">Pause between downloads</span><input data-p="youtube.pause_seconds" type="number" min="0" style="max-width:80px"><span class="dim">seconds · speed limit</span><input data-p="youtube.rate_limit_kbps" type="number" min="0" style="max-width:90px"><span class="dim">KB/s (0 = none) · tries</span><input data-p="youtube.retries" type="number" min="1" max="10" style="max-width:60px"></div></div>
+          <div class="set"><div class="t">YouTube sign-in (cookies) <span>· optional</span></div><div class="d">Only if YouTube keeps saying "confirm you're not a bot", or for age-restricted videos. Export <code>cookies.txt</code> for youtube.com with a browser extension (signed in), then paste it here. It's kept in your Config folder and gives access to that YouTube account, so use a spare account if you can.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span id="ytck" class="dim"></span><label class="btn sec2 xs" style="cursor:pointer">Choose cookies.txt…<input type="file" accept=".txt" id="ytckfile" hidden></label><button class="btn sec2 xs" id="ytckdel" hidden>Remove</button></div></div>
           <h2 id="s-safety">Safety &amp; Cleanup</h2>
           <div class="set"><div class="t">Remove finished torrents</div><div class="d">You don't seed: once a download is done (and renamed), the torrent is removed from qBittorrent. Files are kept.</div>
             <select data-p="auto_remove" data-bool><option value="true">Remove when finished (no seeding)</option><option value="false">Keep them in qBittorrent</option></select></div>
@@ -542,6 +577,15 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
   <div id="ainfo" style="margin-top:12px"></div>
   <div class="mbtns" style="margin-top:14px;align-items:center"><select id="akind" title="Download type" style="margin-right:auto;max-width:160px"></select>
     <button class="btn sec2" onclick="closeAdd()">Cancel</button><button class="btn" id="ago" disabled>Add</button></div></div></div>
+<div id="ymodal" class="modal" hidden><div class="mbox big">
+  <div style="display:flex;align-items:center;gap:8px"><div class="mt" style="flex:1;margin:0">Import a list of YouTube downloads</div><button class="btn sec2 xs" onclick="closeCsv()">✕</button></div>
+  <div class="d dim" style="margin:8px 0">A CSV file, or rows pasted straight from a sheet. Columns Scanarr understands: <code>Title</code>, <code>Year</code>, <code>Language</code>, <code>YouTube link</code> (only the link is required; movies need a title), optional <code>Mode</code> (movie / video / audio) and <code>Quality</code>.</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="btn sec2" style="cursor:pointer">Choose CSV file…<input type="file" accept=".csv,.tsv,.txt,text/csv" id="yfile" hidden></label>
+    <span class="dim">Default for rows without a Mode:</span><select id="ycsvmode"><option value="movie">Movie</option><option value="video">Video</option><option value="audio">Audio</option></select></div>
+  <textarea id="ytext" placeholder="…or paste rows here (with the header row)" style="width:100%;min-height:90px;margin-top:8px;font-family:var(--mono);font-size:12px"></textarea>
+  <div id="ycsvres" style="margin-top:10px;max-height:40vh;overflow:auto"></div>
+  <div class="mbtns" style="margin-top:12px;align-items:center"><span id="ycsvsum" class="dim" style="margin-right:auto"></span>
+    <button class="btn sec2" onclick="previewCsv()">Preview</button><button class="btn" id="ycsvgo" disabled onclick="startCsv()">Start</button></div></div></div>
 <div id="dropzone" hidden><div>Drop the .torrent file to add it</div></div>
 <div id="palette" class="modal" hidden style="padding-top:8vh"><div class="mbox big" style="padding:8px">
   <input placeholder="Type a command…  (Ctrl+Shift+P / Ctrl+K)" style="width:100%;font-size:15px;padding:8px 10px">
@@ -613,7 +657,7 @@ let GLAST={};try{GLAST=JSON.parse(localStorage.getItem('scanarr.gtab')||'{}')}ca
 function drawGroupTabs(v){const g=groupOf(v);if(!g)return;
   $$(`.gtabs[data-g="${g}"]`).forEach(el=>el.innerHTML=GROUPS[g].map(([x,l])=>`<button class="${x===v?'on':''}" onclick="show('${x}')">${l}${x==='review'&&RVN?`<span class="n">${RVN}</span>`:''}</button>`).join(''))}
 let RVN=0;
-function show(v){view=v;closeOverlays();$('#moremenu').hidden=true;const g=groupOf(v);
+function show(v){view=v;closeOverlays();document.body.classList.toggle('vsearch',v==='search');$('#moremenu').hidden=true;const g=groupOf(v);
   if(g){GLAST[g]=v;try{localStorage.setItem('scanarr.gtab',JSON.stringify(GLAST))}catch{}drawGroupTabs(v)}
   $$('#actbar button').forEach(b=>b.classList.toggle('on',b.dataset.g?b.dataset.g===g:b.dataset.v===v));$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   if(v==='downloads')loadDl();if(v==='log')loadAct();if(v==='renamed')loadRen();if(v==='review')loadRev();if(v==='watch')loadWatch();if(v==='settings')loadSettings();if(v==='apps')loadApps();if(v==='files')loadFiles();drawSide()}
@@ -625,6 +669,7 @@ $('#moremenu').onclick=e=>{if(e.target.id==='moremenu')e.target.hidden=true};
 
 /* ---------- search ---------- */
 let rows=[],sortK='seeders',sortDir=-1,selIdx=-1,shown=[];
+let SRC='prowlarr';try{if(localStorage.getItem('scanarr.src')==='yt')SRC='yt'}catch{}
 const F={q:new Set(),seeds:0,idx:new Set(),lang:new Set(),minGB:0,maxGB:0,age:0,noSeeds:false,owned:false};
 const G={on:true,open:new Set()};try{G.on=localStorage.getItem('scanarr.group')!=='0'}catch{}
 const saveG=()=>{try{localStorage.setItem('scanarr.group',G.on?'1':'0')}catch{}};
@@ -695,7 +740,7 @@ function catCounts(){const c={};rows.forEach(r=>c[r.category]=(c[r.category]||0)
   return CATLIST.filter(k=>!rows.length||c[k]).map(k=>`<label class="li"><input type="checkbox" ${hiddenCats.has(k)?'':'checked'} onchange="toggleCat('${k}')">${k}${rows.length?`<span class="n">${c[k]||0}</span>`:''}</label>`).join('')}
 function idxCounts(){if(!rows.length)return'<div class="li dim">Search to see indexers</div>';const c={};rows.forEach(r=>srcsOf(r).forEach(n=>c[n]=(c[n]||0)+1));
   return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([n,k])=>`<label class="li"><input type="checkbox" ${F.idx.has(n)?'':'checked'} onchange="toggleIdx('${esc(n).replace(/'/g,"\\'")}')">${esc(n)}<span class="n">${k}</span></label>`).join('')}
-$('#cmd').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(!q)return;if(mobile())$('#q').blur();
+$('#cmd').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(!q)return;if(mobile())$('#q').blur();if(SRC==='yt')return ytSearch(q);
   show('search');recentAdd(q);$('#qlabel').textContent='— '+q;$('#rcount').textContent='Searching all indexers…';G.open.clear();$('#rerrs').innerHTML='';
   try{const d=await api(`/api/search?q=${encodeURIComponent(q)}&cat=${$('#cat').value}`);rows=d.results.map(r=>({...r,quality:r.quality||quality(r.title),flags:r.flags||[],langs:langsOf(r.title)}));F.idx.clear();F.lang.clear();selIdx=-1;
     lastQ={q,cat:$('#cat').value};$('#watchbtn').hidden=false;
@@ -718,7 +763,7 @@ $$('#rtable th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortDir=sortK=
 const J={cam:true,small:false};
 const flagTag=f=>({cam:'<span class="tag fbad" title="Camera / telesync recording - poor quality">CAM</span>',
   small:'<span class="tag fwarn" title="Much smaller than normal for this quality - often fake or very low quality">⚠ small</span>'}[f]||'');
-function render(){
+function render(){if(SRC==='yt')return;
   const words=$('#ftext').value.toLowerCase().split(/\s+/).filter(Boolean),GB=1024**3,now=Date.now();
   let list=rows.filter(r=>words.every(w=>r.title.toLowerCase().includes(w))&&(!F.q.size||F.q.has(r.quality))&&r.seeders>=F.seeds&&!srcsOf(r).every(n=>F.idx.has(n))&&!hiddenCats.has(r.category)&&(!F.lang.size||r.langs.some(l=>F.lang.has(l)))
       &&!(J.cam&&r.flags.includes('cam'))&&!(J.small&&r.flags.includes('small'))
@@ -849,7 +894,7 @@ function folderList(){if(!FO.list.length)return`<div class="sidenote">Your Colle
   return FO.list.map(f=>`<div class="li ${D.folder===f.kind?'on':''}" title="${esc(f.path)}" onclick="openFolder('${f.kind}')">📁 ${esc(f.name)}<span class="n">${f.count}</span></div>`).join('')
     +`<div class="sidenote">What's in each folder, as of ${FO.ts?ago(new Date(FO.ts*1000).toISOString())+' ago':'—'}. Updated whenever a download finishes, so the HDD isn't woken just to count.</div>`}
 async function openFolder(k){D.folder=k;D.sel.clear();drawSide();renderDl();await loadFolders(k);if(D.folder===k){renderDl();drawSide()}}
-async function loadDl(){clearTimeout(D.timer);try{const d=await api('/api/downloads');D.rows=d.torrents;setQb(true,d)}catch(e){setQb(false)}
+async function loadDl(){clearTimeout(D.timer);ytLoad();try{const d=await api('/api/downloads');D.rows=d.torrents;setQb(true,d)}catch(e){setQb(false)}
   if(Date.now()-FO.at>30000)await loadFolders(D.folder);
   renderDl();if(view==='downloads')drawSide();if(view==='downloads')D.timer=setTimeout(loadDl,2000)}
 $$('#dtable th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;D.dir=D.sortK===k?-D.dir:-1;D.sortK=k;renderDl()});
@@ -980,7 +1025,7 @@ function confirmBox(title,msg,okLabel='OK'){return new Promise(res=>{const m=$('
 
 /* ---------- settings ---------- */
 let S=null;
-const STABS=[['Connections',['s-indexers','s-qbit','s-qbopts']],['Library',['s-library','s-subs']],['Automation',['s-safety','s-schedule']],['Notifications',['s-notify','s-phone']],['System',['s-backup','s-login']]];
+const STABS=[['Connections',['s-indexers','s-qbit','s-qbopts']],['Library',['s-library','s-subs','s-youtube']],['Automation',['s-safety','s-schedule']],['Notifications',['s-notify','s-phone']],['System',['s-backup','s-login']]];
 let STAB='Connections';try{STAB=localStorage.getItem('scanarr.stab')||STAB}catch{}
 (function buildSettings(){const sg=$('#settings .sg');
   STABS.forEach(([t,ids])=>ids.forEach(id=>{const h=document.getElementById(id);if(!h)return;const box=document.createElement('section');box.className='ssec';box.dataset.tab=t;
@@ -1020,7 +1065,7 @@ async function loadHealthTable(){try{const d=await api('/api/indexer-health');
     ||'<tr><td colspan="6" class="dim">No indexers yet.</td></tr>';
   const cf=d.indexers.filter(x=>x.cloudflare).map(x=>x.name);
   $('#ihcf').innerHTML=cf.length?`<div class="warn" style="font-size:12px;margin-top:6px">⚠ ${esc(cf.join(', '))}: blocked by Cloudflare. ${d.flaresolverr?'FlareSolverr is set up; if this continues, FlareSolverr may need an update (Apps → Check for updates).':d.managed?'Run the setup wizard again and tick <b>FlareSolverr</b> under Extras.':'Add FlareSolverr to Prowlarr (Settings → Indexers → Indexer proxies) and give these indexers its tag.'}</div>`:''}catch{}}
-async function loadSettings(){loadQbOpts();reorgPoll();S=await api('/api/settings');renderKinds();loadHealthTable();loadBackups();api('/api/health').then(h=>showFolders(h.folders,h.qbit?.msg)).catch(()=>{});$$('[data-p]').forEach(el=>{let v=getP(S,el.dataset.p);if(Array.isArray(v))v=v.join(', ');el.value=String(v??'')});renderIdx();pollHealth(true);loadStackFolders()}
+async function loadSettings(){loadQbOpts();reorgPoll();S=await api('/api/settings');renderKinds();loadHealthTable();loadBackups();ytSettings();api('/api/health').then(h=>showFolders(h.folders,h.qbit?.msg)).catch(()=>{});$$('[data-p]').forEach(el=>{let v=getP(S,el.dataset.p);if(Array.isArray(v))v=v.join(', ');el.value=String(v??'')});renderIdx();pollHealth(true);loadStackFolders()}
 function renderIdx(){$('#idxlist').innerHTML=S.indexers.map((x,i)=>`<div class="idxrow">
   <input value="${esc(x.name)}" placeholder="Name" oninput="S.indexers[${i}].name=this.value">
   <input value="${esc(x.url)}" placeholder="http://host:port/api" oninput="S.indexers[${i}].url=this.value">
@@ -1326,6 +1371,102 @@ api('/api/settings').then(s=>{S=s;J.cam=s.prefs?.hide_cam!==false;J.small=!!s.pr
 if(mobile())$('#q').placeholder='Search all indexers…';
 pollStatus();pollHealth();setInterval(()=>{if(!document.hidden)pollStatus()},10000);setInterval(()=>{if(!document.hidden)pollHealth()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){pollStatus();pollHealth()}});drawSide();
+/* ---------------- YouTube (yt-dlp): search, links, playlists, CSV, queue ---------------- */
+const YT={rows:[],shown:[],sel:-1,pl:null,mode:'movie',plsel:new Set(),csv:null};
+const ytDur=s=>{if(s==null)return'—';s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const ytViews=n=>n==null?'—':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?Math.round(n/1e3)+'K':String(n);
+const ytDay=d=>d&&/^\d{8}$/.test(d)?`${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6)}`:'—';
+const YLANGS=['Malayalam','Tamil','Hindi','Telugu','Kannada','English','Bengali','Marathi','Korean','Japanese','Chinese','Arabic','French','Spanish','German','Italian'];
+function setSrc(s){SRC=s==='yt'?'yt':'prowlarr';try{localStorage.setItem('scanarr.src',SRC)}catch{}
+  document.body.classList.toggle('src-yt',SRC==='yt');$$('.srcseg button').forEach(b=>b.classList.toggle('on',b.dataset.src===SRC));
+  const ph=SRC==='yt'?'Search YouTube, or paste a video or playlist link…':'Search all indexers…';$('#q').placeholder=ph;$('#q').setAttribute('aria-label',ph);
+  if(SRC==='yt'){ytRender();if(YT.pl)ytPlaylistPanel();else if(YT.sel>=0)ytSelect(YT.sel);else ytEmptyPanel()}
+  else{render();if(selIdx>=0&&selIdx<shown.length)select(selIdx);else $('#detail').innerHTML='<div class="dim" style="padding:8px 0">Select a result to see details and what it will be renamed to.</div>'}}
+$$('.srcseg button').forEach(b=>b.onclick=()=>{setSrc(b.dataset.src);$('#q').focus()});
+async function ytSearch(q){show('search');recentAdd(q);$('#qlabel').textContent='— '+q;
+  $('#rcount').textContent=/^https?:/i.test(q)?'Reading the link…':'Searching YouTube…';YT.pl=null;YT.sel=-1;
+  try{const d=await api(`/api/youtube/search?q=${encodeURIComponent(q)}`);
+    if(d.link&&d.kind==='playlist'){YT.pl=d;YT.rows=d.entries;YT.plsel=new Set(d.entries.map((e,i)=>e.have?-1:i).filter(i=>i>=0))}
+    else YT.rows=d.link?[d]:d.results;
+    ytRender();if(YT.pl)ytPlaylistPanel();else if(YT.shown.length)ytSelect(0);else ytEmptyPanel()}
+  catch(e){YT.rows=[];ytRender();$('#rcount').innerHTML=`<span class="bad">${esc(e.message)}</span>`}}
+function ytCount(){const h=YT.rows.length-YT.shown.length;
+  return YT.pl?`Playlist · ${YT.rows.length} videos`:`${YT.shown.length} result${YT.shown.length===1?'':'s'}`+(h?` · ${h} hidden (shorter than 70 min)`:'')}
+function ytRender(){const full=$('#ytfull').checked&&!YT.pl&&YT.rows.length>1;
+  YT.shown=YT.rows.filter(r=>!full||r.duration==null||r.duration>=4200);
+  $('#yttable tbody').innerHTML=YT.shown.map((r,i)=>{const k=YT.rows.indexOf(r);return`<tr data-i="${i}" class="${i===YT.sel&&!YT.pl?'sel':''}"><td title="${esc(r.title)}">${YT.pl?`<input type="checkbox" data-pl="${k}" ${YT.plsel.has(k)?'checked':''} aria-label="Select" style="margin-right:6px">`:''}${esc(r.title)}${r.have?'<span class="tag lib" title="Downloaded or queued already">Have it</span>':''}${r.live?'<span class="tag">live</span>':''}</td><td class="dim">${esc(r.channel||'')}</td><td class="num">${ytDur(r.duration)}</td><td class="num">${ytViews(r.views)}</td><td class="dim">${ytDay(r.uploaded)}</td></tr>`}).join('');
+  $('#yttable').hidden=!YT.shown.length;$('#rempty').hidden=!!YT.rows.length;document.body.classList.toggle('noresults',!YT.rows.length);
+  $('#rcount').textContent=YT.rows.length?ytCount():''}
+$('#ytfull').onchange=()=>{YT.sel=-1;ytRender();if(YT.shown.length&&!YT.pl)ytSelect(0)};
+$('#yttable tbody').onclick=e=>{const c=e.target.closest('[data-pl]');if(c){e.stopPropagation();const k=+c.dataset.pl;c.checked?YT.plsel.add(k):YT.plsel.delete(k);ytPlaylistPanel();return}
+  const tr=e.target.closest('tr');if(tr&&!YT.pl){ytSelect(+tr.dataset.i);if(mobile())document.body.classList.add('sheet')}};
+function ytModeBtns(){return`<div class="ymode" role="tablist" aria-label="Save as">${[['movie','Movie'],['video','Video'],['audio','Audio']].map(([m,l])=>`<button type="button" class="${YT.mode===m?'on':''}" onclick="ytSetMode('${m}')">${l}</button>`).join('')}</div>`}
+function ytSetMode(m){YT.mode=m;try{localStorage.setItem('scanarr.ytmode',m)}catch{};YT.pl?ytPlaylistPanel():ytSelect(YT.sel)}
+try{const m=localStorage.getItem('scanarr.ytmode');if(['movie','video','audio'].includes(m))YT.mode=m}catch{}
+const ytQ=()=>`<label class="w2">Quality<select id="yt-q"><option value="">As in Settings</option><option value="best">Best</option><option value="2160">Up to 4K</option><option value="1080">Up to 1080p</option><option value="720">Up to 720p</option><option value="480">Up to 480p</option></select></label>`;
+function ytFields(r){const g=r.guess||{};
+  if(YT.mode==='movie')return`<div class="yform"><label class="w2">Title<input id="yt-title" value="${esc(g.title||r.title)}"></label><label>Year<input id="yt-year" inputmode="numeric" value="${g.year||''}" placeholder="e.g. 1982"></label><label>Language<input id="yt-lang" list="ytlangs" value="${esc(g.language||'')}" placeholder="original language"></label>${ytQ()}</div><datalist id="ytlangs">${YLANGS.map(l=>`<option>${l}</option>`).join('')}</datalist>
+    <div class="dim" style="font-size:12px;margin-top:8px;line-height:1.5">Temp/YouTube → Unsorted → <b>Movies/${esc(g.language||'Language')}/${esc(g.title||'Title')} (${g.year||'Year'})/</b>, with an .nfo. Subtitles: YouTube's own, then the usual search.</div>`;
+  if(YT.mode==='video')return`<div class="yform"><label class="w2">Name<input id="yt-title" value="${esc(r.title)}"></label>${ytQ()}</div><div class="dim" style="font-size:12px;margin-top:8px">Temp/YouTube → <b>YouTube/${esc(r.channel||'channel')}/</b>, with an .nfo (channel, date, link).</div>`;
+  return`<div class="yform"><label class="w2">Title<input id="yt-title" value="${esc(r.title)}"></label><label>Artist<input id="yt-artist" value="${esc(r.channel||'')}"></label><label>Album<input id="yt-album" value="${esc(g.title||r.title)}"></label></div><div class="dim" style="font-size:12px;margin-top:8px">→ <b>Music/artist/album/</b>, with the tags written into the file. A video with chapters becomes one file per chapter (Settings → YouTube).</div>`}
+function ytEmptyPanel(){$('#detail').innerHTML='<div class="dim" style="padding:8px 0;line-height:1.6">Search YouTube, or paste a video or playlist link. Pick a result to download it as a <b>Movie</b>, a <b>Video</b> or <b>Audio</b>. For a whole list, use <b>Import CSV</b>.</div>'}
+function ytSelect(i){if(i<0||i>=YT.shown.length)return ytEmptyPanel();YT.sel=i;$$('#yttable tbody tr').forEach(tr=>tr.classList.toggle('sel',+tr.dataset.i===i));const r=YT.shown[i];
+  $('#detail').innerHTML=`<div class="kv" style="margin-top:6px"><div class="k">YouTube</div><div class="v big">${esc(r.title)}</div>
+    <div class="k">Channel</div><div class="v">${esc(r.channel||'—')} · ${ytDur(r.duration)}${r.views!=null?' · '+ytViews(r.views)+' views':''}</div>${r.have?'<div class="k"></div><div class="v" style="color:var(--warn)">Downloaded or queued already.</div>':''}</div>
+    ${ytModeBtns()}${ytFields(r)}
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn" onclick="ytDownload()">Download</button>${/^https?:/.test(r.url||'')?`<a class="btn sec2" href="${esc(r.url)}" target="_blank" rel="noopener">Open on YouTube</a>`:''}</div>`}
+const ytv=id=>($('#'+id)?.value||'').trim();
+async function ytDownload(){const r=YT.shown[YT.sel];if(!r)return;
+  const it={url:r.url,mode:YT.mode,channel:r.channel,quality:ytv('yt-q')||undefined,title:ytv('yt-title')||r.title};
+  if(YT.mode==='movie'){it.year=parseInt(ytv('yt-year'))||undefined;it.language=ytv('yt-lang')||undefined;
+    if(!it.year&&!confirm('No year given. Scanarr may ask you to check the name in Needs review. Download anyway?'))return}
+  if(YT.mode==='audio'){it.artist=ytv('yt-artist');it.album=ytv('yt-album')}
+  try{await api('/api/youtube/add',{method:'POST',body:JSON.stringify(it)});r.have=true;ytRender();ytSelect(YT.sel);toast('Added to the YouTube queue (Downloads)','ok')}catch(e){toast(e.message,'bad')}}
+function ytPlaylistPanel(){const p=YT.pl,n=YT.plsel.size;
+  $('#detail').innerHTML=`<div class="kv" style="margin-top:6px"><div class="k">Playlist</div><div class="v big">${esc(p.title)}</div>
+    <div class="k">Videos</div><div class="v">${p.entries.length} · ${n} selected · <a href="#" onclick="ytPlAll(true);return false" style="color:var(--acc2)">all</a> · <a href="#" onclick="ytPlAll(false);return false" style="color:var(--acc2)">none</a></div></div>
+    ${ytModeBtns()}
+    ${YT.mode==='audio'?`<div class="yform"><label>Artist<input id="yt-artist" value="${esc(p.channel||'')}"></label><label>Album<input id="yt-album" value="${esc(p.title)}"></label></div>`
+      :YT.mode==='movie'?'<div class="dim" style="font-size:12px;line-height:1.5">Each video becomes a movie: the title and year are read from its name, and anything unclear waits in Needs review. For exact names, use Import CSV.</div>'
+      :`<div class="dim" style="font-size:12px">→ YouTube/${esc((((typeof S==='object'&&S&&S.youtube)||{}).folder_by==='playlist'?p.title:p.channel)||'channel')}/</div>`}
+    <div style="margin-top:12px"><button class="btn" onclick="ytDownloadPl()" ${n?'':'disabled'}>Download ${n} video${n===1?'':'s'}</button></div>`}
+function ytPlAll(on){YT.plsel=on?new Set(YT.pl.entries.map((e,i)=>i)):new Set();ytRender();ytPlaylistPanel()}
+async function ytDownloadPl(){const p=YT.pl;
+  const items=[...YT.plsel].sort((a,b)=>a-b).map(i=>p.entries[i]).map(e=>{const it={url:e.url,mode:YT.mode,channel:e.channel||p.channel,playlist:p.title,label:e.title};
+    if(YT.mode==='audio'){it.artist=ytv('yt-artist');it.album=ytv('yt-album');it.title=e.title}
+    if(YT.mode==='video')it.title=e.title;return it});
+  try{const d=await api('/api/youtube/add',{method:'POST',body:JSON.stringify({items})});toast(`${d.ids.length} added to the YouTube queue (Downloads)`,'ok');
+    [...YT.plsel].forEach(i=>p.entries[i].have=true);YT.plsel.clear();ytRender();ytPlaylistPanel()}catch(e){toast(e.message,'bad')}}
+/* CSV import */
+function openCsv(){YT.csv=null;$('#ytext').value='';$('#ycsvres').innerHTML='';$('#ycsvsum').textContent='';$('#ycsvgo').disabled=true;$('#ycsvgo').textContent='Start';$('#ymodal').hidden=false}
+function closeCsv(){$('#ymodal').hidden=true}
+$('#yfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#ytext').value=await f.text();e.target.value='';previewCsv()};
+async function previewCsv(){const text=$('#ytext').value;if(!text.trim())return toast('Choose a CSV file or paste rows first','bad');
+  try{const d=await api('/api/youtube/csv',{method:'POST',body:JSON.stringify({text,mode:$('#ycsvmode').value})});YT.csv=d.rows;
+    const cls={ready:'ok','bad link':'bad','no title':'bad'};
+    $('#ycsvres').innerHTML=`<table class="kinds" style="width:100%"><thead><tr><th>Row</th><th>Title</th><th>Year</th><th>Language</th><th>As</th><th>Status</th></tr></thead><tbody>${d.rows.map(r=>`<tr><td class="dim">${r.row}</td><td title="${esc(r.url||'')}">${esc(r.title||r.url||'')}</td><td>${r.year||''}</td><td>${esc(r.language||'')}</td><td class="dim">${r.mode}</td><td class="${cls[r.status]||'dim'}">${esc(r.status)}</td></tr>`).join('')}</tbody></table>`;
+    const ready=d.rows.filter(r=>r.status==='ready').length;$('#ycsvsum').textContent=Object.entries(d.counts).map(([k,v])=>`${v} ${k}`).join(' · ');
+    $('#ycsvgo').disabled=!ready;$('#ycsvgo').textContent=`Start ${ready}`}catch(e){toast(e.message,'bad')}}
+async function startCsv(){const items=(YT.csv||[]).filter(r=>r.status==='ready');if(!items.length)return;
+  try{const d=await api('/api/youtube/add',{method:'POST',body:JSON.stringify({items})});closeCsv();toast(`${d.ids.length} added to the YouTube queue (Downloads)`,'ok')}catch(e){toast(e.message,'bad')}}
+/* the queue, in Downloads */
+async function ytLoad(){try{ytJobsRender(await api('/api/youtube/jobs'))}catch{}}
+function ytJobsRender(d){const jobs=d.jobs||[];$('#ytbox').hidden=!jobs.length;if(!jobs.length)return;const c=d.counts||{};
+  $('#ytstat').textContent=[c.downloading?`${c.downloading} downloading`:'',c.queued?`${c.queued} waiting`:'',d.paused||'',d.available===false?'yt-dlp not found':''].filter(Boolean).map(x=>' · '+x).join('');
+  const st={queued:'Waiting',downloading:'Downloading',done:'Done',failed:'Failed',skipped:'Skipped',cancelled:'Cancelled'};
+  $('#ytjobs tbody').innerHTML=jobs.map(j=>{const p=Math.round((j.progress||0)*100);return`<tr><td title="${esc((j.dst||j.url)+(j.error?'\n'+j.error:''))}">${esc(j.title||j.url)}</td><td class="dim">${j.mode}</td>
+    <td>${j.status==='downloading'?`<div class="prog"><div class="bar"><i style="width:${p}%"></i></div><span>${p}%</span></div>`:''}</td>
+    <td class="${j.status==='failed'?'bad':j.status==='done'?'ok':''}" title="${esc(j.error||'')}">${st[j.status]||esc(j.status)}${j.status==='queued'&&j.attempts?' (will retry)':''}${j.status==='downloading'&&j.speed?` <span class="dim" style="font-size:11px">${esc(j.speed)}</span>`:''}</td>
+    <td>${['downloading','queued'].includes(j.status)?`<button class="btn sec2 xs" onclick="ytJob(${j.id},'cancel')">Cancel</button>`:''}${['failed','cancelled','skipped'].includes(j.status)?`<button class="btn sec2 xs" onclick="ytJob(${j.id},'retry')">Retry</button>`:''}${j.status!=='downloading'?` <button class="btn sec2 xs" onclick="ytJob(${j.id},'remove')" aria-label="Remove from the list">✕</button>`:''}</td></tr>`}).join('')}
+async function ytJob(id,a){try{await api(`/api/youtube/jobs/${id}/${a}`,{method:'POST'});ytLoad()}catch(e){toast(e.message,'bad')}}
+async function ytClearDone(){try{const d=await api('/api/youtube/jobs');for(const j of d.jobs.filter(j=>['done','failed','skipped','cancelled'].includes(j.status)))await api(`/api/youtube/jobs/${j.id}/remove`,{method:'POST'})}catch{}ytLoad()}
+/* settings */
+async function ytSettings(){try{const d=await api('/api/youtube/status');$('#ytver').textContent=d.version?`Version ${d.version}`+(d.updated?` · checked ${ago(new Date(d.updated*1000).toISOString())} ago`:''):(d.updating?'Updating…':'yt-dlp not found yet')}catch{}
+  try{const c=await api('/api/youtube/cookies');$('#ytck').textContent=c.cookies?'Cookies saved':'No cookies (normally not needed)';$('#ytckdel').hidden=!c.cookies}catch{}}
+$('#ytupd').onclick=async()=>{const b=$('#ytupd');b.disabled=true;b.textContent='Updating…';try{const d=await api('/api/youtube/update',{method:'POST'});toast('yt-dlp '+d.version,'ok')}catch(e){toast(e.message,'bad')}b.disabled=false;b.textContent='Update now';ytSettings()};
+$('#ytckfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await api('/api/youtube/cookies',{method:'POST',body:JSON.stringify({text:await f.text()})});toast('Cookies saved','ok')}catch(er){toast(er.message,'bad')}e.target.value='';ytSettings()};
+$('#ytckdel').onclick=async()=>{try{await api('/api/youtube/cookies',{method:'POST',body:JSON.stringify({remove:true})})}catch{}ytSettings()};
+setSrc(SRC);
 </script>
 </body>
 </html>

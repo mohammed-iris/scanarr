@@ -29,6 +29,22 @@ DEFAULTS = {
         "software": "Software", "games": "Games", "xxx": "Extras", "other": "Other",
         "incoming": "Incoming",   # before 1.5: where qBit put movie/TV downloads (now they land in Unsorted)
         "unsorted": "Unsorted",   # finished movie/TV downloads land here, and files you drop in by hand
+        "youtube": "YouTube",     # YouTube downloads saved as "Video": YouTube/<channel>/
+        "music": "Music",         # YouTube downloads saved as "Audio": Music/<artist>/<album>/
+    },
+    # YouTube (and other sites yt-dlp knows) - gentle defaults so YouTube doesn't block your IP
+    "youtube": {
+        "quality": "1080",        # best | 2160 | 1080 | 720 | 480
+        "container": "mkv",       # mkv | mp4
+        "audio_format": "mp3",    # mp3 | m4a | opus
+        "subtitles": True,        # YouTube's own subtitles in your subtitle languages (then the usual search)
+        "auto_captions": False,   # also YouTube's automatic captions
+        "split_chapters": True,   # Audio: one file per chapter (e.g. a songs jukebox)
+        "folder_by": "channel",   # Video: YouTube/<channel>/ or YouTube/<playlist>/
+        "pause_seconds": 60,      # wait between downloads
+        "rate_limit_kbps": 0,     # 0 = no limit
+        "retries": 3,             # tries per download before it's marked failed (an hour or more apart)
+        "auto_update": True,      # update yt-dlp once a day (YouTube changes often)
     },
     # Unfinished downloads, inside Temp, one folder per source
     "temp_subfolders": {"prowlarr": "Prowlarr", "qbit": "QBit", "youtube": "YouTube"},

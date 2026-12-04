@@ -335,6 +335,8 @@ def movie_nfo(info):
         lines.append(f"  <tag>{_x(t)}</tag>")
     if info.get("source"):
         lines.append(f"  <source>{_x(info['source'])}</source>")
+    if info.get("release"):          # the name it arrived with: for later TMDb/subtitle searches, and a record
+        lines.append(f"  <originalfilename>{_x(info['release'])}</originalfilename>")
     lines.append("</movie>")
     return "\n".join(lines) + "\n"
 
