@@ -2,6 +2,7 @@
 clean renames + subtitles for movies and TV, per-type folders for everything else."""
 import asyncio
 import copy
+import json
 import logging
 import os
 import re
@@ -12,7 +13,7 @@ import httpx
 from contextlib import asynccontextmanager
 
 from fastapi import Body, FastAPI, HTTPException, Request, WebSocket
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
@@ -1281,6 +1282,39 @@ def _mask(cfg):
         if i.get("apikey"):
             i["apikey"] = SECRET_MASK
     return cfg
+
+@app.get("/api/events")
+async def events(request: Request):
+    """Live updates for the open app (Server-Sent Events): downloads every 2 s, health when it changes.
+    Only changes are sent, so an idle Scanarr sends almost nothing. The page falls back to polling."""
+    async def stream():
+        last, tick = {}, 0
+        yield "retry: 3000\n\n"
+        while not await request.is_disconnected():
+            out = {}
+            try:
+                out["downloads"] = await asyncio.to_thread(downloads)
+            except HTTPException as e:
+                out["downloads"] = {"error": e.detail}
+            except Exception as e:   # noqa: BLE001 - keep the stream alive whatever qBit does
+                out["downloads"] = {"error": str(e)}
+            if tick % 5 == 0:
+                try:
+                    out["health"] = await health()
+                except Exception:    # noqa: BLE001
+                    pass
+            for name, val in out.items():
+                body = json.dumps(val, default=str)
+                if last.get(name) != body:
+                    last[name] = body
+                    yield f"event: {name}\ndata: {body}\n\n"
+            if tick % 10 == 9:
+                yield ": ping\n\n"      # keeps proxies from closing a quiet connection
+            tick += 1
+            await asyncio.sleep(2)
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
 
 
 @app.get("/api/settings")

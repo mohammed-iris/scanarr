@@ -5,6 +5,23 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-04
+
+A new look, the same on every page, and an app that feels like a program instead of a web page.
+
+### New look ("Graphite")
+- **One shared theme** for the app, the sign-in page, the setup wizard, popups and Settings: layered dark greys, purple accent, rounded corners and soft shadows. All colours live in one file (`theme.css`).
+- **Inter font bundled** with the app, so it looks the same on Windows and on the NAS, even offline. Numbers line up in columns.
+- Sidebar sections are rounded groups. Toggles, buttons and tabs are larger, with hover feedback.
+- **Seed counts are coloured**: green (20+), amber (5–19), red (1–4).
+- App icons (browser, installed app, Android) use the new purple.
+
+### Feels like software
+- **Live updates:** the server now pushes download progress and status to the app as they change (every 2 s), instead of the app asking every 10–30 s. If the live connection drops, the old checking takes over until it's back.
+- **Loading placeholders:** while a search runs, the results area shows soft placeholder rows instead of old results or a blank table.
+- Smooth fade between pages and popups, and buttons and menus no longer get highlighted like text when clicked.
+- **Install app:** when the browser offers it, an "Install app" button appears in the status bar. It opens Scanarr in its own window with no browser bar. Chrome and Edge offer this on `localhost` or https (for example through Tailscale).
+
 ## [1.5.1] - 2026-12-04
 
 Polish for the search page and Re-organize, plus a code sweep.
