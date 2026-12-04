@@ -26,6 +26,11 @@ CREATE TABLE IF NOT EXISTS watch(id INTEGER PRIMARY KEY, query TEXT, cat TEXT, f
 CREATE TABLE IF NOT EXISTS yt_jobs(id INTEGER PRIMARY KEY, ts REAL, url TEXT, video_id TEXT, mode TEXT,
     opts TEXT, title TEXT, status TEXT DEFAULT 'queued', progress REAL DEFAULT 0, speed TEXT, eta TEXT,
     error TEXT, attempts INTEGER DEFAULT 0, next_try REAL DEFAULT 0, dst TEXT, updated REAL);
+CREATE INDEX IF NOT EXISTS renames_dst ON renames(dst);
+CREATE INDEX IF NOT EXISTS activity_ts ON activity(ts);
+CREATE INDEX IF NOT EXISTS renames_ts ON renames(ts);
+CREATE INDEX IF NOT EXISTS subs_video ON subs_pending(video, lang);
+CREATE INDEX IF NOT EXISTS yt_status ON yt_jobs(status, next_try);
 """
 
 
@@ -318,7 +323,12 @@ def library_find(target, root=None):
 def library_show_dir(root, show):
     """The folder an existing show already lives in (TV/Show or TV/<Language>/Show), from the SSD index."""
     r = os.path.normcase(os.path.normpath(root)).rstrip("\\/") + os.sep
-    for row in _q("SELECT path FROM library WHERE key >= ? AND key < ?", (r, r + "\U0010ffff")):
+    sk = os.path.normcase(show)
+    esc = lambda x: x.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    # only rows under TV/<show>/ or TV/<one folder>/<show>/ - SQLite filters, Python just confirms
+    rows = _q("SELECT path FROM library WHERE key >= ? AND key < ? AND key LIKE ? ESCAPE '\\'",
+              (r, r + "\U0010ffff", esc(r) + "%" + esc(sk + os.sep) + "%"))
+    for row in rows:
         parts = os.path.relpath(row["path"], root).split(os.sep)
         for depth in (0, 1):
             if len(parts) > depth + 1 and os.path.normcase(parts[depth]) == os.path.normcase(show):

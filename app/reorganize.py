@@ -188,13 +188,20 @@ def apply(cfg):
         processor.refresh_index(cfg)
 
 
-def start(phase, cfg):
-    """Run preview or apply in the background. Returns False if a job is already running."""
+def start(phase, cfg, selected=None):
+    """Run preview or apply in the background. Returns False if a job is already running.
+    selected: for apply, the positions (in the preview's list) of the changes you ticked; None = all."""
     if not _lock.acquire(blocking=False):
         return False
     if phase == "apply" and not JOB["changes"]:
         _lock.release()
         raise ValueError("Nothing to apply - run a preview first.")
+    if phase == "apply" and selected is not None:
+        keep = {int(i) for i in selected if str(i).lstrip("-").isdigit()}
+        JOB["changes"] = [c for i, c in enumerate(JOB["changes"]) if i in keep]
+        if not JOB["changes"]:
+            _lock.release()
+            raise ValueError("Nothing ticked - choose at least one change.")
     _reset(phase)
 
     def run():

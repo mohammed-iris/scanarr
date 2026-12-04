@@ -1168,14 +1168,14 @@ def reorganize_status():
 
 
 @app.post("/api/reorganize/{phase}")
-def reorganize_start(phase: str):
+def reorganize_start(phase: str, payload: dict = Body(default={})):
     from . import reorganize
     if phase not in ("preview", "apply"):
         raise HTTPException(404, "unknown step")
     try:
         if phase == "apply":
             folderguard.guard()
-        if not reorganize.start(phase, config.load()):
+        if not reorganize.start(phase, config.load(), payload.get("selected") if phase == "apply" else None):
             raise HTTPException(409, "Re-organize is already running.")
     except ValueError as e:
         raise HTTPException(400, str(e))

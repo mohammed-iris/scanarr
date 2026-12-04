@@ -5,6 +5,30 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-04
+
+Polish for the search page and Re-organize, plus a code sweep.
+
+### Search page
+- **New search bar:** Prowlarr / QBit / YouTube sit inside the bar, with a **✕** to clear (or press Esc). The "Filter results…" box now sits next to the search bar, and the sidebar collapse button is gone.
+- **Recent searches** drop down when you click the empty search box. Use the arrow keys and Enter, or ✕ to forget one.
+- **Paste a link and it just works:** a magnet or .torrent link opens Add, and a YouTube video or playlist link opens on the YouTube tab.
+- **Each tab keeps its own search.** Switching between Prowlarr, QBit and YouTube no longer throws away your results.
+- **Helpful empty results:** when nothing is found, buttons offer to try qBittorrent's plugins or YouTube with the same words.
+
+### YouTube
+- **YouTube filters are now in the sidebar**, using the same switches and buttons as the torrent filters: length, views, hide downloaded/live/trailers/dubbed, sort, results per search, language and channel. Your choices are remembered.
+- The Uploaded column is gone.
+- **Smarter movie names:** clickbait titles ("🔥 This Action Movie Will…") and actor-name titles are spotted. Scanarr then leaves the title box empty and asks you to type the movie's name instead of guessing wrong. "Dubbed in Hindi" no longer sets the language to Hindi.
+
+### Re-organize
+- **Apply now shows a checklist** of every move, with Select all and a filter. Only the ticked files are moved.
+
+### Under the hood
+- Faster library lookups for TV shows, and database indexes for the busiest lists.
+- Updated FastAPI 0.165.1, uvicorn 0.55.0, httpx 0.29.0 and the GitHub Actions versions. This covers Dependabot PRs #13 and #14, so you can close those.
+- Fixed the recent-searches list sometimes closing as soon as it opened.
+
 ## [1.5.0] - 2026-12-04
 
 A bigger release: one path for every download, language folders, YouTube, and qBittorrent's search plugins.
