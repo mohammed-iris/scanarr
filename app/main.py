@@ -270,7 +270,7 @@ def _mark_library(results, cfg):
         try:
             if cfg:
                 name, target = _target_for(r.get("title") or "", kind, cfg)
-                r["in_library"] = bool(activity.library_find(target))
+                r["in_library"] = bool(activity.library_find(target, root=config.kind_dir(cfg, kind)))
             else:
                 name, _ = _target_for(r.get("title") or "", kind, {**config.load(), "folders": {"completed": "", "temp": ""}})
             r["group"] = f"{kind}:{name.lower()}"
@@ -346,14 +346,15 @@ def preview(title: str, kind: str = "movies"):
         name, _ = _target_for(title, kind, {**config.load(), "folders": {"completed": "", "temp": ""}})
         return {"name": name, "folder": None, "exists": None}
     name, target = _target_for(title, kind, cfg)
-    found = activity.library_find(target)  # SSD database lookup - never reads the HDD
+    found = activity.library_find(target, root=config.kind_dir(cfg, kind))  # SSD database only - never reads the HDD
     return {"name": name, "folder": os.path.dirname(target),
             "exists": os.path.relpath(found, config.completed_dir(cfg)) if found else None}
 
 
-def _add_to_qbit(kind, size=0, force=False, url=None, torrent=None):
-    """Send a magnet/link (url) or a .torrent file (torrent=(filename, bytes)) to qBittorrent
-    into the folder for its type, after checking there's room for it."""
+def _add_to_qbit(kind, size=0, force=False, url=None, torrent=None, source="prowlarr"):
+    """Send a magnet/link (url) or a .torrent file (torrent=(filename, bytes)) to qBittorrent, after checking
+    there's room for it. It downloads into Temp/<source> and, once finished, lands in Unsorted (movies/TV)
+    or its own folder (other kinds)."""
     cfg = _cfg_with_folders()
     if kind not in config.KINDS:
         raise HTTPException(400, f"kind must be one of {', '.join(config.KINDS)}")
@@ -367,10 +368,10 @@ def _add_to_qbit(kind, size=0, force=False, url=None, torrent=None):
                     raise HTTPException(409, f"Not enough space in {label}: {free / 1024**3:.1f} GB free, "
                                              f"needs {need / 1024**3:.1f} GB (incl. {cfg.get('min_free_gb')} GB reserve)")
     cat = cfg["categories"].get(kind, kind)
-    savepath = config.kind_dir(cfg, "incoming" if kind in config.VIDEO_KINDS else kind)
+    savepath = config.save_dir(cfg, kind)
     qb = _qb()
     try:
-        args = (url, cat, _qpath(cfg, savepath), _qpath(cfg, cfg["folders"]["temp"]) or None)
+        args = (url, cat, _qpath(cfg, savepath), _qpath(cfg, config.temp_dir(cfg, source if source in ("prowlarr", "qbit") else "qbit")) or None)
         qb.add(*args, torrent=torrent) if torrent else qb.add(*args)
     except QBitError as e:
         raise HTTPException(502, str(e))
@@ -381,7 +382,8 @@ def _add_to_qbit(kind, size=0, force=False, url=None, torrent=None):
 
 @app.post("/api/send")
 def send(payload: dict = Body(...)):
-    return _add_to_qbit(payload.get("kind"), payload.get("size"), payload.get("force"), url=payload["download"])
+    return _add_to_qbit(payload.get("kind"), payload.get("size"), payload.get("force"), url=payload["download"],
+                        source="qbit" if payload.get("source") == "qbit" else "prowlarr")
 
 
 # ---------------- adding torrents by hand (file, magnet, phone share, magnet handler) ----------------
@@ -422,7 +424,7 @@ def add_inspect(payload: dict = Body(...)):
 def add_torrent(payload: dict = Body(...)):
     info, url, torrent = _torrent_from(payload)
     kind = payload.get("kind") or addtorrent.guess_kind(info["name"], info["files"])
-    r = _add_to_qbit(kind, info["size"], payload.get("force"), url=url, torrent=torrent)
+    r = _add_to_qbit(kind, info["size"], payload.get("force"), url=url, torrent=torrent, source="qbit")
     activity.log(info["name"], "added", r["savepath"], "added by hand" + (" (.torrent file)" if torrent else ""))
     return {**r, "name": info["name"], "kind": kind}
 
@@ -468,9 +470,10 @@ def peek_start(payload: dict = Body(...)):
         if existing and processor.PEEK_TAG not in (existing.get("tags") or ""):
             raise HTTPException(409, "Already in qBittorrent.")
         if not existing:
-            savepath = config.kind_dir(cfg, "incoming" if kind in config.VIDEO_KINDS else kind)
+            savepath = config.save_dir(cfg, kind)
+            src = "qbit" if payload.get("source") == "qbit" else "prowlarr"
             qb.add(payload["download"], cfg["categories"].get(kind, kind), _qpath(cfg, savepath),
-                   _qpath(cfg, cfg["folders"]["temp"]) or None, metadata_only=True, tags=processor.PEEK_TAG)
+                   _qpath(cfg, config.temp_dir(cfg, src)) or None, metadata_only=True, tags=processor.PEEK_TAG)
     except QBitError as e:
         raise HTTPException(502, str(e))
     finally:
@@ -513,7 +516,7 @@ def peek_go(h: str, payload: dict = Body(...)):
         cat = cfg["categories"].get(kind, kind)
         if t.get("category") != cat:
             qb.set_category(h, cat)
-            qb.set_location(h, _qpath(cfg, config.kind_dir(cfg, "incoming" if kind in config.VIDEO_KINDS else kind)))
+            qb.set_location(h, _qpath(cfg, config.save_dir(cfg, kind)))
         qb.remove_tag(h, processor.PEEK_TAG)
         qb.control("start", [h])
     except QBitError as e:

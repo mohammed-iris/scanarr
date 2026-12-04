@@ -294,8 +294,35 @@ def dircache_replace(entries):
                       [(p, m, seen, json.dumps(f), json.dumps(sd)) for p, (m, seen, f, sd) in entries.items()])
 
 
-def library_find(target):
-    """Exact file (any extension) or, for a folder target, anything inside it."""
+def library_find(target, root=None):
+    """Exact file (any extension) or, for a folder target, anything inside it. With root (the Movies or
+    TV folder) a copy one folder deeper also counts: Movies/<Language>/Title (Year)/... is the same film."""
+    hit = _library_find(target)
+    if hit or not root:
+        return hit
+    rel = os.path.relpath(target, root)
+    if rel.startswith(".."):
+        return None
+    r = os.path.normcase(os.path.normpath(root)).rstrip("\\/") + os.sep
+    relk = os.path.splitext(os.path.normcase(os.path.normpath(rel)))[0]
+    esc = lambda x: x.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    row = _q("SELECT path FROM library WHERE key >= ? AND key < ? AND (key LIKE ? ESCAPE '\\' OR key LIKE ? ESCAPE '\\') LIMIT 1",
+             (r, r + "\U0010ffff", esc(r) + "%" + esc(os.sep + relk), esc(r) + "%" + esc(os.sep + relk + os.sep) + "%"), one=True)
+    return row["path"] if row else None
+
+
+def library_show_dir(root, show):
+    """The folder an existing show already lives in (TV/Show or TV/<Language>/Show), from the SSD index."""
+    r = os.path.normcase(os.path.normpath(root)).rstrip("\\/") + os.sep
+    for row in _q("SELECT path FROM library WHERE key >= ? AND key < ?", (r, r + "\U0010ffff")):
+        parts = os.path.relpath(row["path"], root).split(os.sep)
+        for depth in (0, 1):
+            if len(parts) > depth + 1 and os.path.normcase(parts[depth]) == os.path.normcase(show):
+                return os.path.join(root, *parts[:depth + 1])
+    return None
+
+
+def _library_find(target):
     k = _key(target)
     r = _q("SELECT path FROM library WHERE key=?", (k,), one=True)
     if r:

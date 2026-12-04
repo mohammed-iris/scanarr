@@ -5,6 +5,17 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+Coming in **1.5.0** (three parts; this is the first).
+
+### Changed
+- **One path for every download.** Unfinished downloads stay in `Temp`, one folder per source (`Temp/Prowlarr`, `Temp/QBit`). Finished movie and TV downloads land in **`Collection/Unsorted`** and are sorted from there (identified, subtitles, clean name, filed), exactly like files you drop in yourself. `Incoming` is retired: what's left in it moves to Unsorted automatically. Torrents you add in qBittorrent itself are pointed at `Temp/QBit` and Unsorted too.
+- **Language folders:** `Movies/<Language>/Title (Year)/` and `TV/<Language>/Show/`, using the film's or show's original language from TMDb (else a language named in the release). A show you already have stays where it is. **Re-organize library** moves existing movies and shows into language folders, with a preview first. Settings → Organizing → Language folders (on by default).
+- **Extras get a folder per studio** (`Extras/<Studio>/Studio - Title (2023)`) when the name has a studio. Ones without stay in `Extras`. No database is used.
+
+### Added
+- **Scanarr's own `.nfo` for Jellyfin:** next to each movie (and `tvshow.nfo` per show), with the title, year, original title, plot, language and TMDb id. Jellyfin uses the id to show the right film and fetch its poster. Undo and Re-organize move or remove it with the film. Release `.nfo` and `.txt` files from torrents are deleted. Settings → Organizing → .nfo files.
+- **Notes from a source:** a file in Unsorted can come with a small note (`<file>.scanarr.json`) saying what it is: title, year, language, source. The note wins over the file name, and with a title and year no TMDb match is needed. YouTube downloads (next part) use this.
+
 ## [1.4.5] - 2026-12-02
 
 ### Added

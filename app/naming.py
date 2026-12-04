@@ -102,7 +102,9 @@ class TMDb:
             return None
         m = res[0]
         y = (m.get("release_date") or "")[:4]
-        return {"title": m.get("title") or title, "year": int(y) if y.isdigit() else year}
+        return {"title": m.get("title") or title, "year": int(y) if y.isdigit() else year, "id": m.get("id"),
+                "language": m.get("original_language"), "original_title": m.get("original_title"),
+                "plot": m.get("overview") or ""}
 
     def show(self, title, year):
         if not self.key or not title:
@@ -116,7 +118,11 @@ class TMDb:
         res = self._get("search/tv", params) or self._get("search/tv", {"query": title})
         if not res:
             return None
-        return {"title": res[0].get("name") or title, "id": res[0].get("id")}
+        r = res[0]
+        y = (r.get("first_air_date") or "")[:4]
+        return {"title": r.get("name") or title, "id": r.get("id"), "language": r.get("original_language"),
+                "original_title": r.get("original_name"), "plot": r.get("overview") or "",
+                "year": int(y) if y.isdigit() else None}
 
     def episode_titles(self, show_id, season):
         """{episode number: title} for one season. Placeholder titles like "Episode 5" are left out."""
@@ -209,6 +215,11 @@ def _valid_date(y, m, d):
 
 def tidy(name):
     """Readable name without format tags: 'Studio - Title (2023)', 'Studio - Title (2026-06-23)' or 'Title (2023)'."""
+    return tidy_parts(name)[1]
+
+
+def tidy_parts(name):
+    """(studio or "", readable name) - the studio is used for Extras/<Studio>/ folders."""
     s = fix_mojibake(str(name or ""))
     studio = ""
     m = re.match(r"^\s*\[([^\]]+)\]\s*", s)              # "[Studio] Title" - a leading bracket is the studio
@@ -260,4 +271,94 @@ def tidy(name):
     if not title:
         title, studio = studio, ""
     full = f"{studio} - {title}" if studio and title else title
-    return clean(f"{full} ({date})" if date and full else (full or name))
+    return (clean(studio) if studio else ""), clean(f"{full} ({date})" if date and full else (full or name))
+
+
+# ---------------------------------------------------------------- languages (for Movies/<Language>/...)
+LANGUAGES = {
+    "en": "English", "ml": "Malayalam", "ta": "Tamil", "hi": "Hindi", "te": "Telugu", "kn": "Kannada",
+    "bn": "Bengali", "mr": "Marathi", "gu": "Gujarati", "pa": "Punjabi", "or": "Odia", "as": "Assamese",
+    "ur": "Urdu", "sa": "Sanskrit", "si": "Sinhala", "ne": "Nepali", "ar": "Arabic", "fa": "Persian",
+    "he": "Hebrew", "tr": "Turkish", "ku": "Kurdish", "fr": "French", "de": "German", "es": "Spanish",
+    "pt": "Portuguese", "it": "Italian", "nl": "Dutch", "sv": "Swedish", "no": "Norwegian", "nb": "Norwegian",
+    "da": "Danish", "fi": "Finnish", "is": "Icelandic", "pl": "Polish", "cs": "Czech", "sk": "Slovak",
+    "hu": "Hungarian", "ro": "Romanian", "bg": "Bulgarian", "el": "Greek", "ru": "Russian", "uk": "Ukrainian",
+    "sr": "Serbian", "hr": "Croatian", "bs": "Bosnian", "sl": "Slovenian", "et": "Estonian", "lv": "Latvian",
+    "lt": "Lithuanian", "ka": "Georgian", "hy": "Armenian", "zh": "Chinese", "cn": "Cantonese", "ja": "Japanese",
+    "ko": "Korean", "th": "Thai", "vi": "Vietnamese", "id": "Indonesian", "ms": "Malay", "tl": "Filipino",
+    "km": "Khmer", "my": "Burmese", "mn": "Mongolian", "kk": "Kazakh", "uz": "Uzbek", "sw": "Swahili",
+    "am": "Amharic", "yo": "Yoruba", "zu": "Zulu", "af": "Afrikaans", "ga": "Irish", "cy": "Welsh",
+    "la": "Latin", "eu": "Basque", "ca": "Catalan", "gl": "Galician", "sq": "Albanian", "mk": "Macedonian",
+}
+_LANG_NAMES = {v.lower(): v for v in LANGUAGES.values()}
+
+
+def language_name(code):
+    """'ml' -> 'Malayalam'. None for unknown, 'xx' (no language) and the like."""
+    return LANGUAGES.get((code or "").lower().strip()) if code else None
+
+
+def is_language_folder(name):
+    return (name or "").lower() in _LANG_NAMES
+
+
+def language_from_release(name):
+    """Fallback when TMDb can't tell: a language named in the release, e.g. 'Film.2019.Malayalam.1080p'."""
+    for w in re.split(r"[\W_]+", name or ""):
+        if len(w) > 3 and w.lower() in _LANG_NAMES:
+            return _LANG_NAMES[w.lower()]
+    return None
+
+
+# ---------------------------------------------------------------- Scanarr's .nfo files (read by Jellyfin/Kodi)
+NFO_MARK = "<!-- written by Scanarr -->"
+
+
+def _x(s):
+    return (str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")) if s is not None else ""
+
+
+def movie_nfo(info):
+    """Minimal Kodi/Jellyfin movie .nfo: with the TMDb id Jellyfin fetches the rest (poster, cast...) itself."""
+    lines = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NFO_MARK, "<movie>",
+             f"  <title>{_x(info.get('title'))}</title>"]
+    if info.get("original_title") and info.get("original_title") != info.get("title"):
+        lines.append(f"  <originaltitle>{_x(info['original_title'])}</originaltitle>")
+    if info.get("year"):
+        lines.append(f"  <year>{_x(info['year'])}</year>")
+    if info.get("plot"):
+        lines.append(f"  <plot>{_x(info['plot'])}</plot>")
+    if info.get("tmdb_id"):
+        lines.append(f'  <uniqueid type="tmdb" default="true">{_x(info["tmdb_id"])}</uniqueid>')
+        lines.append(f"  <tmdbid>{_x(info['tmdb_id'])}</tmdbid>")
+    for t in info.get("tags") or []:
+        lines.append(f"  <tag>{_x(t)}</tag>")
+    if info.get("source"):
+        lines.append(f"  <source>{_x(info['source'])}</source>")
+    lines.append("</movie>")
+    return "\n".join(lines) + "\n"
+
+
+def tvshow_nfo(info):
+    lines = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NFO_MARK, "<tvshow>",
+             f"  <title>{_x(info.get('title'))}</title>"]
+    if info.get("original_title") and info.get("original_title") != info.get("title"):
+        lines.append(f"  <originaltitle>{_x(info['original_title'])}</originaltitle>")
+    if info.get("year"):
+        lines.append(f"  <year>{_x(info['year'])}</year>")
+    if info.get("plot"):
+        lines.append(f"  <plot>{_x(info['plot'])}</plot>")
+    if info.get("tmdb_id"):
+        lines.append(f'  <uniqueid type="tmdb" default="true">{_x(info["tmdb_id"])}</uniqueid>')
+    for t in info.get("tags") or []:
+        lines.append(f"  <tag>{_x(t)}</tag>")
+    lines.append("</tvshow>")
+    return "\n".join(lines) + "\n"
+
+
+def is_scanarr_nfo(path):
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as f:
+            return NFO_MARK in f.read(400)
+    except OSError:
+        return False

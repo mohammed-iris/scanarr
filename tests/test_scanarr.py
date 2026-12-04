@@ -162,9 +162,11 @@ def test_send_routes_non_video_to_type_folder(monkeypatch):
     c = client()
     c.post("/api/send", json={"download": "magnet:x", "kind": "audio", "size": 100})
     assert sent == {"url": "magnet:x", "cat": "audio", "savepath": "/data/torrents/Audio",
-                    "temp": "/data/torrents/incomplete"}
+                    "temp": "/data/torrents/incomplete/Prowlarr"}
     c.post("/api/send", json={"download": "magnet:y", "kind": "movies"})
-    assert sent["cat"] == "movies" and sent["savepath"] == "/data/torrents/Incoming"
+    assert sent["cat"] == "movies" and sent["savepath"] == "/data/torrents/Unsorted"   # 1.5: movies/TV land in Unsorted
+    c.post("/api/send", json={"download": "magnet:q", "kind": "movies", "source": "qbit"})
+    assert sent["temp"] == "/data/torrents/incomplete/QBit"
     # disk check
     monkeypatch.setattr(main.processor, "free_bytes", lambda p: 1024**3)
     r = c.post("/api/send", json={"download": "magnet:z", "kind": "movies", "size": 5 * 1024**3})

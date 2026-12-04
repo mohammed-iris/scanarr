@@ -276,7 +276,7 @@ def test_send_uses_qbit_paths(monkeypatch):
     c = TestClient(main.app)
     c.post("/api/login", json={"username": a["username"], "password": a["password"]})
     assert c.post("/api/send", json={"download": "magnet:x", "kind": "movies"}).status_code == 200
-    assert sent == {"savepath": "C:\\Scanarr\\completed\\Incoming", "temp": "C:\\Scanarr\\temp"}
+    assert sent == {"savepath": "C:\\Scanarr\\completed\\Unsorted", "temp": "C:\\Scanarr\\temp\\Prowlarr"}
 
 
 # big catch-ups run part by part and report progress

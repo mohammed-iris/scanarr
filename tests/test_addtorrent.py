@@ -131,7 +131,7 @@ def test_add_torrent_file(sent):
     r = c.post("/api/add", json={"torrent": b64, "filename": "../x.torrent", "kind": "movies"})
     assert r.status_code == 200, r.text
     assert sent["url"] is None and sent["torrent"] == ("x.torrent", data)
-    assert sent["savepath"].replace("\\", "/") == "/data/c/Incoming"
+    assert sent["savepath"].replace("\\", "/") == "/data/c/Unsorted"
 
 
 def test_add_magnet_and_space_check(sent, monkeypatch):

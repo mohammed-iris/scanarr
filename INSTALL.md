@@ -168,11 +168,13 @@ Config/
   stack/compose.yml      the whole setup in one file (contains your login - keep it private)
   scanarr/               Scanarr's settings, history, library index, backups
   qbittorrent/  prowlarr/
-Temp/                    unfinished downloads
+Temp/                    unfinished downloads only: Prowlarr/ and QBit/ (one folder per source)
 Collection/
-  Movies/  TV/           clean names + subtitles
-  Audio/ Books/ Software/ Games/ Extras/ Other/
-  Unsorted/              drop files here by hand; Scanarr renames them too
+  Unsorted/              finished movie/TV downloads + files you drop in; Scanarr sorts them from here
+  Movies/<Language>/     clean names + subtitles + .nfo for Jellyfin
+  TV/<Language>/
+  Extras/<Studio>/
+  Audio/ Books/ Software/ Games/ Other/
 ```
 
 ## Without the wizard
