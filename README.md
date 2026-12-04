@@ -39,15 +39,17 @@ The wizard sets up Scanarr, qBittorrent and Prowlarr connected to each other, wi
 one login for all three, qBittorrent's and Prowlarr's pages opened through Scanarr (no ports of their own), folders set, low upload while downloading and no seeding afterwards, your indexers added.
 
 ```
-Temp/                         <- unfinished downloads (SSD)
-Collection/                    <- finished files (HDD); Scanarr renames them here
-  Incoming/                   <- raw movie/TV downloads waiting to be renamed
-  Movies/  TV/                <- clean names + subtitles
-  Audio/ Books/ Software/ Games/ Extras/ Other/
-  Unsorted/                   <- drop files here by hand; Scanarr renames them too
+Temp/                          <- unfinished downloads only (SSD)
+  Prowlarr/  QBit/
+Collection/                    <- finished files (HDD)
+  Unsorted/                    <- finished movie/TV downloads + files you drop in by hand: Scanarr sorts them
+  Movies/<Language>/Title (Year)/Title (Year).mkv  (+ subtitles, .nfo)
+  TV/<Language>/Show/Season 01/Show S01E01 - Episode Title.mkv
+  Extras/<Studio>/Studio - Title (2023).mkv
+  Audio/ Books/ Software/ Games/ Other/
 ```
 
-Renaming is a move inside Collection, so it's instant, and only one copy exists.
+Sorting is a move inside Collection, so it's instant, and only one copy exists. The language is the film's original language (from TMDb). Each movie gets a small `.nfo` with its TMDb id, so Jellyfin shows the right film and poster.
 
 **Help:** [Install guide](INSTALL.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [What's new](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 

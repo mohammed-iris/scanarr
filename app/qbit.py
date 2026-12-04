@@ -126,6 +126,20 @@ class QBit:
     def set_location(self, h, path):
         self._req("POST", "torrents/setLocation", data={"hashes": h, "location": path})
 
+    def set_paths(self, h, save=None, download=None):
+        """Change where an unfinished torrent finishes (save) and where it downloads meanwhile (download),
+        without moving anything now (qBittorrent 4.4+). Older versions: only the save path, via setLocation."""
+        try:
+            if download:
+                self._req("POST", "torrents/setDownloadPath", data={"id": h, "path": download})
+            if save:
+                self._req("POST", "torrents/setSavePath", data={"id": h, "path": save})
+        except QBitError as e:
+            if "404" not in str(e):
+                raise
+            if save:
+                self.set_location(h, save)
+
     def remove_tag(self, h, tag):
         self._req("POST", "torrents/removeTags", data={"hashes": h, "tags": tag})
 

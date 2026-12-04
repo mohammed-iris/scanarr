@@ -43,6 +43,12 @@ It's printed in the log of the `scanarr` container at every start. Or start the 
 
 ## Downloads and renaming
 
+**Where's Incoming?**
+Since 1.5, finished movie and TV downloads land in **`Collection/Unsorted`** and are sorted from there, the same as files you drop in yourself. Anything left in `Incoming` is moved to Unsorted automatically, and the empty `Incoming` folder is removed.
+
+**A movie is in the wrong language folder**
+The folder is the film's **original** language from TMDb (a Hindi dub of an English film goes to `English`). Without a TMDb key, Scanarr uses a language named in the release, if any. Move it in **Needs review** or rename by hand, or turn **Language folders** off in Settings → Organizing.
+
 **A movie or episode wasn't renamed**
 Look under **Needs review**: Scanarr parks anything it isn't sure about there. Fix the name and approve. Adding a free TMDb key (Settings → Connections) makes matching much better.
 

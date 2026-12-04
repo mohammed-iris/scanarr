@@ -6,6 +6,7 @@ Flow: qBittorrent downloads into TEMP, moves finished files to COMPLETED, then S
   - other types: already in their folder; torrent is removed so nothing seeds.
 Also: fake-file guard, dead-torrent cleanup, subtitle retries, and an "Unsorted" drop folder.
 """
+import json
 import logging
 import os
 import re
@@ -21,6 +22,7 @@ log = logging.getLogger("scanarr.processor")
 
 DONE_TAG, REVIEW_TAG, CHECKED_TAG, DEAD_TAG = "scanarr-done", "scanarr-review", "scanarr-checked", "scanarr-dead"
 PEEK_TAG = "scanarr-peek"
+ROUTED_TAG = "scanarr-routed"      # a torrent added in qBit itself, already pointed at Temp/QBit + Unsorted
 ARCHIVE_EXT = {".rar", ".zip", ".7z", ".r00", ".001", ".tar", ".gz"}
 PEEK_MAX_AGE = 1800  # abandoned peeks are removed after 30 min
 VIDEO_EXT = {".mkv", ".mp4", ".avi", ".m4v", ".mov", ".ts", ".wmv", ".mpg", ".mpeg", ".webm"}
@@ -115,9 +117,22 @@ def _bundled_subs(video_rel, all_files, langs):
     return found
 
 
-def plan_videos(label, rel_files, kind, cfg, tmdb):
+def _lang_of(match, note, label):
+    """Original language as a folder name: TMDb first, then what a note says, then the release name."""
+    for v in ((match or {}).get("language") if isinstance(match, dict) else None, (note or {}).get("language")):
+        name = naming.language_name(v) or (naming.LANGUAGES.get(v) if v else None) or \
+            (v if v and naming.is_language_folder(v) else None)
+        if name:
+            return name.title() if name.islower() else name
+    return naming.language_from_release(label)
+
+
+def plan_videos(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True):
     """rel_files: [{"name": relative path, "size": bytes}]. Returns list of plan items or raises NeedsReview
-    (with the best-guess items attached so the user only has to correct them)."""
+    (with the best-guess items attached so the user only has to correct them).
+    note: what the source already knows (title, year, language, tmdb_id, source - e.g. a YouTube download or
+    your CSV); it wins over the file name, and with a title and year no TMDb match is needed."""
+    note = note or {}
     videos = [f for f in rel_files if is_video(f["name"])]
     big = [f for f in videos if f["size"] >= MIN_VIDEO]
     videos = big or videos[:1]
@@ -125,15 +140,18 @@ def plan_videos(label, rel_files, kind, cfg, tmdb):
         raise NeedsReview("no video file found", [])
     hint = "movie" if kind == "movies" else "episode"
     tinfo = naming.parse(label, hint)
+    langdirs = cfg.get("language_folders", True)
     items, problems = [], []
     for f in videos:
         ext = os.path.splitext(f["name"])[1].lower()
         finfo = naming.parse(os.path.basename(f["name"]), hint)
         meta = {"release": os.path.splitext(os.path.basename(f["name"]))[0]}
+        extra = {}
         if kind == "movies":
             info = tinfo if len(videos) == 1 and tinfo.get("title") else finfo
-            title = info.get("title") or finfo.get("title")
-            year = info.get("year") or finfo.get("year")
+            title = note.get("title") or info.get("title") or finfo.get("title")
+            year = note.get("year") or info.get("year") or finfo.get("year")
+            trusted = bool(note.get("title") and note.get("year"))   # you (or your CSV) said what it is
             match = None
             if title and tmdb.key:
                 try:
@@ -141,19 +159,29 @@ def plan_videos(label, rel_files, kind, cfg, tmdb):
                 except Exception as e:
                     log.warning("TMDb lookup failed: %s", e)
                     match = "error"
-            if match and match != "error":
+            if isinstance(match, dict) and trusted and match.get("year") and year and abs(int(match["year"]) - int(year)) > 1:
+                match = None                                    # TMDb found another film: keep what the note says
+            if isinstance(match, dict) and not trusted:
                 title, year = match["title"], match["year"]
             if not title:
                 problems.append("couldn't read a title")
-            elif tmdb.key and match is None:
+            elif tmdb.key and match is None and not trusted:
                 problems.append(f"no TMDb match for '{title}'")
             elif not year:
                 problems.append(f"no year for '{title}'")
-            target = naming.movie_target(config.kind_dir(cfg, "movies"), title or naming.tidy(label), year, ext,
-                                         cfg.get("movie_folders", True))
+            lang = _lang_of(match, note, label)
+            root = config.kind_dir(cfg, "movies")
+            if langdirs and lang:
+                root = os.path.join(root, naming.clean(lang))
+            target = naming.movie_target(root, title or naming.tidy(label), year, ext, cfg.get("movie_folders", True))
             meta.update(query=title, year=year)
+            if cfg.get("write_nfo", True) and title:
+                m = match if isinstance(match, dict) else {}
+                extra["nfo"] = {"title": title, "year": year, "original_title": m.get("original_title"),
+                                "plot": m.get("plot") or note.get("plot"), "tmdb_id": m.get("id") or note.get("tmdb_id"),
+                                "tags": [t for t in (lang,) if t], "source": note.get("source")}
         else:
-            show = finfo.get("title") or tinfo.get("title")
+            show = note.get("title") or finfo.get("title") or tinfo.get("title")
             season = finfo.get("season") or tinfo.get("season") or 1
             eps = finfo.get("episodes") or (tinfo.get("episodes") if len(videos) == 1 else [])
             match = None
@@ -177,12 +205,41 @@ def plan_videos(label, rel_files, kind, cfg, tmdb):
                 problems.append(f"no episode number in {os.path.basename(f['name'])}")
             elif tmdb.key and match is None:
                 problems.append(f"no TMDb match for '{show}'")
-            target = naming.episode_target(config.kind_dir(cfg, "tv"), show or naming.tidy(label), season, eps or [0], ext, titles)
+            tvroot = config.kind_dir(cfg, "tv")
+            lang = _lang_of(match, note, label)
+            have = activity.library_show_dir(tvroot, naming.clean(show)) if show and keep_show_dir else None
+            if have:                                         # a show you already have stays where it is
+                root = os.path.dirname(have)
+            else:
+                root = os.path.join(tvroot, naming.clean(lang)) if langdirs and lang else tvroot
+            target = naming.episode_target(root, show or naming.tidy(label), season, eps or [0], ext, titles)
             meta.update(query=show, season=season, episode=(eps or [None])[0])
-        items.append({"src_rel": f["name"], "dst": target, "meta": meta})
+            if cfg.get("write_nfo", True) and show and isinstance(match, dict):
+                extra["tvnfo"] = {"title": show, "year": match.get("year"), "original_title": match.get("original_title"),
+                                  "plot": match.get("plot"), "tmdb_id": match.get("id"), "tags": [t for t in (lang,) if t]}
+        items.append({"src_rel": f["name"], "dst": target, "meta": meta, **extra})
     if problems:
         raise NeedsReview("; ".join(dict.fromkeys(problems)), items)
     return items
+
+
+def write_nfo(item):
+    """Scanarr's .nfo next to a renamed movie, and tvshow.nfo in a show's folder - never over one already there."""
+    dst = item.get("dst") or ""
+    try:
+        if item.get("nfo"):
+            p = os.path.splitext(dst)[0] + ".nfo"
+            if not os.path.exists(p):
+                with open(p, "w", encoding="utf-8") as f:
+                    f.write(naming.movie_nfo(item["nfo"]))
+        if item.get("tvnfo"):
+            show_dir = os.path.dirname(os.path.dirname(dst))       # TV/[Language/]Show/Season NN/file
+            p = os.path.join(show_dir, "tvshow.nfo")
+            if os.path.isdir(show_dir) and not os.path.exists(p):
+                with open(p, "w", encoding="utf-8") as f:
+                    f.write(naming.tvshow_nfo(item["tvnfo"]))
+    except OSError as e:
+        log.warning("couldn't write .nfo for %s: %s", dst, e)
 
 
 # ---------------------------------------------------------------- executing
@@ -256,6 +313,7 @@ def execute(items, label, cfg, osub, all_files=None, base=""):
                 notes.append(f"{lang}: {how}")
             except OSError as e:
                 notes.append(f"{lang}: couldn't save ({e})")
+        write_nfo(it)
         activity.add_rename(label, src, dst, sub_files)
         activity.library_add(dst)
         activity.log(label, "renamed", dst, "; ".join(notes))
@@ -322,24 +380,30 @@ def subtitle_replace(rid, lang, file_id, osub):
 TIDY_KINDS = ("xxx", "other")
 
 
-def tidy_rename(label, path, cfg):
+def tidy_rename(label, path, cfg, kind=None):
     """Readable name for a finished Extras/Other download (no database): the file, or the folder and its single
-    main video. Never overwrites, stays inside Completed, and every step can be undone. Returns the new path."""
+    main video. Extras with a studio in the name go into Extras/<Studio>/ (setting extras_studio_folders).
+    Never overwrites, stays inside Completed, and every step can be undone. Returns the new path."""
     completed = config.completed_dir(cfg)
     tops = {os.path.normcase(os.path.abspath(p)) for p in [completed] + [config.kind_dir(cfg, k) for k in config.KINDS + ["unsorted"]]}
     if not path or not os.path.exists(path) or not _under(path, completed) or os.path.normcase(os.path.abspath(path)) in tops:
         return None   # never rename Completed itself or one of its category folders
     parent = os.path.dirname(path)
-    if os.path.isfile(path):
-        stem, ext = os.path.splitext(os.path.basename(path))
-        dst = os.path.join(parent, naming.tidy(stem) + ext.lower())
+    isfile = os.path.isfile(path)
+    studio, new = naming.tidy_parts(os.path.splitext(os.path.basename(path))[0] if isfile else os.path.basename(path))
+    if (kind == "xxx" and studio and cfg.get("extras_studio_folders", True)
+            and os.path.normcase(os.path.abspath(parent)) == os.path.normcase(os.path.abspath(config.kind_dir(cfg, "xxx")))):
+        parent = os.path.join(parent, studio)            # Extras/<Studio>/Studio - Title (2023)
+    if isfile:
+        ext = os.path.splitext(path)[1].lower()
+        dst = os.path.join(parent, new + ext)
         if os.path.normcase(dst) == os.path.normcase(path) or os.path.exists(dst):
             return None
+        os.makedirs(parent, exist_ok=True)
         shutil.move(path, dst)
         activity.add_rename(label, path, dst, [])
         activity.log(label, "renamed", dst, "tidied name")
         return dst
-    new = naming.tidy(os.path.basename(path))
     vids = []
     for root, _dirs, names in os.walk(path):
         vids += [os.path.join(root, n) for n in names if is_video(n, os.path.getsize(os.path.join(root, n)))]
@@ -352,6 +416,7 @@ def tidy_rename(label, path, cfg):
     dst = os.path.join(parent, new)
     if os.path.normcase(dst) == os.path.normcase(path) or os.path.exists(dst):
         return path
+    os.makedirs(parent, exist_ok=True)
     shutil.move(path, dst)
     activity.add_rename(label, path, dst, [])
     activity.log(label, "renamed", dst, "tidied name")
@@ -388,6 +453,12 @@ def undo(rid, cfg=None):
         if os.path.exists(s):
             lang = s.rsplit(".", 2)[-2]
             shutil.move(s, f"{os.path.splitext(target)[0]}.{lang}.srt")
+    nfo = os.path.splitext(r["dst"])[0] + ".nfo"
+    if os.path.exists(nfo) and naming.is_scanarr_nfo(nfo):   # Scanarr's own .nfo goes with the name it described
+        try:
+            os.remove(nfo)
+        except OSError:
+            pass
     _cleanup_empty(os.path.dirname(r["dst"]))
     activity.move_subs_queue(r["dst"], target)
     activity.library_remove(r["dst"])
@@ -404,8 +475,14 @@ def undo(rid, cfg=None):
 
 
 def _cleanup_empty(d, stop_at=None):
+    """Remove folders left empty - also ones holding nothing but Scanarr's own .nfo (a show's tvshow.nfo)."""
     try:
-        while d and os.path.isdir(d) and not os.listdir(d) and d != stop_at:
+        while d and os.path.isdir(d) and d != stop_at:
+            names = os.listdir(d)
+            if names and not all(n.lower().endswith(".nfo") and naming.is_scanarr_nfo(os.path.join(d, n)) for n in names):
+                break
+            for n in names:
+                os.remove(os.path.join(d, n))
             os.rmdir(d)
             d = os.path.dirname(d)
     except OSError:
@@ -519,6 +596,55 @@ def _ready(t, files, base, cfg):
     return True
 
 
+_active = {"ok": False, "paths": []}   # where qBittorrent's torrents are this cycle (Unsorted leaves those alone)
+
+
+def note_torrents(cfg, torrents):
+    """Remember every torrent's files' location (from qBit's list - no disk access), so Unsorted never
+    touches a torrent that's still in qBittorrent; completed_pass handles those with the torrent's own info."""
+    pm = cfg.get("path_map") or {}
+    paths = []
+    for t in torrents:
+        p = map_path(t.get("content_path") or "", pm)
+        if p:
+            paths.append(os.path.normcase(os.path.abspath(p)))
+    _active.update(ok=True, paths=paths)
+
+
+def _in_torrent(path):
+    p = os.path.normcase(os.path.abspath(path))
+    return any(p == a or p.startswith(a.rstrip(os.sep) + os.sep) for a in _active["paths"])
+
+
+def route_pass(qb, cfg, rev, torrents, removed=()):
+    """Torrents added directly in qBittorrent (no category): download in Temp/QBit and, for movies/TV,
+    finish in Unsorted - the same path as Scanarr's own downloads. Changes paths only, moves nothing now."""
+    if not cfg.get("process_external", True):
+        return 0
+    n = 0
+    for t in torrents:
+        if t["hash"] in removed or ROUTED_TAG in _tags(t) or PEEK_TAG in _tags(t) or t.get("progress", 0) >= 1:
+            continue
+        if not is_external(t, rev):
+            continue
+        files = qb.files(t["hash"])
+        if not files:          # metadata not downloaded yet: decide next cycle
+            continue
+        kind = external_kind(t, files)
+        try:
+            qb.set_paths(t["hash"], save=unmap_path(config.save_dir(cfg, kind), cfg) if kind in config.VIDEO_KINDS else None,
+                         download=unmap_path(config.temp_dir(cfg, "qbit"), cfg))
+            qb.add_tag(t["hash"], ROUTED_TAG)
+            n += 1
+        except Exception as e:
+            log.warning("couldn't set folders for %s: %s", t.get("name"), e)
+    return n
+
+
+def unmap_path(p, cfg):
+    return config.unmap_path(p, cfg.get("path_map")) if p else p
+
+
 def completed_pass(qb, osub, tmdb, cfg, rev, torrents=None, removed=()):
     done = 0
     for t in torrents if torrents is not None else qb.list():
@@ -570,7 +696,7 @@ def completed_pass(qb, osub, tmdb, cfg, rev, torrents=None, removed=()):
                     qb.delete(t["hash"], delete_files=False)  # keep the files, stop seeding
                     if kind in TIDY_KINDS and cfg.get("tidy_names", True) and t.get("content_path"):
                         try:
-                            where = tidy_rename(t["name"], where, cfg) or where   # only once qBit has let go of the files
+                            where = tidy_rename(t["name"], where, cfg, kind) or where   # only once qBit has let go of the files
                         except Exception as e:
                             activity.log(t["name"], "error", where, f"couldn't tidy the name: {e}"[:200])
                 else:
@@ -654,6 +780,50 @@ def kindlabel(k):
 
 
 # ---------------------------------------------------------------- Unsorted drop folder
+NOTE_SUFFIX = ".scanarr.json"     # "<video>.scanarr.json" or "<folder>/.scanarr.json": what the source knew
+JUNK_LEFTOVERS = {".nfo", ".txt", ".url", ".sfv", ".md5", ".srr", ".website"}
+
+
+def read_note(video, root):
+    """The note a source left with a file in Unsorted (YouTube download, CSV import...): next to the file,
+    else in its folder (up to Unsorted itself). {} when there's none or it can't be read."""
+    cands = [video + NOTE_SUFFIX]
+    d = os.path.dirname(video)
+    while d and _under(d, root) and os.path.normcase(d) != os.path.normcase(root):
+        cands.append(os.path.join(d, NOTE_SUFFIX))
+        d = os.path.dirname(d)
+    for c in cands:
+        try:
+            with open(c, encoding="utf-8") as f:
+                n = json.load(f)
+            if isinstance(n, dict):
+                n["_path"] = c
+                return n
+        except (OSError, ValueError):
+            continue
+    return {}
+
+
+def _clear_leftovers(folder, root):
+    """After its video is filed: release .nfo/.txt and the like in that download's own folder go, then the
+    folder if it's empty. Only inside Unsorted, never Unsorted itself, never while another video is left."""
+    if not folder or os.path.normcase(folder) == os.path.normcase(root) or not _under(folder, root):
+        return
+    for dirpath, _dirs, names in os.walk(folder):
+        if any(is_video(n) for n in names):
+            return
+    for dirpath, _dirs, names in os.walk(folder, topdown=False):
+        for n in names:
+            p = os.path.join(dirpath, n)
+            ext = os.path.splitext(n)[1].lower()
+            if (ext in JUNK_LEFTOVERS and not naming.is_scanarr_nfo(p)) or n.endswith(NOTE_SUFFIX) or n == NOTE_SUFFIX:
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+        _cleanup_empty(dirpath, stop_at=root)
+
+
 def _unsorted_candidates(root, now):
     out = []
     for dirpath, _dirs, names in os.walk(root):
@@ -675,11 +845,11 @@ def unsorted_pass(osub, tmdb, cfg):
     and the status bar shows how far it is."""
     _more["unsorted"] = False
     root = config.kind_dir(cfg, "unsorted")
-    if not os.path.isdir(root):
-        return 0
+    if not _active["ok"] or not os.path.isdir(root):
+        return 0               # don't know yet which files are still torrents in qBittorrent
     start = time.time()
     reviewed = activity.reviewed_paths()
-    todo = [c for c in _unsorted_candidates(root, start) if c[0] not in reviewed]
+    todo = [c for c in _unsorted_candidates(root, start) if c[0] not in reviewed and not _in_torrent(c[0])]
     if not todo:
         return 0
     total, done, tried = len(todo), 0, 0
@@ -689,13 +859,21 @@ def unsorted_pass(osub, tmdb, cfg):
             break
         tried = i + 1
         set_progress("Sorting Unsorted", i, total, n)
-        kind = "tv" if re.search(r"S\d{1,2}E\d{1,3}|\d{1,2}x\d{2}", n, re.I) else "movies"
+        note = read_note(p, root)
+        kind = note.get("kind") if note.get("kind") in config.VIDEO_KINDS else \
+            ("tv" if re.search(r"S\d{1,2}E\d{1,3}|\d{1,2}x\d{2}", n, re.I) else "movies")
         rel = os.path.relpath(p, root).replace(os.sep, "/")
         try:
-            items = plan_videos(os.path.splitext(n)[0], [{"name": rel, "size": size}], kind, cfg, tmdb)
+            items = plan_videos(os.path.splitext(n)[0], [{"name": rel, "size": size}], kind, cfg, tmdb, note=note)
             for it in items:
                 it["src"] = p
-            execute(items, n, cfg, osub)
+            execute(items, note.get("title") or n, cfg, osub)
+            if note.get("_path") and note["_path"] == p + NOTE_SUFFIX:
+                try:
+                    os.remove(note["_path"])
+                except OSError:
+                    pass
+            _clear_leftovers(os.path.dirname(p), root)
             _cleanup_empty(os.path.dirname(p), stop_at=root)
             done += 1
         except NeedsReview as e:
@@ -933,12 +1111,48 @@ def move_legacy_xxx(cfg):
     return moved
 
 
+def migrate_incoming(cfg):
+    """1.5 retired Incoming: finished movie/TV downloads land in Unsorted. Anything left in Incoming that no
+    torrent still owns moves to Unsorted (same disk: instant), and Incoming goes once it's empty."""
+    inc = config.kind_dir(cfg, "incoming")
+    if not _active["ok"] or not os.path.isdir(inc):
+        return 0
+    dst_root = config.kind_dir(cfg, "unsorted")
+    moved = 0
+    for n in sorted(os.listdir(inc)):
+        src = os.path.join(inc, n)
+        if n.startswith((".", "@")) or _in_torrent(src):
+            continue
+        dst = os.path.join(dst_root, n)
+        if os.path.exists(dst):
+            continue
+        try:
+            os.makedirs(dst_root, exist_ok=True)
+            shutil.move(src, dst)
+            moved += 1
+        except OSError as e:
+            log.warning("moving %s from Incoming to Unsorted: %s", n, e)
+    if moved:
+        activity.log("Incoming", "moved", dst_root, f"{moved} item(s) moved from Incoming to Unsorted (Incoming is no longer used)")
+        _events["unsorted_dirty"] = True
+    try:
+        if not [x for x in os.listdir(inc) if not x.startswith((".", "@"))]:
+            shutil.rmtree(inc, ignore_errors=True)
+    except OSError:
+        pass
+    return moved
+
+
 def awake_housekeeping(osub, tmdb, cfg):
     """Everything that needs the HDD but isn't urgent. Runs only when the HDD is already spinning
     (a download just finished), on "Check now", or at the daily time if you chose that."""
     if folderguard.check(cfg, deep=True):     # the disk is awake now anyway: read the marker files
         return 0
     watching = start_watching(cfg)
+    try:
+        migrate_incoming(cfg)
+    except Exception as e:
+        log.warning("Incoming -> Unsorted: %s", e)
     _events["unsorted_dirty"] = False
     done = unsorted_pass(osub, tmdb, cfg)
     subs_deliver_pass()
@@ -1117,6 +1331,7 @@ def run_once(cfg, manual=False):
 def _run_once(cfg, manual):
     osub, tmdb = make_clients(cfg)
     done = 0
+    _active["ok"] = False      # Unsorted waits until this cycle knows which files belong to torrents
     try:
         tidy_history(cfg)
     except Exception as e:
@@ -1137,6 +1352,7 @@ def _run_once(cfg, manual):
             folders.attach(cfg, qb)              # qBit API
             rev = config.categories_rev(cfg)
             torrents = qb.list()                 # qBit API - fetched once, shared by every pass
+            note_torrents(cfg, torrents)
             if folder_guard_pass(qb, cfg, torrents):
                 return done                      # a folder isn't the real one: pause, move nothing
             try:
@@ -1144,6 +1360,10 @@ def _run_once(cfg, manual):
             except Exception as e:
                 log.warning("disk guard: %s", e)
             removed = guard_pass(qb, cfg, rev, torrents)
+            try:
+                route_pass(qb, cfg, rev, torrents, removed)
+            except Exception as e:
+                log.warning("routing torrents added in qBittorrent: %s", e)
             dead_pass(qb, cfg, rev, torrents, removed)
             peek_cleanup(qb, torrents, removed)
             subs_search_pass(osub, cfg)          # internet + SSD

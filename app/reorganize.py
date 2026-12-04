@@ -13,7 +13,7 @@ import shutil
 import threading
 import time
 
-from . import activity, config, processor
+from . import activity, config, naming, processor
 
 log = logging.getLogger("scanarr.reorganize")
 
@@ -51,22 +51,26 @@ def _label(path, root, kind):
     stem = os.path.splitext(os.path.basename(path))[0]
     if kind == "tv":
         rel = os.path.relpath(path, root).replace(os.sep, "/").split("/")
+        if len(rel) > 2 and naming.is_language_folder(rel[0]):
+            rel = rel[1:]                                 # TV/<Language>/Show/...: the show is one level down
         if len(rel) > 1:
             return f"{rel[0]} {stem}"
     return stem
 
 
-def plan_one(path, size, root, kind, cfg, tmdb):
-    """Returns ("same", None) / ("skip", reason) / ("move", target)."""
+def plan_one(path, size, root, kind, cfg, tmdb, extra=None):
+    """Returns ("same", None) / ("skip", reason) / ("move", target). extra gets the .nfo details."""
     label = _label(path, root, kind)
     try:
         items = processor.plan_videos(label, [{"name": os.path.basename(path), "size": size}],
-                                      "movies" if kind == "movies" else "tv", cfg, tmdb)
+                                      "movies" if kind == "movies" else "tv", cfg, tmdb, keep_show_dir=False)
     except processor.NeedsReview as e:
         return "skip", str(e.args[0]) if e.args else "not sure about the name"
     if not items:
         return "skip", "no video found"
     dst = items[0]["dst"]
+    if extra is not None:
+        extra.update({k: items[0][k] for k in ("nfo", "tvnfo") if items[0].get(k)})
     if os.path.normcase(os.path.abspath(dst)) == os.path.normcase(os.path.abspath(path)):
         return "same", None
     if os.path.exists(dst):
@@ -87,8 +91,9 @@ def preview(cfg):
     targets = set()
     for i, (p, size, root, kind) in enumerate(found):
         JOB.update(done=i, item=os.path.basename(p))
+        extra = {}
         try:
-            what, val = plan_one(p, size, root, kind, cfg, tmdb)
+            what, val = plan_one(p, size, root, kind, cfg, tmdb, extra)
         except Exception as e:        # e.g. TMDb down: skip this one, carry on
             what, val = "skip", f"error: {str(e)[:80]}"
         if what == "move" and os.path.normcase(val) in targets:
@@ -102,7 +107,7 @@ def preview(cfg):
         else:
             targets.add(os.path.normcase(val))
             if len(JOB["changes"]) < MAX_LIST:
-                JOB["changes"].append({"src": p, "dst": val, "from": rel,
+                JOB["changes"].append({"src": p, "dst": val, "from": rel, **extra,
                                        "to": os.path.relpath(val, config.completed_dir(cfg))})
     JOB["done"] = len(found)
 
@@ -121,7 +126,7 @@ def _subs_of(src):
     return out
 
 
-def move_one(src, dst, cfg):
+def move_one(src, dst, cfg, change=None):
     """Rename one video (and its subtitles). Same checks as every other rename: stays inside Completed,
     never overwrites, recorded in Renamed so it can be undone."""
     completed = config.completed_dir(cfg)
@@ -138,6 +143,13 @@ def move_one(src, dst, cfg):
             raise ValueError(f"subtitle {os.path.basename(stem_dst)}.{lang}.srt already exists")
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     shutil.move(src, dst)
+    nfo_src, nfo_dst = os.path.splitext(src)[0] + ".nfo", stem_dst + ".nfo"
+    if os.path.exists(nfo_src) and naming.is_scanarr_nfo(nfo_src) and not os.path.exists(nfo_dst):
+        try:
+            os.remove(nfo_src)       # rewritten below for the new name and place
+        except OSError:
+            pass
+    processor.write_nfo({"dst": dst, **{k: (change or {}).get(k) for k in ("nfo", "tvnfo")}})
     moved = []
     for s, lang in subs:
         sdst = f"{stem_dst}.{lang}.srt"
@@ -167,7 +179,7 @@ def apply(cfg):
         for i, c in enumerate(todo):
             JOB.update(done=i, item=os.path.basename(c["src"]))
             try:
-                move_one(c["src"], c["dst"], cfg)
+                move_one(c["src"], c["dst"], cfg, c)
                 JOB["applied"] += 1
             except Exception as e:
                 JOB["failed"].append({"path": c["from"], "why": str(e)[:120]})

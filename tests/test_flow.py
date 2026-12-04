@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from app import activity, config, folders, processor
+from app import activity, config, folders, naming, processor
 
 
 @pytest.fixture(autouse=True)
@@ -119,7 +119,8 @@ def test_movie_renamed_in_place_subs_fetched_first_torrent_removed(tmp_path):
     assert processor.completed_pass(qb, subs, NoTMDb(), cfg, REV) == 1
     movie = tmp_path / "completed/Movies/Inception (2010)/Inception (2010).mkv"
     assert movie.exists()
-    assert sorted(os.listdir(movie.parent)) == ["Inception (2010).en.srt", "Inception (2010).mkv"]
+    assert sorted(os.listdir(movie.parent)) == ["Inception (2010).en.srt", "Inception (2010).mkv", "Inception (2010).nfo"]
+    assert naming.is_scanarr_nfo(str(movie.parent / "Inception (2010).nfo"))
     # subtitles searched on the original file, while it still had its release name
     video, existed, release, _ = subs.calls[0]
     assert existed and video.endswith("Inception.2010.1080p.BluRay.x264-GRP.mkv")
@@ -411,7 +412,7 @@ def test_xxx_folder_gets_tidy_name_and_undo(tmp_path):
          "tags": "", "progress": 1, "state": "uploading"}
     qb = FakeQB(tmp_path, [t], {"x1": [{"name": f"{name}/{name}.mp4", "size": 300 * MB}, {"name": f"{name}/cover.jpg", "size": 1000}]})
     processor.completed_pass(qb, NoSubs(), NoTMDb(), cfg_for(qb), XREV)
-    new = d / "Ersties - Oral Sex Workshop 3 Action 1 (2023)"
+    new = d / "Ersties" / "Ersties - Oral Sex Workshop 3 Action 1 (2023)"       # Extras/<Studio>/...
     assert (new / "Ersties - Oral Sex Workshop 3 Action 1 (2023).mp4").exists() and (new / "cover.jpg").exists()
     assert qb.deleted == [("x1", False)]
     for r in activity.renames():                        # undo, newest first
@@ -432,8 +433,22 @@ def test_xxx_single_file_and_audio_untouched(tmp_path):
     qb = FakeQB(tmp_path, ts, {"x2": [{"name": "PureTaboo.26.11.24.Some.Girl.XXX.720p.HEVC.x265.PRT.mkv", "size": 200 * MB}],
                                "a1": [{"name": "Artist.-.Album.2020.FLAC/01.flac", "size": 30 * MB}]})
     processor.completed_pass(qb, NoSubs(), NoTMDb(), cfg_for(qb), XREV)
-    assert os.listdir(d) == ["PureTaboo - Some Girl (2026-11-24).mkv"]
+    assert os.listdir(d) == ["PureTaboo"] and os.listdir(d / "PureTaboo") == ["PureTaboo - Some Girl (2026-11-24).mkv"]
     assert (a / "Artist.-.Album.2020.FLAC/01.flac").exists()
+
+
+def test_xxx_without_studio_or_with_studio_folders_off(tmp_path):
+    d = tmp_path / "completed/Extras"
+    mk(d / "Some.Clip.Name.XXX.1080p.mkv", 200 * MB)
+    mk(d / "Studio.2023.Other.Title.XXX.1080p.mkv", 200 * MB)
+    ts = [{"hash": h, "name": n[:-4], "save_path": str(d), "content_path": str(d / n), "category": "xxx", "tags": "",
+           "progress": 1, "state": "uploading"} for h, n in (("n1", "Some.Clip.Name.XXX.1080p.mkv"), ("n2", "Studio.2023.Other.Title.XXX.1080p.mkv"))]
+    qb = FakeQB(tmp_path, ts, {"n1": [{"name": "Some.Clip.Name.XXX.1080p.mkv", "size": 200 * MB}],
+                               "n2": [{"name": "Studio.2023.Other.Title.XXX.1080p.mkv", "size": 200 * MB}]})
+    cfg = cfg_for(qb)
+    cfg["extras_studio_folders"] = False
+    processor.completed_pass(qb, NoSubs(), NoTMDb(), cfg, XREV)
+    assert sorted(os.listdir(d)) == ["Some Clip Name.mkv", "Studio - Other Title (2023).mkv"]   # no studio: loose; setting off: flat
 
 
 def test_tidy_never_renames_category_folder(tmp_path):
@@ -456,7 +471,7 @@ def test_folder_index_and_finished_history(tmp_path):
     processor.completed_pass(qb, NoSubs(), NoTMDb(), cfg, XREV)
     processor.folder_index(cfg)
     fi = activity.kv_json("folder_index")["folders"]
-    assert [i["name"] for i in fi["xxx"]["items"]] == ["Studio - Some Title (2023).mkv"]
+    assert [i["name"] for i in fi["xxx"]["items"]] == ["Studio"]
     assert [i["name"] for i in fi["movies"]["items"]] == ["Inception (2010)"]
     done = main.finished_downloads(cfg, set())
     assert done and done[0]["name"] == name and done[0]["kind"] == "xxx" and done[0]["finished"]

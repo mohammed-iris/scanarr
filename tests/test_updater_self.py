@@ -163,7 +163,7 @@ def test_reorganize_apply_updates_the_overview(monkeypatch):
     from app import processor, reorganize
     called = []
     monkeypatch.setattr(processor, "refresh_index", lambda cfg=None: called.append(1))
-    monkeypatch.setattr(reorganize, "move_one", lambda src, dst, cfg: None)
+    monkeypatch.setattr(reorganize, "move_one", lambda src, dst, cfg, change=None: None)
     reorganize.JOB.update(changes=[{"src": "/a/x.mkv", "dst": "/a/y.mkv", "from": "x.mkv"}], applied=0, failed=[])
     reorganize.apply({})
     assert called == [1]

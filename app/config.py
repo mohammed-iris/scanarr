@@ -27,13 +27,18 @@ DEFAULTS = {
     "subfolders": {
         "movies": "Movies", "tv": "TV", "audio": "Audio", "books": "Books",
         "software": "Software", "games": "Games", "xxx": "Extras", "other": "Other",
-        "incoming": "Incoming",   # where qBit puts movie/TV downloads before renaming
-        "unsorted": "Unsorted",   # drop files here by hand and Scanarr renames them
+        "incoming": "Incoming",   # before 1.5: where qBit put movie/TV downloads (now they land in Unsorted)
+        "unsorted": "Unsorted",   # finished movie/TV downloads land here, and files you drop in by hand
     },
+    # Unfinished downloads, inside Temp, one folder per source
+    "temp_subfolders": {"prowlarr": "Prowlarr", "qbit": "QBit", "youtube": "YouTube"},
+    "language_folders": True,  # Movies/<Language>/Title (Year)/ and TV/<Language>/Show/ (original language, from TMDb)
+    "write_nfo": True,         # Scanarr's own .nfo next to each movie (and tvshow.nfo per show) for Jellyfin
     # If qBit reports paths differently from how Scanarr sees them (rarely needed)
     "path_map": {"from": "", "to": ""},
     "movie_folders": True,  # Movies/Title (Year)/Title (Year).mkv vs flat
-    "tidy_names": True,     # Extras (adult) and Other get readable names (no format tags); other types keep the release name
+    "tidy_names": True,
+    "extras_studio_folders": True,  # Extras/<Studio>/Studio - Title (2023) when the name has a studio     # Extras (adult) and Other get readable names (no format tags); other types keep the release name
     "tmdb_api_key": "",
     "opensubtitles": {"api_key": "", "username": "", "password": ""},
     "subtitle_languages": ["en"],
@@ -146,6 +151,21 @@ def categories_rev(cfg):
 
 def kind_dir(cfg, kind):
     return os.path.join(completed_dir(cfg), cfg["subfolders"].get(kind, kind))
+
+
+def temp_dir(cfg, source="qbit"):
+    """Where unfinished downloads from one source go: Temp/Prowlarr, Temp/QBit, Temp/YouTube."""
+    t = (cfg.get("folders") or {}).get("temp")
+    if not t:
+        return None
+    names = cfg.get("temp_subfolders") or {}
+    return os.path.join(t, names.get(source) or DEFAULTS["temp_subfolders"].get(source) or "QBit")
+
+
+def save_dir(cfg, kind):
+    """Where a finished torrent of this kind lands: movies and TV in Unsorted (Scanarr sorts them from
+    there); every other kind straight in its own folder (they keep their names, only tidied)."""
+    return kind_dir(cfg, "unsorted" if kind in VIDEO_KINDS else kind)
 
 
 def map_path(p, pm):
