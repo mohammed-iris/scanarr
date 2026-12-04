@@ -305,7 +305,7 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
         <div class="tabs"><div class="tab">Search <span class="sub" id="qlabel"></span></div></div>
         <div id="sbar">
           <button id="mfilter" class="monly btn sec2" title="Filters" aria-label="Filters"><svg class="i" style="width:18px;height:18px" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span id="mfcount"></span></button>
-          <div class="srcseg" role="tablist" aria-label="Search source"><button type="button" data-src="prowlarr" title="Torrents found through your Prowlarr indexers">Prowlarr</button><button type="button" data-src="yt" title="YouTube and other video sites (yt-dlp): videos, playlists, a whole list from a CSV">YouTube</button></div>
+          <div class="srcseg" role="tablist" aria-label="Search source"><button type="button" data-src="prowlarr" title="Torrents found through your Prowlarr indexers">Prowlarr</button><button type="button" data-src="qbit" title="Torrents found with qBittorrent's own search plugins">QBit</button><button type="button" data-src="yt" title="YouTube and other video sites (yt-dlp): videos, playlists, a whole list from a CSV">YouTube</button></div>
           <form id="cmd" autocomplete="off" role="search">
             <svg class="i" style="width:16px;height:16px;color:var(--dim)" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>
             <input id="q" aria-label="Search all indexers" placeholder="Search all indexers…" enterkeyhint="search">
@@ -437,6 +437,12 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
           <h2 id="s-qbopts">qBittorrent options <span style="font-size:13px;color:var(--dim)">· saved in qBittorrent</span></h2>
           <div id="qbopts"><div class="set dim">Loading from qBittorrent…</div></div>
 
+          <h2 id="s-qbplugins">qBittorrent search plugins</h2>
+          <div class="set"><div class="t">Use them</div><div class="d">The <b>QBit</b> tab in Search always uses them. <b>When Prowlarr is down</b>, the Prowlarr tab uses them by itself (with a note), so you can still search. <b>Always</b> adds their results to every Prowlarr search (duplicates are shown once).</div>
+            <select data-p="qbit_search"><option value="fallback">When Prowlarr is down</option><option value="always">Always, with Prowlarr</option><option value="off">Only in the QBit tab</option></select></div>
+          <div class="set"><div class="t">Installed plugins</div><div class="d">Plugins are small Python files that run inside qBittorrent. Only install ones from sources you trust, e.g. the <a href="https://github.com/qbittorrent/search-plugins/wiki/Unofficial-Search-Plugins" target="_blank" rel="noopener" style="color:var(--acc2)">qBittorrent plugin list</a>.</div>
+            <div id="qbplist" class="d">…</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input id="qbpurl" placeholder="https://…/plugin.py" style="flex:1;min-width:260px"><button class="btn sec2" id="qbpinst">Install</button><button class="btn sec2" id="qbpupd" title="Update every installed plugin">Update all</button></div></div>
           <h2 id="s-library">Organizing</h2>
           <div class="set" id="stackfld" hidden><div class="t">Your folders <span>· on this computer or NAS</span></div>
             <div class="d">Change where downloads go: Scanarr checks the folder, then restarts the apps with it (about a minute, nothing to set in qBittorrent). Files already in the old folder stay there - move them yourself if you want them in the new one. Config (the apps' own settings) is changed with the setup wizard.</div>
@@ -570,10 +576,10 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
   <div class="mbtns" style="margin-top:12px;align-items:center"><span class="psum dim" style="margin-right:auto"></span>
     <button class="btn sec2" onclick="peekCancel()">Cancel</button><button class="btn pgo" onclick="peekGo()" disabled>Download selected</button></div></div></div>
 <div id="amodal" class="modal" hidden><div class="mbox big">
-  <div style="display:flex;align-items:center;gap:8px"><div class="mt" style="flex:1;margin:0">Add torrent</div><button class="btn sec2 xs" onclick="closeAdd()">✕</button></div>
-  <div class="d dim" style="margin:8px 0">Paste a magnet link, or choose / drop a <code>.torrent</code> file.</div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="amag" placeholder="magnet:?xt=urn:btih:…" style="flex:1;min-width:220px" autocomplete="off">
-    <label class="btn sec2" style="cursor:pointer">Choose .torrent…<input type="file" accept=".torrent,application/x-bittorrent" id="afile" hidden></label></div>
+  <div style="display:flex;align-items:center;gap:8px"><div class="mt" style="flex:1;margin:0">Add</div><button class="btn sec2 xs" onclick="closeAdd()">✕</button></div>
+  <div class="d dim" style="margin:8px 0">Paste a magnet link, a YouTube (or other video) link, a playlist link or CSV rows, or choose / drop a <code>.torrent</code> or <code>.csv</code> file. Scanarr works out what it is.</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start"><textarea id="amag" rows="2" placeholder="magnet:?xt=…   https://youtu.be/…   or CSV rows" style="flex:1;min-width:220px;resize:vertical;font-family:var(--mono);font-size:12.5px" autocomplete="off"></textarea>
+    <label class="btn sec2" style="cursor:pointer">Choose a file…<input type="file" accept=".torrent,application/x-bittorrent,.csv,.tsv,text/csv" id="afile" hidden></label></div>
   <div id="ainfo" style="margin-top:12px"></div>
   <div class="mbtns" style="margin-top:14px;align-items:center"><select id="akind" title="Download type" style="margin-right:auto;max-width:160px"></select>
     <button class="btn sec2" onclick="closeAdd()">Cancel</button><button class="btn" id="ago" disabled>Add</button></div></div></div>
@@ -586,7 +592,7 @@ a.lnk{color:#4daafc;text-decoration:none}a.lnk:hover{text-decoration:underline}
   <div id="ycsvres" style="margin-top:10px;max-height:40vh;overflow:auto"></div>
   <div class="mbtns" style="margin-top:12px;align-items:center"><span id="ycsvsum" class="dim" style="margin-right:auto"></span>
     <button class="btn sec2" onclick="previewCsv()">Preview</button><button class="btn" id="ycsvgo" disabled onclick="startCsv()">Start</button></div></div></div>
-<div id="dropzone" hidden><div>Drop the .torrent file to add it</div></div>
+<div id="dropzone" hidden><div>Drop a .torrent or .csv file to add it</div></div>
 <div id="palette" class="modal" hidden style="padding-top:8vh"><div class="mbox big" style="padding:8px">
   <input placeholder="Type a command…  (Ctrl+Shift+P / Ctrl+K)" style="width:100%;font-size:15px;padding:8px 10px">
   <div class="plist"></div></div></div>
@@ -669,7 +675,7 @@ $('#moremenu').onclick=e=>{if(e.target.id==='moremenu')e.target.hidden=true};
 
 /* ---------- search ---------- */
 let rows=[],sortK='seeders',sortDir=-1,selIdx=-1,shown=[];
-let SRC='prowlarr';try{if(localStorage.getItem('scanarr.src')==='yt')SRC='yt'}catch{}
+let SRC='prowlarr';try{const v=localStorage.getItem('scanarr.src');if(v==='yt'||v==='qbit')SRC=v}catch{}
 const F={q:new Set(),seeds:0,idx:new Set(),lang:new Set(),minGB:0,maxGB:0,age:0,noSeeds:false,owned:false};
 const G={on:true,open:new Set()};try{G.on=localStorage.getItem('scanarr.group')!=='0'}catch{}
 const saveG=()=>{try{localStorage.setItem('scanarr.group',G.on?'1':'0')}catch{}};
@@ -741,10 +747,10 @@ function catCounts(){const c={};rows.forEach(r=>c[r.category]=(c[r.category]||0)
 function idxCounts(){if(!rows.length)return'<div class="li dim">Search to see indexers</div>';const c={};rows.forEach(r=>srcsOf(r).forEach(n=>c[n]=(c[n]||0)+1));
   return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([n,k])=>`<label class="li"><input type="checkbox" ${F.idx.has(n)?'':'checked'} onchange="toggleIdx('${esc(n).replace(/'/g,"\\'")}')">${esc(n)}<span class="n">${k}</span></label>`).join('')}
 $('#cmd').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(!q)return;if(mobile())$('#q').blur();if(SRC==='yt')return ytSearch(q);
-  show('search');recentAdd(q);$('#qlabel').textContent='— '+q;$('#rcount').textContent='Searching all indexers…';G.open.clear();$('#rerrs').innerHTML='';
-  try{const d=await api(`/api/search?q=${encodeURIComponent(q)}&cat=${$('#cat').value}`);rows=d.results.map(r=>({...r,quality:r.quality||quality(r.title),flags:r.flags||[],langs:langsOf(r.title)}));F.idx.clear();F.lang.clear();selIdx=-1;
+  show('search');recentAdd(q);$('#qlabel').textContent='— '+q;$('#rcount').textContent=SRC==='qbit'?"Searching with qBittorrent's plugins…":'Searching all indexers…';G.open.clear();$('#rerrs').innerHTML='';
+  try{const d=await api(`/api/search?q=${encodeURIComponent(q)}&cat=${$('#cat').value}&src=${SRC==='qbit'?'qbit':'prowlarr'}`);rows=d.results.map(r=>({...r,quality:r.quality||quality(r.title),flags:r.flags||[],langs:langsOf(r.title)}));F.idx.clear();F.lang.clear();selIdx=-1;
     lastQ={q,cat:$('#cat').value};$('#watchbtn').hidden=false;
-    $('#rerrs').innerHTML=errPills(d);checkPills();render();drawSide();
+    $('#rerrs').innerHTML=(d.fallback==='qbit'?'<span class="pill warn" title="Prowlarr gave nothing because it is unreachable or every indexer failed. Settings → qBittorrent search plugins">Prowlarr unreachable: showing QBit plugin results</span> ':'')+errPills(d);checkPills();render();drawSide();
     if(shown.length)select(0)}
   catch(err){rows=[];render();$('#rcount').innerHTML=`<span class="bad">${esc(err.message)}</span>`}};
 function errPills(d){return [...(d.slow||[]).map(x=>`<span class="pill warn" data-n="${esc(x.indexer)}" title="Answered, but took ${x.seconds} s">${esc(x.indexer)} slow (${x.seconds}s)</span>`),
@@ -815,7 +821,7 @@ async function previewName(i){const r=shown[i],k=$('#ktype').value;
     (p.exists?`<div class="warn" style="${sys};margin-top:3px">⚠ Already in your library: ${esc(p.exists)}</div>`:'')}
 async function send(i,kind,force=false){return sendR(shown[i],kind,force)}
 async function sendR(r,kind,force=false){
-  try{await api('/api/send',{method:'POST',body:JSON.stringify({download:r.download,kind,size:r.size,force})});toast(`Sent to qBittorrent → ${kindLabel(kind)}`,'ok');if(mobile())closeOverlays();pollStatus()}
+  try{await api('/api/send',{method:'POST',body:JSON.stringify({download:r.download,kind,size:r.size,force,source:r.source==='qbit'?'qbit':'prowlarr'})});toast(`Sent to qBittorrent → ${kindLabel(kind)}`,'ok');if(mobile())closeOverlays();pollStatus()}
   catch(e){if(e.status===409&&!force){if(await confirmBox('Not enough free space',e.message,'Download anyway'))sendR(r,kind,true)}else toast(e.message,'bad')}}
 document.addEventListener('keydown',e=>{
   const typing=/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
@@ -838,7 +844,7 @@ async function peek(i){const r=shown[i],kind=$('#ktype').value;const m=$('#pmoda
   m.querySelector('.mt').textContent=r.title;m.querySelector('.pwarn').innerHTML='';m.querySelector('.psum').textContent='';
   m.querySelector('.pbody').innerHTML='<div class="dim" style="padding:16px">Asking peers for the file list… (nothing is downloaded yet)</div>';
   m.querySelector('.pgo').disabled=true;m.querySelector('.pgo').style.display='';m.hidden=false;closeOverlays();
-  try{const d=await api('/api/peek',{method:'POST',body:JSON.stringify({download:r.download,infohash:r.infohash,kind})});P.h=d.hash;P.kind=kind;P.t0=Date.now();pollPeek()}
+  try{const d=await api('/api/peek',{method:'POST',body:JSON.stringify({download:r.download,infohash:r.infohash,kind,source:r.source==='qbit'?'qbit':'prowlarr'})});P.h=d.hash;P.kind=kind;P.t0=Date.now();pollPeek()}
   catch(e){m.querySelector('.pbody').innerHTML=`<div class="bad" style="padding:16px">${esc(e.message)}</div>`}}
 async function pollPeek(){clearTimeout(P.timer);if(!P.h||$('#pmodal').hidden)return;
   try{const d=await api(`/api/peek/${P.h}?kind=${P.kind}`);
@@ -1025,7 +1031,7 @@ function confirmBox(title,msg,okLabel='OK'){return new Promise(res=>{const m=$('
 
 /* ---------- settings ---------- */
 let S=null;
-const STABS=[['Connections',['s-indexers','s-qbit','s-qbopts']],['Library',['s-library','s-subs','s-youtube']],['Automation',['s-safety','s-schedule']],['Notifications',['s-notify','s-phone']],['System',['s-backup','s-login']]];
+const STABS=[['Connections',['s-indexers','s-qbit','s-qbopts','s-qbplugins']],['Library',['s-library','s-subs','s-youtube']],['Automation',['s-safety','s-schedule']],['Notifications',['s-notify','s-phone']],['System',['s-backup','s-login']]];
 let STAB='Connections';try{STAB=localStorage.getItem('scanarr.stab')||STAB}catch{}
 (function buildSettings(){const sg=$('#settings .sg');
   STABS.forEach(([t,ids])=>ids.forEach(id=>{const h=document.getElementById(id);if(!h)return;const box=document.createElement('section');box.className='ssec';box.dataset.tab=t;
@@ -1065,7 +1071,7 @@ async function loadHealthTable(){try{const d=await api('/api/indexer-health');
     ||'<tr><td colspan="6" class="dim">No indexers yet.</td></tr>';
   const cf=d.indexers.filter(x=>x.cloudflare).map(x=>x.name);
   $('#ihcf').innerHTML=cf.length?`<div class="warn" style="font-size:12px;margin-top:6px">⚠ ${esc(cf.join(', '))}: blocked by Cloudflare. ${d.flaresolverr?'FlareSolverr is set up; if this continues, FlareSolverr may need an update (Apps → Check for updates).':d.managed?'Run the setup wizard again and tick <b>FlareSolverr</b> under Extras.':'Add FlareSolverr to Prowlarr (Settings → Indexers → Indexer proxies) and give these indexers its tag.'}</div>`:''}catch{}}
-async function loadSettings(){loadQbOpts();reorgPoll();S=await api('/api/settings');renderKinds();loadHealthTable();loadBackups();ytSettings();api('/api/health').then(h=>showFolders(h.folders,h.qbit?.msg)).catch(()=>{});$$('[data-p]').forEach(el=>{let v=getP(S,el.dataset.p);if(Array.isArray(v))v=v.join(', ');el.value=String(v??'')});renderIdx();pollHealth(true);loadStackFolders()}
+async function loadSettings(){loadQbOpts();reorgPoll();S=await api('/api/settings');renderKinds();loadHealthTable();loadBackups();ytSettings();qbPlugins();api('/api/health').then(h=>showFolders(h.folders,h.qbit?.msg)).catch(()=>{});$$('[data-p]').forEach(el=>{let v=getP(S,el.dataset.p);if(Array.isArray(v))v=v.join(', ');el.value=String(v??'')});renderIdx();pollHealth(true);loadStackFolders()}
 function renderIdx(){$('#idxlist').innerHTML=S.indexers.map((x,i)=>`<div class="idxrow">
   <input value="${esc(x.name)}" placeholder="Name" oninput="S.indexers[${i}].name=this.value">
   <input value="${esc(x.url)}" placeholder="http://host:port/api" oninput="S.indexers[${i}].url=this.value">
@@ -1152,7 +1158,7 @@ $('#restorefile').onchange=async e=>{const f=e.target.files[0];e.target.value=''
 const AD={payload:null,info:null};
 $('#akind').innerHTML=KINDS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
 function openAdd(pre){AD.payload=null;AD.info=null;$('#amag').value='';$('#ainfo').innerHTML='';$('#ago').disabled=true;$('#amodal').hidden=false;
-  if(pre&&pre.magnet){$('#amag').value=pre.magnet;inspectAdd({magnet:pre.magnet})}else if(pre&&pre.torrent)inspectAdd(pre);else if(!mobile())$('#amag').focus()}
+  if(pre&&pre.magnet){$('#amag').value=pre.magnet;addRoute(pre.magnet)}else if(pre&&pre.torrent)inspectAdd(pre);else if(!mobile())$('#amag').focus()}
 function closeAdd(){$('#amodal').hidden=true}
 async function inspectAdd(payload){AD.payload=payload;AD.info=null;$('#ago').disabled=true;$('#ainfo').innerHTML='<span class="dim">Reading…</span>';
   try{const d=await api('/api/add/inspect',{method:'POST',body:JSON.stringify(payload)});if(AD.payload!==payload)return;AD.info=d;$('#akind').value=d.kind;
@@ -1167,10 +1173,24 @@ async function previewAdd(){if(!AD.info)return;const k=$('#akind').value;
     $('#apv').innerHTML=(renamed(k)?`<span class="clean">${esc(p.name||'')}</span> <span class="dim">+ subtitles</span>`:p.name?`<span class="clean">${esc(p.name)}</span> <span class="dim">in ${esc(kindLabel(k))}</span>`:`<span class="dim">original name, in</span> ${esc(kindLabel(k))}`)+
       (p.exists?`<div class="warn" style="font-size:12px">⚠ You already have it: ${esc(p.exists)}</div>`:'')}catch{$('#apv').textContent='—'}}
 $('#akind').onchange=previewAdd;
-$('#amag').oninput=debounceAdd(()=>{const v=$('#amag').value.trim();if(v)inspectAdd({magnet:v});else{AD.payload=null;$('#ainfo').innerHTML='';$('#ago').disabled=true}},400);
+/* one box for everything: magnet / .torrent link -> torrent; video or playlist link -> YouTube; rows -> CSV import */
+function addKind(v){if(/^magnet:/i.test(v)||/^https?:\/\/\S+\.torrent(\?\S*)?$/i.test(v))return'torrent';
+  if(v.split(/\r?\n/).filter(x=>x.trim()).length>1&&/https?:\/\//i.test(v))return'csv';
+  if(/^https?:\/\/\S+$/i.test(v))return'video';return null}
+function addRoute(v){const k=addKind(v);
+  if(k==='torrent'){inspectAdd({magnet:v});return}
+  AD.payload=null;$('#ago').disabled=true;
+  if(k==='video'){$('#ainfo').innerHTML='<div class="dim">A video or playlist link: opening it in <b>Search → YouTube</b>, where you choose Movie, Video or Audio…</div>';
+    setTimeout(()=>{if($('#amodal').hidden||$('#amag').value.trim()!==v)return;closeAdd();setSrc('yt');show('search');$('#q').value=v;ytSearch(v)},700);return}
+  if(k==='csv'){$('#ainfo').innerHTML='<div class="dim">A list: opening the CSV import…</div>';
+    setTimeout(()=>{if($('#amodal').hidden||$('#amag').value.trim()!==v)return;closeAdd();openCsv();$('#ytext').value=v;previewCsv()},700);return}
+  $('#ainfo').innerHTML='<span class="dim">Paste a magnet link, a video link or CSV rows.</span>'}
+$('#amag').oninput=debounceAdd(()=>{const v=$('#amag').value.trim();if(v)addRoute(v);else{AD.payload=null;$('#ainfo').innerHTML='';$('#ago').disabled=true}},400);
 function debounceAdd(f,ms){let t;return()=>{clearTimeout(t);t=setTimeout(f,ms)}}
 function fileToB64(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(new Error("Couldn't read the file"));r.readAsDataURL(f)})}
-async function addFile(f){if(!f)return;if($('#amodal').hidden)openAdd();$('#amag').value='';
+async function addFile(f){if(!f)return;
+  if(/\.(csv|tsv|txt)$/i.test(f.name)){closeAdd();openCsv();$('#ytext').value=await f.text();previewCsv();return}
+  if($('#amodal').hidden)openAdd();$('#amag').value='';
   try{inspectAdd({torrent:await fileToB64(f),filename:f.name})}catch(e){toast(e.message,'bad')}}
 $('#afile').onchange=e=>{const f=e.target.files[0];e.target.value='';addFile(f)};
 async function goAdd(force=false){if(!AD.payload)return;const k=$('#akind').value;$('#ago').disabled=true;
@@ -1185,7 +1205,7 @@ addEventListener('dragenter',e=>{if(!isFileDrag(e))return;e.preventDefault();dra
 addEventListener('dragover',e=>{if(isFileDrag(e))e.preventDefault()});
 addEventListener('dragleave',e=>{if(!isFileDrag(e))return;dragN=Math.max(0,dragN-1);if(!dragN)$('#dropzone').hidden=true});
 addEventListener('drop',e=>{if(!isFileDrag(e))return;e.preventDefault();dragN=0;$('#dropzone').hidden=true;
-  const f=[...e.dataTransfer.files].find(f=>/\.torrent$/i.test(f.name));if(f)addFile(f);else toast('Only .torrent files can be dropped here','bad')});
+  const f=[...e.dataTransfer.files].find(f=>/\.(torrent|csv|tsv)$/i.test(f.name));if(f)addFile(f);else toast('Drop a .torrent or .csv file here','bad')});
 // links: /?add=magnet:... (Android Share, browser magnet handler, phone app)
 (()=>{const u=new URL(location.href),a=u.searchParams.get('add');if(a===null)return;
   u.searchParams.delete('add');history.replaceState(null,'',u.pathname+(u.search||'')+u.hash);
@@ -1377,17 +1397,19 @@ const ytDur=s=>{if(s==null)return'—';s=Math.round(s);const h=Math.floor(s/3600
 const ytViews=n=>n==null?'—':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?Math.round(n/1e3)+'K':String(n);
 const ytDay=d=>d&&/^\d{8}$/.test(d)?`${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6)}`:'—';
 const YLANGS=['Malayalam','Tamil','Hindi','Telugu','Kannada','English','Bengali','Marathi','Korean','Japanese','Chinese','Arabic','French','Spanish','German','Italian'];
-function setSrc(s){SRC=s==='yt'?'yt':'prowlarr';try{localStorage.setItem('scanarr.src',SRC)}catch{}
+function setSrc(s){const was=SRC;SRC=['yt','qbit'].includes(s)?s:'prowlarr';try{localStorage.setItem('scanarr.src',SRC)}catch{}
   document.body.classList.toggle('src-yt',SRC==='yt');$$('.srcseg button').forEach(b=>b.classList.toggle('on',b.dataset.src===SRC));
-  const ph=SRC==='yt'?'Search YouTube, or paste a video or playlist link…':'Search all indexers…';$('#q').placeholder=ph;$('#q').setAttribute('aria-label',ph);
+  const h2=$('#rempty h2');if(h2)h2.textContent=SRC==='yt'?'Search YouTube, or paste a link':SRC==='qbit'?"Search with qBittorrent's plugins":'Search every indexer at once';
+  const ph=SRC==='yt'?'Search YouTube, or paste a video or playlist link…':SRC==='qbit'?"Search with qBittorrent's plugins…":'Search all indexers…';$('#q').placeholder=ph;$('#q').setAttribute('aria-label',ph);
   if(SRC==='yt'){ytRender();if(YT.pl)ytPlaylistPanel();else if(YT.sel>=0)ytSelect(YT.sel);else ytEmptyPanel()}
+  else if(was!==SRC&&was!=='yt'&&lastQ&&lastQ.q&&$('#q').value.trim()===lastQ.q){$('#cmd').requestSubmit()}   // same search, other engine
   else{render();if(selIdx>=0&&selIdx<shown.length)select(selIdx);else $('#detail').innerHTML='<div class="dim" style="padding:8px 0">Select a result to see details and what it will be renamed to.</div>'}}
 $$('.srcseg button').forEach(b=>b.onclick=()=>{setSrc(b.dataset.src);$('#q').focus()});
 async function ytSearch(q){show('search');recentAdd(q);$('#qlabel').textContent='— '+q;
   $('#rcount').textContent=/^https?:/i.test(q)?'Reading the link…':'Searching YouTube…';YT.pl=null;YT.sel=-1;
   try{const d=await api(`/api/youtube/search?q=${encodeURIComponent(q)}`);
     if(d.link&&d.kind==='playlist'){YT.pl=d;YT.rows=d.entries;YT.plsel=new Set(d.entries.map((e,i)=>e.have?-1:i).filter(i=>i>=0))}
-    else YT.rows=d.link?[d]:d.results;
+    else YT.rows=d.link?[d]:(d.results||[]);
     ytRender();if(YT.pl)ytPlaylistPanel();else if(YT.shown.length)ytSelect(0);else ytEmptyPanel()}
   catch(e){YT.rows=[];ytRender();$('#rcount').innerHTML=`<span class="bad">${esc(e.message)}</span>`}}
 function ytCount(){const h=YT.rows.length-YT.shown.length;
@@ -1466,6 +1488,17 @@ async function ytSettings(){try{const d=await api('/api/youtube/status');$('#ytv
 $('#ytupd').onclick=async()=>{const b=$('#ytupd');b.disabled=true;b.textContent='Updating…';try{const d=await api('/api/youtube/update',{method:'POST'});toast('yt-dlp '+d.version,'ok')}catch(e){toast(e.message,'bad')}b.disabled=false;b.textContent='Update now';ytSettings()};
 $('#ytckfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await api('/api/youtube/cookies',{method:'POST',body:JSON.stringify({text:await f.text()})});toast('Cookies saved','ok')}catch(er){toast(er.message,'bad')}e.target.value='';ytSettings()};
 $('#ytckdel').onclick=async()=>{try{await api('/api/youtube/cookies',{method:'POST',body:JSON.stringify({remove:true})})}catch{}ytSettings()};
+
+/* qBittorrent search plugins (Settings) */
+async function qbPlugins(){const box=$('#qbplist');if(!box)return;
+  try{const d=await api('/api/qbit/plugins');
+    box.innerHTML=d.plugins.length?`<table class="kinds"><thead><tr><th>Plugin</th><th>Version</th><th>On</th><th></th></tr></thead><tbody>${d.plugins.map(p=>`<tr><td title="${esc(p.url||'')}">${esc(p.fullName||p.name)}</td><td class="dim">${esc(p.version||'')}</td><td><input type="checkbox" ${p.enabled?'checked':''} aria-label="Use ${esc(p.fullName||p.name)}" onchange="qbPlugin('enable',{name:'${esc(p.name)}',on:this.checked})"></td><td><button class="btn sec2 xs" onclick="if(confirm('Remove this plugin from qBittorrent?'))qbPlugin('uninstall',{name:'${esc(p.name)}'})">Remove</button></td></tr>`).join('')}</tbody></table>`
+      :'<span class="dim">No plugins installed yet. Paste a plugin\'s address below.</span>'}
+  catch(e){box.innerHTML=`<span class="bad">${esc(e.message)}</span>`}}
+async function qbPlugin(a,body){try{await api('/api/qbit/plugins/'+a,{method:'POST',body:JSON.stringify(body||{})});if(a!=='enable')toast(a==='install'?'Installing… it shows up in a few seconds':a==='update'?'Updating plugins…':'Removed','ok')}catch(e){toast(e.message,'bad')}
+  setTimeout(qbPlugins,a==='enable'?100:2500)}
+$('#qbpinst').onclick=()=>{const u=$('#qbpurl').value.trim();if(u)qbPlugin('install',{url:u}).then(()=>$('#qbpurl').value='')};
+$('#qbpupd').onclick=()=>qbPlugin('update');
 setSrc(SRC);
 </script>
 </body>

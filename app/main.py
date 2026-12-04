@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
-from . import activity, addtorrent, auth, backups, config, folderguard, folders, indexers, youtube, naming, processor, proxy, watch
+from . import activity, addtorrent, auth, backups, config, folderguard, folders, indexers, qbitsearch, youtube, naming, processor, proxy, watch
 from .qbit import QBit, QBitError
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -244,17 +244,85 @@ async def list_indexers(refresh: bool = False):
 
 
 @app.get("/api/search")
-async def search(q: str, cat: str = "all"):
+async def search(q: str, cat: str = "all", src: str = "prowlarr"):
+    """src=prowlarr: your Prowlarr indexers - plus qBittorrent's search plugins when Prowlarr is down
+    (qbit_search "fallback") or always ("always"). src=qbit: only qBittorrent's search plugins."""
     cfg = config.load()
-    idx, errors = await indexers.all_indexers(cfg)
-    if not idx:
-        msg = errors[0]["error"] if errors else "No indexers yet. Add your Prowlarr URL and API key in Settings."
-        raise HTTPException(400, msg)
-    out = await indexers.search_all(idx, q.strip(), cat, timeout=float(cfg.get("indexer_timeout") or 40))
+    q = q.strip()
+    mode = cfg.get("qbit_search", "fallback")
+    timeout = float(cfg.get("indexer_timeout") or 40)
+
+    async def qbit():
+        return await asyncio.to_thread(qbitsearch.search, cfg, q, cat, min(timeout, 45))
+
+    if src == "qbit":
+        try:
+            out = await qbit()
+        except Exception as e:
+            raise HTTPException(502, str(e)[:300])
+        out["source"] = "qbit"
+    else:
+        idx, errors = await indexers.all_indexers(cfg)
+        extra = asyncio.create_task(qbit()) if mode == "always" else None
+        out = await indexers.search_all(idx, q, cat, timeout=timeout) if idx else {"results": [], "errors": [], "slow": []}
+        out["errors"] = errors + out["errors"]
+        if mode == "fallback" and qbitsearch.prowlarr_down(idx, out, errors):
+            try:
+                qb = await qbit()
+                out["results"], out["fallback"] = qb["results"], "qbit"
+                out["errors"] += qb["errors"]
+            except Exception as e:
+                out["errors"].append({"indexer": "QBit", "error": f"fallback failed too: {str(e)[:200]}"})
+        elif extra:
+            try:
+                qb = await extra
+                out["results"] = indexers.merge_duplicates(out["results"] + qb["results"])
+                out["errors"] += qb["errors"]
+            except Exception as e:
+                out["errors"].append({"indexer": "QBit", "error": str(e)[:200]})
+        if not idx and not out["results"]:
+            raise HTTPException(400, errors[0]["error"] if errors else "No indexers yet. Add your Prowlarr URL and API key in Settings.")
+        out["source"] = "prowlarr"
     indexers.annotate(out["results"], cfg.get("prefs") or {})
     await asyncio.to_thread(_mark_library, out["results"], cfg)
-    out["errors"] = errors + out["errors"]
     return out
+
+
+# ---------------- qBittorrent search plugins ----------------
+@app.get("/api/qbit/plugins")
+def qbit_plugins():
+    qb = _qb()
+    try:
+        return {"plugins": qb.search_plugins(), "mode": config.load().get("qbit_search", "fallback")}
+    except QBitError as e:
+        raise HTTPException(502, f"qBittorrent's search isn't available: {e}")
+    finally:
+        qb.close()
+
+
+@app.post("/api/qbit/plugins/{action}")
+def qbit_plugin_action(action: str, payload: dict = Body(default={})):
+    """install {url} / uninstall {name} / enable {name, on} / update."""
+    qb = _qb()
+    try:
+        if action == "install":
+            url = (payload.get("url") or "").strip()
+            if not re.match(r"^https?://\S+\.py$", url, re.I):
+                raise HTTPException(400, "Paste the plugin's web address: it ends in .py (a qBittorrent search plugin).")
+            qb.plugin_install(url)
+        elif action == "uninstall":
+            qb.plugin_uninstall(payload["name"])
+        elif action == "enable":
+            qb.plugin_enable(payload["name"], bool(payload.get("on")))
+        elif action == "update":
+            qb.plugins_update()
+        else:
+            raise HTTPException(400, "unknown action")
+    except QBitError as e:
+        raise HTTPException(502, str(e))
+    finally:
+        qb.close()
+    return {"ok": True}
 
 
 def _mark_library(results, cfg):

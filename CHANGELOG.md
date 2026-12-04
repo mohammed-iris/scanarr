@@ -5,7 +5,13 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
-Coming in **1.5.0** (three parts).
+## [1.5.0] - 2026-12-04
+
+A bigger release: one path for every download, language folders, YouTube, and qBittorrent's search plugins.
+
+**After updating:**
+- Your existing movies and shows stay where they are. To move them into language folders, open Settings → Organizing → Re-organize library → **Preview changes**, check the list, then **Apply**.
+- Anything still in `Incoming` moves to `Unsorted` by itself.
 
 ### Changed
 - **One path for every download.** Unfinished downloads stay in `Temp`, one folder per source (`Temp/Prowlarr`, `Temp/QBit`). Finished movie and TV downloads land in **`Collection/Unsorted`** and are sorted from there (identified, subtitles, clean name, filed), exactly like files you drop in yourself. `Incoming` is retired: what's left in it moves to Unsorted automatically. Torrents you add in qBittorrent itself are pointed at `Temp/QBit` and Unsorted too.
@@ -13,6 +19,10 @@ Coming in **1.5.0** (three parts).
 - **Extras get a folder per studio** (`Extras/<Studio>/Studio - Title (2023)`) when the name has a studio. Ones without stay in `Extras`. No database is used.
 
 ### Added
+- **Search has three sources: Prowlarr · QBit · YouTube.**
+  - **QBit** uses qBittorrent's own search plugins. Its results look and work like Prowlarr's (filters, Best pick, In library, Peek) and download into `Temp/QBit`.
+  - **When Prowlarr is down** (unreachable, or every indexer failed), the Prowlarr tab uses the plugins by itself, with an amber note. You can set this to "Always, with Prowlarr" or "Only in the QBit tab" in Settings → qBittorrent search plugins, where you can also install plugins by address, turn them on or off, update and remove them.
+- **One Add box for everything.** Paste a magnet, a YouTube (or other video) link, a playlist link or CSV rows, or drop a `.torrent` or `.csv` file, and Scanarr works out what it is: torrents are added, video links open in the YouTube tab, lists open the CSV import. Sharing a YouTube link to Scanarr from your phone works the same way.
 - **YouTube downloads** (and Vimeo, Dailymotion, Internet Archive and the other sites yt-dlp knows). Search has a **Prowlarr · YouTube** switch.
   - Search YouTube (with **Full movies only, 70+ min**) or paste a video or playlist link. Each video can be saved as:
     - **Movie:** title, year and language are guessed from the video's name and can be edited. It goes into Unsorted with a note, then into `Movies/<Language>/Title (Year)/` like any movie.

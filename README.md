@@ -50,6 +50,8 @@ Collection/                    <- finished files (HDD)
   Audio/ Books/ Software/ Games/ Other/
 ```
 
+Search has three sources: **Prowlarr** (your indexers), **QBit** (qBittorrent's own search plugins, also used by itself when Prowlarr is down) and **YouTube**. One **+ Add** box takes magnets, `.torrent` files, video links and CSV lists.
+
 YouTube downloads (Search → **YouTube**: a link, a playlist, a search or a whole CSV list) go to `Temp/YouTube`, then as a **Movie** through Unsorted into `Movies/<Language>/`, as a **Video** into `YouTube/<channel>/`, or as **Audio** into `Music/<artist>/<album>/`.
 
 Sorting is a move inside Collection, so it's instant, and only one copy exists. The language is the film's original language (from TMDb). Each movie gets a small `.nfo` with its TMDb id, so Jellyfin shows the right film and poster.
