@@ -126,6 +126,41 @@ class QBit:
     def set_location(self, h, path):
         self._req("POST", "torrents/setLocation", data={"hashes": h, "location": path})
 
+    # ---- search plugins (qBittorrent's own search; needs Python in the qBittorrent container)
+    def search_start(self, pattern, category="all", plugins="enabled"):
+        r = self._req("POST", "search/start", data={"pattern": pattern, "plugins": plugins, "category": category})
+        return r.json()["id"]
+
+    def search_status(self, sid):
+        r = self._req("GET", "search/status", params={"id": sid})
+        d = r.json()
+        return d[0] if isinstance(d, list) and d else {}
+
+    def search_results(self, sid, limit=500):
+        return self._req("GET", "search/results", params={"id": sid, "limit": limit}).json()
+
+    def search_delete(self, sid):
+        try:
+            self._req("POST", "search/stop", data={"id": sid})
+        except QBitError:
+            pass
+        self._req("POST", "search/delete", data={"id": sid})
+
+    def search_plugins(self):
+        return self._req("GET", "search/plugins").json()
+
+    def plugin_install(self, url):
+        self._req("POST", "search/installPlugin", data={"sources": url})
+
+    def plugin_uninstall(self, name):
+        self._req("POST", "search/uninstallPlugin", data={"names": name})
+
+    def plugin_enable(self, name, on):
+        self._req("POST", "search/enablePlugin", data={"names": name, "enable": "true" if on else "false"})
+
+    def plugins_update(self):
+        self._req("POST", "search/updatePlugins")
+
     def set_paths(self, h, save=None, download=None):
         """Change where an unfinished torrent finishes (save) and where it downloads meanwhile (download),
         without moving anything now (qBittorrent 4.4+). Older versions: only the save path, via setLocation."""

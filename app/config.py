@@ -61,6 +61,7 @@ DEFAULTS = {
     # Search result preferences: used for junk flags and the "Best pick" badge
     "prefs": {"quality": "1080p", "max_gb_movie": 4, "max_gb_episode": 1.5,
               "hide_cam": True, "hide_suspicious": False},
+    "qbit_search": "fallback",  # qBittorrent's search plugins: off | fallback (when Prowlarr is down) | always
     "indexer_test_hours": 6,   # test every indexer in the background this often (0 = off)
     "indexer_timeout": 40,     # seconds; an indexer answering after half of this is shown as slow
     "ntfy_url": "",            # optional push notifications, e.g. https://ntfy.sh/your-secret-topic

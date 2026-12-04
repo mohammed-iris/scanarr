@@ -162,4 +162,8 @@ def find_link(*texts):
         m = TORRENT_URL.search(t or "")
         if m:
             return m.group(0)
+    for t in texts:                     # e.g. a YouTube link shared from the phone: the Add box sends it to YouTube
+        m = re.search(r"https?://[^\s<>\"']+", t or "")
+        if m:
+            return m.group(0)
     return None

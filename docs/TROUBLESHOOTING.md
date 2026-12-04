@@ -90,6 +90,16 @@ A power cut can damage a file while it's being saved. When Scanarr starts, it ch
 **No results, or an indexer shows an error**
 Open Apps → **Open Prowlarr** and test the indexer there. Some sites block certain countries or networks. Sites behind Cloudflare need **FlareSolverr** (turn it on in the wizard). Searches give up on an indexer after 15 seconds so one slow site doesn't hold up the rest (Settings → Prowlarr).
 
+## QBit search (qBittorrent's plugins)
+
+**The QBit tab finds nothing, or says search isn't available**
+- Settings → qBittorrent search plugins must list at least one plugin that's switched on. Install one by pasting its address (ending in `.py`).
+- qBittorrent runs plugins with Python. The qBittorrent container in Scanarr's stack has it. If you use your own qBittorrent without Python, its search won't work.
+- Some plugin sites are slow: QBit waits up to the indexer time limit (Settings → Connections), then shows what it has.
+
+**"Prowlarr unreachable: showing QBit plugin results"**
+Prowlarr didn't answer, or every indexer failed, so Scanarr searched with the plugins instead. Check Apps (is Prowlarr running?) and Settings → Indexer health. To turn this off, set Settings → qBittorrent search plugins → **Only in the QBit tab**.
+
 ## YouTube
 
 **"YouTube wants a sign-in to prove this isn't a bot"**
