@@ -5,6 +5,15 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+### Added
+- **Smarter name matching.** Films and shows are identified by searching TMDb, Wikidata (no key needed) and TVmaze (TV) with every likely title in the name, then scoring the results by title words, year, original language and popularity. Cast names and marketing words are ignored without word lists.
+- **File hash lookup.** With an OpenSubtitles key, the file's hash identifies the exact film before any name matching.
+- **OMDb** as an optional extra source (free key).
+- Corrections you made before also apply to similar names.
+- **Check Collection** corrects wrong years in filed names, using the language folder as a hint.
+- Settings → Library → *Name lookup* to turn each source on or off.
+
+
 ### Changed
 - Shorter, clearer text throughout the app, setup wizard and sign-in page.
 - README, INSTALL and Troubleshooting rewritten for quicker scanning.

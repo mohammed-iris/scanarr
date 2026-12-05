@@ -75,8 +75,11 @@ def plan_one(path, size, root, kind, cfg, tmdb, extra=None):
         dst = items[0]["dst"]
         return ("skip", f"{os.path.basename(dst)} already exists") if os.path.exists(dst) else ("move", dst)
     try:
+        rel = os.path.relpath(path, root).replace(os.sep, "/").split("/")
+        hint = rel[0] if len(rel) > 1 and naming.is_language_folder(rel[0]) else None     # Movies/Malayalam/...
         items = processor.plan_videos(label, [{"name": os.path.basename(path), "size": size}],
-                                      "movies" if kind == "movies" else "tv", cfg, tmdb, keep_show_dir=False)
+                                      "movies" if kind == "movies" else "tv", cfg, tmdb, keep_show_dir=False,
+                                      lang_hint=hint)
     except processor.NeedsReview as e:
         return "skip", str(e.args[0]) if e.args else "not sure about the name"
     if not items:

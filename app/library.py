@@ -120,7 +120,8 @@ def replan(rid, changes, cfg):
     _, tmdb = processor.make_clients(cfg)
     reason = ""
     try:
-        items, kind = processor.plan_any(label, files, kind, cfg, tmdb, note=note if kind in ("movies", "tv") else None)
+        items, kind = processor.plan_any(label, files, kind, cfg, tmdb, note=note if kind in ("movies", "tv") else None,
+                                         base=base)
     except processor.NeedsReview as e:
         reason = e.args[0]
         items = e.args[1] if len(e.args) > 1 else []

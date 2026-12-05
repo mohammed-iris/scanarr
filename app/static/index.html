@@ -589,6 +589,13 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
           <div class="set"><div class="t">Check the Collection</div><div class="d">Library → Unsorted → <b>Check Collection</b></div>
             <div hidden><button id="reorgprev"></button><button id="reorgapply"></button><div id="reorgbox"></div></div></div>
           <div class="set"><div class="t">TMDb API key</div><div class="d">Free at themoviedb.org. Improves title and year matching.</div><div style="display:flex;gap:8px;max-width:620px;align-items:center"><input data-p="tmdb_api_key" type="password"><button class="btn sec2 xs" id="testtmdb" style="white-space:nowrap">Test key</button></div><div id="tmdbres" class="d" style="margin-top:4px"></div></div>
+          <div class="set"><div class="t">Name lookup</div><div class="d">Sources used to identify films and shows. TMDb is used first when a key is set.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;max-width:700px">
+              <select data-p="lookup.hash" data-bool style="max-width:220px"><option value="true">File hash: on</option><option value="false">File hash: off</option></select>
+              <select data-p="lookup.wikidata" data-bool style="max-width:200px"><option value="true">Wikidata: on</option><option value="false">Wikidata: off</option></select>
+              <select data-p="lookup.tvmaze" data-bool style="max-width:200px"><option value="true">TVmaze: on</option><option value="false">TVmaze: off</option></select></div>
+            <div class="d" style="margin-top:6px">File hash requires an OpenSubtitles API key.</div></div>
+          <div class="set"><div class="t">OMDb API key <span>· optional</span></div><div class="d">Free at omdbapi.com. 1,000 lookups a day.</div><input data-p="lookup.omdb_key" type="password"></div>
           <div class="set"><div class="t">Path on your computer <span>· shown in Files</span></div><div class="d">Collection path as seen from your computer, e.g. <code>\\UGREEN-NAS\Media</code></div><input data-p="host_path" placeholder="\\UGREEN-NAS\Media"></div>
           <div class="set"><div class="t">Path map <span>· optional</span></div><div class="d">Only when qBittorrent and Scanarr see different paths.</div>
             <div style="display:flex;gap:8px;max-width:520px"><input data-p="path_map.from" placeholder="qBittorrent path"><input data-p="path_map.to" placeholder="Scanarr path"></div></div>
@@ -1226,7 +1233,7 @@ function renderUnsorted(){const rows=uShown(),d=U.data;const keys=new Set(rows.m
   $('#uneed').hidden=!!ready||!n;
   if($('#uselp'))$('#uselp').disabled=!uRows().some(r=>r.type==='item'&&uOk(r.r));
   uPane()}
-function uReason(t){return/^no TMDb match/.test(t)?t.replace(/^no TMDb match for/,'No match for')+': check the title, or set type Other':/^no year/.test(t)?'No year':/^already exists/.test(t)?t.replace('already exists:','Already in the Collection:'):/^undone/.test(t)?'Sent back: change it and organize again':t.charAt(0).toUpperCase()+t.slice(1)}
+function uReason(t){return/^no (TMDb )?match/.test(t)?t.replace(/^no (TMDb )?match for/,'No match for')+': check the title, or set type Other':/^no year/.test(t)?'No year':/^already exists/.test(t)?t.replace('already exists:','Already in the Collection:'):/^undone/.test(t)?'Sent back: change it and organize again':t.charAt(0).toUpperCase()+t.slice(1)}
 function uItem(k){return uRows().find(r=>r.key===k)}
 function uPane(){const row=U.cur&&uItem(U.cur);const el=$('#upane');if(!row){el.innerHTML='';return}
   if(row.type==='wait'){el.innerHTML=`<div class="t">${esc(row.x.label)}</div><div class="s">Fetching details and subtitles…</div>`;return}
