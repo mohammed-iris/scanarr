@@ -5,6 +5,9 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+### Tests
+- **Testbench** (`tests/test_endpoints.py`): drives the whole Library through the API the way the web page does: Unsorted → change → Organize, every Collection action, Set type NSFW, Check Collection, the memory file, clear error messages instead of 500s, every page-load request answering, and the page scripts parsing.
+
 ## [1.7.2] - 2026-12-05
 
 ### Fixed
