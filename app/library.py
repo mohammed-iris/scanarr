@@ -75,7 +75,7 @@ def unsorted_view(cfg, torrents=None):
     if job.get("phase") == "preview" and job.get("state") == "done":
         for i, c in enumerate(job.get("changes") or []):
             fixes.append({"index": i, "from": c.get("from"), "to": c.get("to"), "why": c.get("why") or "Better name"})
-    return {"items": out, "fetching": fetching[:200], "fixes": fixes, "check": {k: job.get(k) for k in ("state", "phase", "done", "total")},
+    return {"items": out, "fetching": fetching[:200], "fixes": fixes, "check": {k: job.get(k) for k in ("state", "phase", "done", "total", "error")},
             "approve": bool(cfg.get("approve_moves", True))}
 
 
@@ -191,6 +191,7 @@ def _forget_note(src):
 
 def organize(ids, fixes, cfg):
     """Move the ticked Unsorted items (review ids) and Check Collection fixes (indexes) into the Collection."""
+    folders.attach(cfg)                  # before the thread starts: a folder problem is reported, not swallowed
     if not _lock.acquire(blocking=False):
         raise ValueError("Organize is already running")
     JOB.update(state="running", done=0, total=len(ids) + len(fixes), item="", moved=0, failed=[])
@@ -386,6 +387,7 @@ def send_back(cfg, rels, kind=None):
     folderguard.guard()
     if kind and kind not in TYPES:
         raise ValueError("unknown type")
+    folders.attach(cfg)
     unsorted = config.kind_dir(cfg, "unsorted")
     os.makedirs(unsorted, exist_ok=True)
     done = []

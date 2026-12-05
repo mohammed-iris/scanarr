@@ -902,7 +902,10 @@ def library_check():
     """Check Collection: look for better names, language folders and NSFW files in Movies/TV."""
     from . import reorganize
     try:
-        reorganize.start("preview", config.load())
+        if not reorganize.start("preview", config.load()):
+            raise HTTPException(409, "Already checking or organizing - try again in a moment.")
+    except folders.FoldersUnavailable as e:
+        raise HTTPException(502, str(e))
     except ValueError as e:
         raise HTTPException(409, str(e))
     return {"ok": True}

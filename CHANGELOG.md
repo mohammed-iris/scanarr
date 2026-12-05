@@ -5,6 +5,11 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-05
+
+### Fixed
+- **Send back to Unsorted** showed "Internal Server Error". **Organize** and **Check Collection** had the same underlying problem (they could stop without saying why). They now load your folder settings first, and if something does go wrong, Unsorted shows the reason next to Check Collection.
+
 ## [1.7.1] - 2026-12-05
 
 ### Fixed
