@@ -34,6 +34,7 @@ def test_refresh_starts_a_helper_with_the_new_image(stackfile, monkeypatch):
     assert agent.refresh_self(delay=20) is True
     run = next(c for c in calls if c[0] == "run")
     assert "/volume2/docker/scanarr/stack:/stack" in run and f"{stack.IMAGE}:9.9.9" in run
+    assert run[run.index("--user") + 1] == "0:0"          # the image's default user can't use the Docker socket
     assert run[-1].startswith("sleep 20;") and "up -d --no-deps updater" in run[-1]
 
 

@@ -311,7 +311,9 @@ def refresh_self(delay=3):
     if tag == __version__:
         return False                     # already the version the compose file asks for
     docker("rm", "-f", "scanarr-updater-refresh", timeout=30)
-    code, out, err = docker("run", "-d", "--rm", "--name", "scanarr-updater-refresh",
+    # --user 0:0: the image runs as 1000 by default, which can't use the Docker socket. Without it the
+    # helper failed silently (and --rm removed its log), so the updater never moved off its old version.
+    code, out, err = docker("run", "-d", "--rm", "--user", "0:0", "--name", "scanarr-updater-refresh",
                             "-v", "/var/run/docker.sock:/var/run/docker.sock", "-v", f"{src}:/stack",
                             "--entrypoint", "sh", f"{stack.IMAGE}:{tag}", "-c",
                             f"sleep {int(delay)}; docker compose -p {PROJECT} -f /stack/compose.yml up -d --no-deps updater",
