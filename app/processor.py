@@ -14,7 +14,7 @@ import shutil
 import threading
 import time
 
-from . import fswatch, activity, config, folderguard, folders, naming
+from . import activity, config, folderguard, folders, fswatch, memory, naming
 from .qbit import QBit
 from .subtitles import OpenSubtitles, os_hash
 
@@ -243,7 +243,7 @@ def plan_extras(label, rel_files, cfg):
     if not studio:                       # "MylfLabs.24.11.30..." - a known (or learned) studio as the first word
         key = naming.studio_key(label)
         first = re.split(r"[ ._\-\[\]\(\)]+", str(label).strip(" ._-[("))[0] if label else ""
-        if key and (key[7:] in naming.NSFW_STUDIOS or activity.learned_get(key) or naming._SCENE_DATE.match(str(label))):
+        if key and (key[7:] in naming.NSFW_STUDIOS or memory.rule(key) or naming._SCENE_DATE.match(str(label))):
             studio = first
     folder = os.path.join(root, naming.clean(studio)) if studio and cfg.get("extras_studio_folders", True) else root
     items, many = [], len(vids) > 1
@@ -269,13 +269,13 @@ def plan_any(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True):
     """The plan for one download, whatever its type. NSFW names go to Extras even when the indexer said Movies."""
     user_set = bool((note or {}).get("kind"))
     if not user_set:
-        rule = activity.learned_get(naming.studio_key(label))           # you marked this studio before
+        rule = memory.rule(naming.studio_key(label))           # you marked this studio before
         if rule and rule.get("kind") in ("xxx", "other", "movies", "tv"):
             kind = rule["kind"]
         elif kind in ("movies", "tv") and naming.looks_nsfw(label):
             kind = "xxx"
         if kind in ("movies", "tv") and not (note or {}).get("title"):
-            m = activity.learned_get(naming.title_key(label))         # you picked the right match before
+            m = memory.rule(naming.title_key(label))         # you picked the right match before
             if m and m.get("title"):
                 note = {**(note or {}), **{k: m[k] for k in ("title", "year", "language", "tmdb_id") if m.get(k)}}
                 kind = m.get("kind") or kind

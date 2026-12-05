@@ -13,7 +13,7 @@ import shutil
 import threading
 import time
 
-from . import activity, config, naming, processor
+from . import activity, config, memory, naming, processor
 
 log = logging.getLogger("scanarr.reorganize")
 
@@ -62,7 +62,7 @@ def plan_one(path, size, root, kind, cfg, tmdb, extra=None):
     """Returns ("same", None) / ("skip", reason) / ("move", target). extra gets the .nfo details."""
     label = _label(path, root, kind)
     top = os.path.relpath(path, root).replace(os.sep, "/").split("/")[0]
-    rule = activity.learned_get(naming.studio_key(top)) or activity.learned_get(naming.studio_key(os.path.basename(path)))
+    rule = memory.rule(naming.studio_key(top)) or memory.rule(naming.studio_key(os.path.basename(path)))
     if (rule and rule.get("kind") == "xxx") or naming.looks_nsfw(top) or naming.looks_nsfw(os.path.basename(path)):
         try:
             items = processor.plan_extras(top if naming.looks_nsfw(top) or rule else os.path.splitext(os.path.basename(path))[0],

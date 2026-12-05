@@ -12,7 +12,7 @@ import shutil
 import threading
 import time
 
-from . import activity, config, folderguard, folders, naming, processor, reorganize
+from . import activity, config, folderguard, folders, memory, naming, processor, reorganize
 
 log = logging.getLogger("scanarr.library")
 
@@ -134,9 +134,9 @@ def replan(rid, changes, cfg):
     activity.update_review(rid, kind, reason, items)
     if changes.get("remember", True):
         if kind in ("xxx", "other") and kind != r["kind"]:
-            activity.learn(naming.studio_key(r["label"]), kind=kind)
+            memory.learn(naming.studio_key(r["label"]), kind=kind)
         elif kind in ("movies", "tv") and (changes.get("title") or changes.get("tmdb_id")):
-            activity.learn(naming.title_key(r["label"]), kind=kind, title=note.get("title"), year=note.get("year"),
+            memory.learn(naming.title_key(r["label"]), kind=kind, title=note.get("title"), year=note.get("year"),
                            language=note.get("language"), tmdb_id=note.get("tmdb_id"))
     return activity.get_review(rid)
 
@@ -209,6 +209,10 @@ def organize(ids, fixes, cfg):
                     targets = [_rel(it["dst"], config.completed_dir(cfg)) for it in r["items"]]
                     with processor.WORK_LOCK:
                         processor.approve_review(rid, targets, cfg)
+                    try:
+                        memory.record_review(r, cfg)
+                    except Exception as e:     # memory is a nice-to-have, never a reason to fail
+                        log.warning("memory: %s", e)
                     for it in r["items"]:
                         _forget_note(it["src"])
                         d = os.path.dirname(it["src"])

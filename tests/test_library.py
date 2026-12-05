@@ -3,7 +3,7 @@ import json
 import os
 import time
 
-from app import activity, config, library, naming, processor
+from app import config, library, memory, naming, processor
 from tests.test_flow import FakeQB, NoSubs, NoTMDb, REV, cfg_for, env, mk, movie_torrent, MB  # noqa: F401
 
 
@@ -44,7 +44,8 @@ def test_ask_me_first_waits_in_unsorted_and_organize_moves(tmp_path):
     _wait_job()
     assert library.JOB["failed"] == [] and library.JOB["moved"] == 1
     assert movie.exists()
-    assert qb.deleted == [] or True                   # the fake qBit isn't the one approve_review talks to
+    mem = json.load(open(memory.path()))
+    assert mem["organized"][-1]["original"].startswith("Inception") and mem["organized"][-1]["type"] == "movie"
 
 
 def test_nsfw_labelled_movies_goes_to_extras(tmp_path):
@@ -71,7 +72,7 @@ def test_set_type_nsfw_is_learned_for_the_studio(tmp_path):
     library.replan(r["id"], {"kind": "xxx"}, cfg)
     r = library.unsorted_view(cfg)["items"][0]
     assert r["kind"] == "xxx" and r["items"][0]["dst_rel"].startswith("Extras/")
-    assert activity.learned_get("studio:acmeclips")["kind"] == "xxx"
+    assert memory.rule("studio:acmeclips")["kind"] == "xxx"
     # the next release from that studio goes to Extras by itself
     items, kind = processor.plan_any("Acmeclips.Other.Scene", [{"name": "a.mp4", "size": 200 * MB}], "movies", cfg, NoTMDb())
     assert kind == "xxx"

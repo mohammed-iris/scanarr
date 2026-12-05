@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
-from . import activity, addtorrent, auth, backups, config, folderguard, folders, indexers, library, qbitsearch, youtube, naming, processor, proxy, watch
+from . import activity, addtorrent, auth, backups, config, folderguard, folders, indexers, library, memory, qbitsearch, youtube, naming, processor, proxy, watch
 from .qbit import QBit, QBitError
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -928,15 +928,18 @@ def library_fs(action: str, payload: dict = Body(...)):
     return {"ok": True, "result": r}
 
 
-@app.get("/api/learned")
-def learned_list():
-    return activity.learned_all()
+@app.get("/api/memory")
+def memory_info():
+    """Where Scanarr's memory file is and how big (Settings > System)."""
+    return memory.info()
 
 
-@app.delete("/api/learned/{lid}")
-def learned_remove(lid: int):
-    activity.learned_delete(lid)
-    return {"ok": True}
+@app.get("/api/memory/download")
+def memory_download():
+    p = memory.path()
+    if not os.path.exists(p):
+        raise HTTPException(404, "Nothing learned yet.")
+    return FileResponse(p, media_type="application/json", filename=memory.FILE_NAME)
 
 
 @app.get("/api/renames")
