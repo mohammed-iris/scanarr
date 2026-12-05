@@ -68,6 +68,9 @@ Windows, macOS and network folders don't report new files. Select **Scan Unsorte
 
 ## Library
 
+**A film was matched wrongly, or not at all**
+Add a TMDb key (Settings → Library) for the best results. In Unsorted, correct the title or use **Wrong match?**; Scanarr applies your correction to similar names later. Sources can be turned on or off in Settings → Library → *Name lookup*.
+
 **Movie in the wrong language folder**
 Folders use the original language from TMDb. Change the language in Library → Unsorted before organizing, or use **Move to** in Library → Collection.
 

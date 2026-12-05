@@ -32,7 +32,7 @@ _wake = asyncio.Event()
 SECRET_MASK = "••••••••"
 SECRETS = [("qbit", "password"), ("qbit", "api_key"), ("prowlarr", "api_key"),
            ("opensubtitles", "api_key"), ("opensubtitles", "password"), (None, "tmdb_api_key"),
-           ("auth", "password")]
+           ("lookup", "omdb_key"), ("auth", "password")]
 _status = {"last_run": None, "last_error": None}
 _manual = {"flag": False}
 _loop = {"loop": None}

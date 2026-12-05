@@ -14,7 +14,7 @@ import shutil
 import threading
 import time
 
-from . import activity, config, folderguard, folders, fswatch, memory, naming
+from . import activity, config, folderguard, folders, fswatch, matcher, memory, naming
 from .qbit import QBit
 from .subtitles import OpenSubtitles, os_hash
 
@@ -127,7 +127,33 @@ def _lang_of(match, note, label):
     return naming.language_from_release(label)
 
 
-def plan_videos(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True):
+def _lookup(kind, name, cfg, tmdb, title=None, year=None, lang=None):
+    """Ask the databases (TMDb, Wikidata, TVmaze, OMDb) which film or show this is. None when unsure."""
+    try:
+        return matcher.identify(kind, name, matcher.sources(cfg, tmdb), title=title, year=year, lang=lang)
+    except Exception as e:
+        log.warning("lookup failed: %s", e)
+        return None
+
+
+def _by_hash(base, f, cfg):
+    """The exact film for this file from its OpenSubtitles hash (reads 128 KB). None without a key or a match."""
+    osk = (cfg.get("opensubtitles") or {}).get("api_key")
+    if not (base and osk and cfg.get("lookup", {}).get("hash", True)):
+        return None
+    try:
+        h = os_hash(os.path.join(base, *f["name"].split("/")))
+        o = OpenSubtitles(osk)
+        try:
+            return o.identify(h)
+        finally:
+            o.close()
+    except Exception as e:
+        log.info("hash lookup failed: %s", e)
+        return None
+
+
+def plan_videos(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True, base=None, lang_hint=None):
     """rel_files: [{"name": relative path, "size": bytes}]. Returns list of plan items or raises NeedsReview
     (with the best-guess items attached so the user only has to correct them).
     note: what the source already knows (title, year, language, tmdb_id, source - e.g. a YouTube download or
@@ -152,21 +178,30 @@ def plan_videos(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True
             title = note.get("title") or info.get("title") or finfo.get("title")
             year = note.get("year") or info.get("year") or finfo.get("year")
             trusted = bool(note.get("title") and note.get("year"))   # you (or your CSV) said what it is
-            match = None
-            if title and tmdb.key:
+            match = _by_hash(base, f, cfg) if not trusted else None
+            if match and match.get("kind") == "movie":
+                title, year, trusted = match["title"], match.get("year") or year, True   # the file itself told us
+                match = {**match, "id": match.get("tmdb_id")}
+                more = _lookup("movie", label, cfg, tmdb, title, year, lang_hint)        # poster, language, plot
+                if more and more.get("year") == year:
+                    match = {**more, **{k: v for k, v in match.items() if v}}
+            elif title and trusted and tmdb.key:
                 try:
                     match = tmdb.movie(title, year)
                 except Exception as e:
                     log.warning("TMDb lookup failed: %s", e)
                     match = "error"
+            elif title or label:
+                match = _lookup("movie", label + " " + os.path.basename(f["name"]), cfg, tmdb, title, year,
+                                lang_hint or naming.language_from_release(label))
             if isinstance(match, dict) and trusted and match.get("year") and year and abs(int(match["year"]) - int(year)) > 1:
                 match = None                                    # TMDb found another film: keep what the note says
             if isinstance(match, dict) and not trusted:
-                title, year = match["title"], match["year"]
+                title, year = match["title"], match.get("year") or year
             if not title:
                 problems.append("couldn't read a title")
             elif tmdb.key and match is None and not trusted:
-                problems.append(f"no TMDb match for '{title}'")
+                problems.append(f"no match for '{title}'")
             elif not year:
                 problems.append(f"no year for '{title}'")
             lang = _lang_of(match, note, label)
@@ -189,12 +224,20 @@ def plan_videos(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True
             season = finfo.get("season") or tinfo.get("season") or 1
             eps = finfo.get("episodes") or (tinfo.get("episodes") if len(videos) == 1 else [])
             match = None
-            if show and tmdb.key:
+            if note.get("title") and tmdb.key:
                 try:
                     match = tmdb.show(show, finfo.get("year") or tinfo.get("year"))
                 except Exception as e:
                     log.warning("TMDb lookup failed: %s", e)
                     match = "error"
+            elif show:
+                match = _lookup("tv", label + " " + os.path.basename(f["name"]), cfg, tmdb, show,
+                                finfo.get("year") or tinfo.get("year"), lang_hint or naming.language_from_release(label))
+                if match and not match.get("id") and tmdb.key:          # episode titles need the TMDb id
+                    try:
+                        match = tmdb.show(match["title"], match.get("year")) or match
+                    except Exception as e:
+                        log.warning("TMDb lookup failed: %s", e)
             titles = {}
             if match and match != "error":
                 show = match["title"]
@@ -208,7 +251,7 @@ def plan_videos(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True
             elif not eps:
                 problems.append(f"no episode number in {os.path.basename(f['name'])}")
             elif tmdb.key and match is None:
-                problems.append(f"no TMDb match for '{show}'")
+                problems.append(f"no match for '{show}'")
             tvroot = config.kind_dir(cfg, "tv")
             lang = _lang_of(match, note, label)
             have = activity.library_show_dir(tvroot, naming.clean(show)) if show and keep_show_dir else None
@@ -265,7 +308,7 @@ def plan_other(label, rel_files, cfg):
             for f in rel_files if is_video(f["name"], f.get("size"))]
 
 
-def plan_any(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True):
+def plan_any(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True, base=None, lang_hint=None):
     """The plan for one download, whatever its type. NSFW names go to Extras even when the indexer said Movies."""
     user_set = bool((note or {}).get("kind"))
     if not user_set:
@@ -275,7 +318,7 @@ def plan_any(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True):
         elif kind in ("movies", "tv") and naming.looks_nsfw(label):
             kind = "xxx"
         if kind in ("movies", "tv") and not (note or {}).get("title"):
-            m = memory.rule(naming.title_key(label))         # you picked the right match before
+            m = memory.rule(naming.title_key(label)) or memory.similar(naming.title_key(label))   # you picked it before
             if m and m.get("title"):
                 note = {**(note or {}), **{k: m[k] for k in ("title", "year", "language", "tmdb_id") if m.get(k)}}
                 kind = m.get("kind") or kind
@@ -283,7 +326,8 @@ def plan_any(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True):
         return plan_extras(label, rel_files, cfg), "xxx"
     if kind == "other":
         return plan_other(label, rel_files, cfg), "other"
-    return plan_videos(label, rel_files, kind, cfg, tmdb, note=note, keep_show_dir=keep_show_dir), kind
+    return plan_videos(label, rel_files, kind, cfg, tmdb, note=note, keep_show_dir=keep_show_dir, base=base,
+                       lang_hint=lang_hint), kind
 
 
 SUB_PART = ".scanarr-sub"
@@ -796,7 +840,7 @@ def completed_pass(qb, osub, tmdb, cfg, rev, torrents=None, removed=()):
         _backoff.pop(t["hash"], None)
         try:
             if kind in config.VIDEO_KINDS:
-                items, kind = plan_any(t["name"], files, kind, cfg, tmdb)
+                items, kind = plan_any(t["name"], files, kind, cfg, tmdb, base=base)
                 for it in items:
                     it["src"] = _abs(base, it["src_rel"])
                 if cfg.get("approve_moves", True):
@@ -987,7 +1031,8 @@ def unsorted_pass(osub, tmdb, cfg):
             ("tv" if re.search(r"S\d{1,2}E\d{1,3}|\d{1,2}x\d{2}", n, re.I) else "movies")
         rel = os.path.relpath(p, root).replace(os.sep, "/")
         try:
-            items, kind = plan_any(os.path.splitext(n)[0], [{"name": rel, "size": size}], kind, cfg, tmdb, note=note)
+            items, kind = plan_any(os.path.splitext(n)[0], [{"name": rel, "size": size}], kind, cfg, tmdb, note=note,
+                                   base=root)
             for it in items:
                 it["src"] = p
                 if note.get("returned"):

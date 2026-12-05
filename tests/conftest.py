@@ -17,3 +17,13 @@ def _automatic_moves(monkeypatch):
     from app import config
     monkeypatch.setitem(config.DEFAULTS, "approve_moves", False)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _no_network_lookups(monkeypatch):
+    """Wikidata, TVmaze and OMDb are real web services: tests use fakes instead."""
+    from app import matcher
+    matcher._CACHE.clear()
+    for cls in (matcher.WikidataSource, matcher.TVmazeSource, matcher.OMDbSource):
+        monkeypatch.setattr(cls, "_search", lambda self, *a, **k: [])
+    yield

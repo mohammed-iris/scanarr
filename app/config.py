@@ -57,6 +57,7 @@ DEFAULTS = {
     "extras_studio_folders": True,  # Extras/<Studio>/Studio - Title (2023) when the name has a studio     # Extras (adult) and Other get readable names (no format tags); other types keep the release name
     "tmdb_api_key": "",
     "opensubtitles": {"api_key": "", "username": "", "password": ""},
+    "lookup": {"wikidata": True, "tvmaze": True, "omdb_key": "", "hash": True},   # where names are looked up
     "subtitle_languages": ["en"],
     # Search result preferences: used for junk flags and the "Best pick" badge
     "prefs": {"quality": "1080p", "max_gb_movie": 4, "max_gb_episode": 1.5,

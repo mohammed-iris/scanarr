@@ -64,6 +64,29 @@ def rule(key):
         return (_load().get("rules") or {}).get(key)
 
 
+def similar(key, threshold=0.8):
+    """A remembered title close to this one ('title:godfather malayalam' ~ 'title:godfather'): the rule, or None.
+    Word overlap, and the first word must match, so short common words don't pair up unrelated films."""
+    if not key or not key.startswith("title:"):
+        return None
+    words = key[6:].split()
+    if not words:
+        return None
+    best, best_s = None, 0.0
+    with _lock:
+        rules = dict(_load().get("rules") or {})
+    for k, v in rules.items():
+        if not k.startswith("title:") or not v.get("title"):
+            continue
+        other = k[6:].split()
+        if not other or other[0] != words[0]:
+            continue
+        s = len(set(words) & set(other)) / len(set(words) | set(other))
+        if s >= threshold and s > best_s:
+            best, best_s = v, s
+    return best
+
+
 def learn(key, **fields):
     """Remember one rule. Fields: kind, title, year, language, tmdb_id."""
     if not key:

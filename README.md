@@ -12,7 +12,8 @@ Search, download and organize torrents and YouTube videos from one app. Scanarr 
 
 - **One search** across Prowlarr indexers, qBittorrent search plugins and YouTube.
 - **Review before filing.** Finished downloads wait in Library → Unsorted with the proposed name, folder and subtitles. Edit anything, then Organize.
-- **Clean library.** TMDb titles, episode names, language folders, subtitles and `.nfo` files.
+- **Accurate matching.** Identifies films by file hash and by searching TMDb, Wikidata, TVmaze and OMDb.
+- **Clean library.** Proper titles, episode names, language folders, subtitles and `.nfo` files.
 - **NSFW separation.** Adult releases go to `Extras/`, even when an indexer labels them as movies.
 - **Library tools.** Rename, move, change type, send back to Unsorted, recycle. Every rename can be undone.
 - **Safe downloads.** Blocks fake releases, checks free space, flags dead torrents. No seeding.

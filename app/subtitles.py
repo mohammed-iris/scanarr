@@ -103,6 +103,25 @@ class OpenSubtitles:
         data = [s for s in data if s.get("attributes", {}).get("files")]
         return sorted(data, key=score, reverse=True)
 
+    def identify(self, moviehash):
+        """The exact film or episode for this file, from its hash: {title, year, tmdb_id, imdb, kind, season,
+        episode} or None. Only results where OpenSubtitles confirms the hash count."""
+        if not (self.key and moviehash):
+            return None
+        r = self.c.get(f"{self.base}/subtitles", params=sorted({"moviehash": moviehash, "moviehash_match": "only"}.items()))
+        r.raise_for_status()
+        for s in r.json().get("data") or []:
+            a = s.get("attributes") or {}
+            fd = a.get("feature_details") or {}
+            if not a.get("moviehash_match") or not fd.get("title"):
+                continue
+            ep = fd.get("feature_type") == "Episode"
+            return {"title": fd.get("parent_title") if ep and fd.get("parent_title") else fd.get("title"),
+                    "year": fd.get("year"), "tmdb_id": fd.get("parent_tmdb_id") if ep else fd.get("tmdb_id"),
+                    "imdb": fd.get("imdb_id"), "kind": "tv" if ep else "movie",
+                    "season": fd.get("season_number"), "episode": fd.get("episode_number")}
+        return None
+
     def download(self, file_id):
         if self.token is None and self.user:
             self.login()

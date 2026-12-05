@@ -468,7 +468,7 @@ _COMMON_FIRST = {"the", "and", "for", "les", "los", "las", "der", "die", "das", 
 def title_key(name):
     """'title:kumbalangi nights' - the title as read from a release name (for remembered matches)."""
     try:
-        t = guessit(str(name or "")).get("title") or ""
+        t = guessit(web_title(str(name or ""))).get("title") or ""
     except Exception:
         t = ""
     t = re.sub(r"[^a-z0-9 ]", "", fix_mojibake(str(t)).lower()).strip()
