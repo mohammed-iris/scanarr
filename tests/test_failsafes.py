@@ -146,3 +146,17 @@ def test_healthy_files_untouched():
     assert backups.startup_check() == []
     sqlite3.connect(backups.db_path()).close()
     assert json.load(open(config.SETTINGS_FILE))
+
+
+def test_stale_shm_is_cleared_at_start(tmp_path, monkeypatch):
+    """A damaged scanarr.db-shm crashes SQLite with a bus error (exit 135); it's removed before the first open."""
+    from app import backups, config
+    monkeypatch.setattr(config, "CONFIG_DIR", str(tmp_path))
+    monkeypatch.setattr(config, "SETTINGS_FILE", str(tmp_path / "settings.json"))
+    import sqlite3
+    c = sqlite3.connect(tmp_path / "scanarr.db")
+    c.execute("PRAGMA journal_mode=WAL"); c.execute("CREATE TABLE t(x)"); c.execute("INSERT INTO t VALUES(1)"); c.commit(); c.close()
+    (tmp_path / "scanarr.db-shm").write_bytes(b"\x00" * 7)      # truncated / garbage
+    backups.startup_check()
+    assert not (tmp_path / "scanarr.db-shm").exists()
+    assert sqlite3.connect(tmp_path / "scanarr.db").execute("SELECT x FROM t").fetchone()[0] == 1

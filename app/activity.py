@@ -467,3 +467,14 @@ def yt_reset_stuck():
     """After a restart nothing is downloading any more: put those back in the queue."""
     _q("UPDATE yt_jobs SET status='queued', progress=0, speed=NULL, eta=NULL WHERE status='downloading'")
 
+
+
+def close_all():
+    """On shutdown: fold the -wal file back into the database and close, so a restart starts clean."""
+    c = getattr(_local, "conns", {}).get(os.path.join(config.CONFIG_DIR, "scanarr.db"))
+    try:
+        c = c or sqlite3.connect(os.path.join(config.CONFIG_DIR, "scanarr.db"), timeout=5)
+        c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        c.close()
+    except Exception:
+        pass

@@ -5,6 +5,11 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-05
+
+### Fixed
+- **Scanarr wouldn't start after updating** (it restarted over and over, exit code 135). A leftover database helper file (`scanarr.db-shm`), damaged when the container was stopped, made it crash as soon as it opened its history. That file is now cleared at every start (SQLite rebuilds it), and Scanarr tidies the database when it shuts down. Nothing is lost.
+
 ## [1.7.0] - 2026-12-05
 
 The app is now in blocks: **Search**, **Downloads**, **Library**, then **Logs** and **Settings**. Nothing moves into your Collection until you say so.

@@ -136,6 +136,19 @@ def _set_aside(path):
             os.replace(path + suffix, f"{path}.damaged-{stamp}{suffix}")
 
 
+def clear_shm(d):
+    """Delete the database's shared-memory file (scanarr.db-shm) before anything opens the database.
+    It's only an index into the -wal file and SQLite rebuilds it. A stale or damaged one (e.g. the container
+    was stopped mid-write on a Windows folder mounted into Docker) makes the process die with a bus error
+    (exit 135) the moment the database is opened. At start nothing else has it open, so this is safe."""
+    shm = d + "-shm"
+    try:
+        if os.path.exists(shm):
+            os.remove(shm)
+    except OSError as e:
+        log.warning("couldn't remove %s: %s", shm, e)
+
+
 def startup_check():
     """Run before anything opens the settings or the database. A file damaged by a power cut is set
     aside and the newest automatic backup is put back; with no backup, Scanarr starts fresh."""
@@ -156,6 +169,7 @@ def startup_check():
                 msgs.append("Settings were damaged and no backup was found: Scanarr started with default settings. "
                             "Restore a backup in Settings -> Backup if you have one.")
     d = db_path()
+    clear_shm(d)
     if os.path.exists(d) and not _db_ok(d):
         _set_aside(d)
         b, data = _latest_with("scanarr.db")

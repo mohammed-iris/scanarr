@@ -86,6 +86,7 @@ async def lifespan(_app):
     task.cancel()
     sync.cancel()
     tests.cancel()
+    await asyncio.to_thread(activity.close_all)     # leave the database tidy for the next start
 
 
 async def _sync_updater():
