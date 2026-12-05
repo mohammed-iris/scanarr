@@ -5,6 +5,13 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+### Changed
+- Shorter, clearer text throughout the app, setup wizard and sign-in page.
+- README, INSTALL and Troubleshooting rewritten for quicker scanning.
+
+### Added
+- [Design principles](docs/DESIGN-PRINCIPLES.md) with a copy checklist.
+
 ## [1.7.3] - 2026-12-05
 
 ### Subtitles before you organize

@@ -30,9 +30,10 @@ python -m pytest -q
 Both run automatically on every pull request too.
 
 - **Add a test** for a fix or a new feature (`tests/`); tests use fake qBittorrent / Prowlarr / Docker responses, so they run in seconds without any of them installed.
-- **Keep the HDD asleep.** Nothing should read Collection unless a download just finished, the user asked for it, or it's housekeeping time. See *Keeping the HDD asleep* in the README.
+- **Follow the [design principles](docs/DESIGN-PRINCIPLES.md)**, including the copy checklist.
+- **Keep the HDD asleep.** Nothing should read Collection unless a download just finished, the user asked for it, or it's housekeeping time.
 - **Think of every device.** Paths can be Windows (`C:\...`), Mac (`/Users/...`) or NAS / Linux (`/volume1/...`).
-- **Keep the interface quiet.** Short labels, explanations behind the ⓘ, works on a phone.
+- **Keep the interface quiet.** Short labels, minimal helper text, works on a phone.
 - **Note user-facing changes** in `CHANGELOG.md` under *Unreleased*.
 
 ## Project layout
@@ -56,6 +57,16 @@ docs/             extra documentation
 2. Create a release on GitHub with the tag `v<version>` (for example `v1.3.2`) on `main`.
 
 The release workflow checks that the tag matches `app/version.py`, runs the tests, publishes the Docker image (`ghcr.io/mohammed-iris/scanarr:<version>` and `:latest`) and attaches the Android app to the release.
+
+### Android signing key
+
+Create the key once so app updates install over the previous version:
+
+```bash
+keytool -genkeypair -keystore scanarr.jks -alias scanarr -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Add these repository secrets (Settings → Secrets and variables → Actions): `ANDROID_KEYSTORE_B64` (`base64 -w0 scanarr.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`scanarr`) and `ANDROID_KEY_PASSWORD`. Keep `scanarr.jks` safe. Without the secrets, the APK is signed with a temporary key.
 
 ## License
 
