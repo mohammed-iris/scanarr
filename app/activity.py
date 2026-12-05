@@ -31,6 +31,8 @@ CREATE INDEX IF NOT EXISTS activity_ts ON activity(ts);
 CREATE INDEX IF NOT EXISTS renames_ts ON renames(ts);
 CREATE INDEX IF NOT EXISTS subs_video ON subs_pending(video, lang);
 CREATE INDEX IF NOT EXISTS yt_status ON yt_jobs(status, next_try);
+CREATE TABLE IF NOT EXISTS learned (id INTEGER PRIMARY KEY, key TEXT UNIQUE, kind TEXT, title TEXT, year INTEGER,
+    language TEXT, tmdb_id INTEGER, source TEXT, ts REAL);
 """
 
 
@@ -184,6 +186,13 @@ def add_review(label, h, kind, reason, items):
         return existing["id"]
     return _q("INSERT INTO reviews(ts, label, hash, kind, reason, items) VALUES(?,?,?,?,?,?)",
               (time.time(), label, h, kind, reason, json.dumps(items)))
+
+
+def update_review(rid, kind, reason, items, label=None):
+    if label is None:
+        _q("UPDATE reviews SET kind=?, reason=?, items=? WHERE id=?", (kind, reason, json.dumps(items), rid))
+    else:
+        _q("UPDATE reviews SET kind=?, reason=?, items=?, label=? WHERE id=?", (kind, reason, json.dumps(items), label, rid))
 
 
 def reviews(status="pending"):
@@ -459,3 +468,26 @@ def yt_active_ids():
 def yt_reset_stuck():
     """After a restart nothing is downloading any more: put those back in the queue."""
     _q("UPDATE yt_jobs SET status='queued', progress=0, speed=NULL, eta=NULL WHERE status='downloading'")
+
+
+# ---------------------------------------------------------------- learned names (your corrections, reused)
+def learn(key, kind=None, title=None, year=None, language=None, tmdb_id=None, source="you"):
+    """key: 'studio:<first word>' or 'title:<name as read from releases>'."""
+    if not key:
+        return
+    _q("INSERT INTO learned(key, kind, title, year, language, tmdb_id, source, ts) VALUES(?,?,?,?,?,?,?,?) "
+       "ON CONFLICT(key) DO UPDATE SET kind=excluded.kind, title=excluded.title, year=excluded.year, "
+       "language=excluded.language, tmdb_id=excluded.tmdb_id, source=excluded.source, ts=excluded.ts",
+       (key, kind, title, year, language, tmdb_id, source, time.time()))
+
+
+def learned_all():
+    return _q("SELECT * FROM learned ORDER BY key")
+
+
+def learned_get(key):
+    return _q("SELECT * FROM learned WHERE key=?", (key,), one=True) if key else None
+
+
+def learned_delete(lid):
+    _q("DELETE FROM learned WHERE id=?", (lid,))

@@ -104,7 +104,21 @@ class TMDb:
         y = (m.get("release_date") or "")[:4]
         return {"title": m.get("title") or title, "year": int(y) if y.isdigit() else year, "id": m.get("id"),
                 "language": m.get("original_language"), "original_title": m.get("original_title"),
-                "plot": m.get("overview") or ""}
+                "plot": m.get("overview") or "", "poster": "https://image.tmdb.org/t/p/w185" + m["poster_path"] if m.get("poster_path") else None}
+
+    def candidates(self, kind, title, year=None):
+        """Up to 6 TMDb results for 'Wrong match? Pick another'."""
+        if not self.key or not title:
+            return []
+        path, ykey, tkey, dkey = (("search/tv", "first_air_date_year", "name", "first_air_date") if kind == "tv"
+                                  else ("search/movie", "year", "title", "release_date"))
+        res = self._get(path, {"query": title, **({ykey: year} if year else {})}) or self._get(path, {"query": title})
+        out = []
+        for m in res[:6]:
+            y = (m.get(dkey) or "")[:4]
+            out.append({"title": m.get(tkey) or title, "year": int(y) if y.isdigit() else None, "id": m.get("id"),
+                        "language": m.get("original_language"), "poster": "https://image.tmdb.org/t/p/w185" + m["poster_path"] if m.get("poster_path") else None})
+        return out
 
     def show(self, title, year):
         if not self.key or not title:
@@ -120,9 +134,10 @@ class TMDb:
             return None
         r = res[0]
         y = (r.get("first_air_date") or "")[:4]
+        m = r
         return {"title": r.get("name") or title, "id": r.get("id"), "language": r.get("original_language"),
                 "original_title": r.get("original_name"), "plot": r.get("overview") or "",
-                "year": int(y) if y.isdigit() else None}
+                "year": int(y) if y.isdigit() else None, "poster": "https://image.tmdb.org/t/p/w185" + m["poster_path"] if m.get("poster_path") else None}
 
     def episode_titles(self, show_id, season):
         """{episode number: title} for one season. Placeholder titles like "Episode 5" are left out."""
@@ -364,3 +379,63 @@ def is_scanarr_nfo(path):
             return NFO_MARK in f.read(400)
     except OSError:
         return False
+
+
+# ---------------------------------------------------------------- NSFW (adult) detection
+# Indexers often file adult releases under "Movies". These signs move them to Extras whatever the category,
+# so they can never end up in Movies or TV (where Jellyfin would show them).
+NSFW_STUDIOS = {
+    "mylf", "mylflabs", "brazzers", "bangbros", "realitykings", "naughtyamerica", "blacked", "blackedraw", "tushy",
+    "tushyraw", "evilangel", "julesjordan", "teamskeet", "familystrokes",
+    "sislovesme", "dadcrush", "pervmom", "momswap", "shoplyfter", "teenpies", "exxxtrasmall", "nubiles", "nubilesporn",
+    "momsteachsex", "stepsiblingscaught", "pornpros", "puremature", "castingcouchx", "fakehub",
+    "faketaxi", "fakeagent", "publicagent", "digitalplayground", "twistys", "mofos", "letsdoeit",
+    "21sextury", "21naturals", "ddfnetwork", "playboyplus", "metart", "x-art", "xart",
+    "sexart", "joymii", "nfbusty", "newsensations", "manyvids", "onlyfans", "fansly", "clips4sale",
+    "pornhub", "xvideos", "spankbang", "adulttime", "girlsway", "puretaboo", "bellesa", "povd",
+    "tiny4k", "castingcouch-x", "dorcel", "marcdorcel", "analvids", "legalporno",
+    "tonightsgirlfriend", "mommysgirl", "girlsdoporn", "wankzvr", "vrbangers", "badoinkvr", "naughtyamericavr",
+}
+_NSFW_WORDS = re.compile(r"(?:^|[ ._\-\[\(])(?:xxx|porn|onlyfans|fansly|manyvids|siterip|clips4sale)(?:$|[ ._\-\]\)])", re.I)
+_SCENE_DATE = re.compile(r"^\[?([A-Za-z][A-Za-z0-9\-]{2,30})\]?[ ._-]+(\d{2})[ ._-](\d{2})[ ._-](\d{2})[ ._-]+[A-Za-z]")
+
+
+def looks_nsfw(name):
+    """True when a release name looks adult: an 'XXX' (or similar) tag, a known adult studio first, or the
+    adult scene pattern 'Studio.24.11.30.Performer.Name' (two-digit year; TV daily shows use four)."""
+    s = fix_mojibake(str(name or ""))
+    base = os.path.basename(s.replace("\\", "/").rstrip("/")) or s
+    if _NSFW_WORDS.search(base):
+        return True
+    first = re.split(r"[ ._\-\[\]\(\)]+", base.strip(" ._-[("))[0].lower() if base.strip() else ""
+    if (first in NSFW_STUDIOS or first.replace("-", "") in NSFW_STUDIOS) and not re.search(r"S\d{1,2}E\d{1,3}", base, re.I):
+        return True             # a studio name first - unless it reads like a TV episode
+    m = _SCENE_DATE.match(base)
+    return bool(m and 1 <= int(m.group(3)) <= 12 and 1 <= int(m.group(4)) <= 31)
+
+
+def studio_key(name):
+    """'studio:mylflabs' - the first word of a release name, how 'Learned names' recognises a studio."""
+    base = os.path.basename(str(name or "").replace("\\", "/").rstrip("/"))
+    m = re.match(r"^\s*\[([^\]]+)\]", base)
+    first = m.group(1) if m else (re.split(r"[ ._\-\[\]\(\)]+", base.strip(" ._-[("))[0] if base.strip() else "")
+    first = re.sub(r"[^a-z0-9]", "", first.lower())
+    if len(first) < 3 or first.isdigit() or first in _COMMON_FIRST:
+        return None
+    return f"studio:{first}"
+
+
+_COMMON_FIRST = {"the", "and", "for", "les", "los", "las", "der", "die", "das", "une", "una", "new", "old", "big", "all",
+                 "how", "why", "who", "what", "when", "where", "this", "that", "one", "two", "my", "our", "your", "best",
+                 "top", "full", "movie", "film", "season", "complete", "official"}
+
+
+def title_key(name):
+    """'title:kumbalangi nights' - the title as read from a release name (for remembered matches)."""
+    try:
+        t = guessit(str(name or "")).get("title") or ""
+    except Exception:
+        t = ""
+    t = re.sub(r"[^a-z0-9 ]", "", fix_mojibake(str(t)).lower()).strip()
+    t = re.sub(r"\s+", " ", t)
+    return f"title:{t}" if t else None

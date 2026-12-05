@@ -73,6 +73,7 @@ DEFAULTS = {
     "subtitle_retry_days": 7,
     "log_keep_days": 365,      # Log entries older than this are deleted (min 30; 0 = keep forever)
     "renames_keep_days": 0,    # Renamed history (what Undo uses); 0 = keep forever
+    "approve_moves": True,     # "Ask me first": every planned move waits in Library > Unsorted until you press Organize
     "auto_remove": True,       # remove finished torrents from qBit (no seeding)
     "min_free_gb": 2,          # refuse downloads that would leave less than this free
     "backup_keep": 7,          # automatic daily backups of settings + history kept in Config/backups (0 = off)
