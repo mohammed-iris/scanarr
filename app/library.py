@@ -148,6 +148,24 @@ def replan(rid, changes, cfg):
     return activity.get_review(rid)
 
 
+def refresh_stale(cfg):
+    """Items planned before a parser improvement still carry video-site junk in their title
+    ('Untitled List ... Full Movie'). Plan those again; anything you named or edited is left alone."""
+    n = 0
+    for r in activity.reviews():
+        if r.get("status") != "pending" or not r.get("reason") or r.get("kind") not in ("movies", "tv"):
+            continue
+        title = ((r["items"] or [{}])[0].get("info") or {}).get("title") or ""
+        if naming.web_title(r["label"]) == r["label"] or not naming._WEB_HINT.search(title):
+            continue
+        try:
+            replan(r["id"], {"remember": False}, cfg)
+            n += 1
+        except Exception as e:
+            log.warning("re-plan %s: %s", r["label"], e)
+    return n
+
+
 def set_names(rid, names, cfg):
     """You typed a different file name or folder: names = [path relative to the Collection] per item."""
     r = activity.get_review(rid)
@@ -196,6 +214,12 @@ def _forget_note(src):
                 pass
 
 
+def ready(r):
+    """A missing year doesn't block: Title/Title.mkv is a valid name. Anything else needs a fix first."""
+    why = r.get("reason") or ""
+    return not why or why.startswith("no year")
+
+
 def organize(ids, fixes, cfg):
     """Move the ticked Unsorted items (review ids) and Check Collection fixes (indexes) into the Collection."""
     folders.attach(cfg)                  # before the thread starts: a folder problem is reported, not swallowed
@@ -212,7 +236,7 @@ def organize(ids, fixes, cfg):
                 try:
                     if not r or r["status"] != "pending":
                         raise ValueError("already handled")
-                    if r.get("reason"):
+                    if not ready(r):
                         raise ValueError(r["reason"])
                     targets = [_rel(it["dst"], config.completed_dir(cfg)) for it in r["items"]]
                     with processor.WORK_LOCK:

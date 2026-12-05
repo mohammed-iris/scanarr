@@ -183,6 +183,8 @@ body.noresults #sash,body.noresults #panel{display:none}
 .tb svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;opacity:.85}
 .tb:hover:not(:disabled){background:var(--hover2);color:var(--bright)}.tb:disabled{opacity:.4;cursor:default}
 .tb.dg{color:var(--bad)}.tb.dg:hover:not(:disabled){background:var(--badbg);color:var(--bad)}
+.selbar.idle{background:var(--l1b);border-color:rgba(255,255,255,.06);animation:none}
+.selbar.idle b{color:var(--dim);font-weight:500}
 .tb.txt{color:var(--dim)}.tb.txt:hover{background:rgba(255,255,255,.04)}
 .tgroup+.tgroup{margin-left:6px}
 select.tb{appearance:none;-webkit-appearance:none;padding:0 26px 0 32px;background:no-repeat 10px 50%/15px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d6d6dc' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M4 4h7l9 9-7 7-9-9z'/%3E%3Ccircle cx='8.5' cy='8.5' r='1.2'/%3E%3C/svg%3E"),no-repeat right 9px center/10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9aa6' stroke-width='3'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");box-shadow:none}
@@ -459,7 +461,7 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
           <button class="btn sec2 xs ib" id="frefresh" title="Refresh">⟳</button><span class="grow"></span>
           <input id="ffilter" placeholder="Filter this folder…" style="width:200px">
           <span class="tgroup"><button class="tb" id="fmkdir" title="New folder here"><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/><path d="M12 11v5M9.5 13.5h5"/></svg><span class="l">New folder</span></button></span></div>
-        <div class="selbar" id="fselbar" hidden><b id="fselcount"></b>
+        <div class="selbar" id="fselbar"><b id="fselcount"></b>
           <span class="tgroup"><button class="tb" data-fa="rename" title="Rename (subtitles and .nfo follow)"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span class="l">Rename</span></button><button class="tb" data-fa="move" title="Move to another folder"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/><path d="M12 14h6m-2-2 2 2-2 2"/></svg><span class="l">Move to</span></button><select id="ftype" class="tb" title="Set type and return to Unsorted"><option value="">Set type</option><option value="movies">Movie</option><option value="tv">TV</option><option value="xxx">NSFW</option><option value="other">Other</option></select><button class="tb" data-fa="sendback" title="Return to Unsorted"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span class="l">Send back</span></button></span>
           <span class="tgroup"><button class="tb dg" data-fa="recycle" title="Move to Collection/Recycle"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span class="l">Recycle</span></button></span>
           <span class="grow"></span><button class="tb txt" onclick="fselClear()">Clear <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -475,9 +477,10 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
         <div class="toolbar"><b id="ucount" style="font-size:14px;color:var(--bright)"></b>
           <span class="tgroup"><button class="tb" id="uscan" title="Scan the Unsorted folder for new files">⟳ Scan Unsorted</button>
 <button class="tb" id="ucheck" title="Find misplaced or badly named items in the Collection">⟳ Check Collection</button></span>
+          <span class="tgroup"><button class="tb" id="uselp" onclick="uSelPending()" title="Select all Pending items"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span class="l">Select all Pending</span></button></span>
           <span id="ucheckst" class="dim"></span><span class="grow"></span><input id="ufilter" placeholder="Filter…" style="width:200px"></div>
-        <div class="selbar" id="uselbar" hidden><b id="uselcount"></b>
-          <span class="tgroup"><select id="utype" class="tb" title="Set type for the ticked items"><option value="">Set type</option><option value="movies">Movie</option><option value="tv">TV</option><option value="xxx">NSFW</option><option value="other">Other</option></select><button class="tb" onclick="uSelPending()" title="Select all Pending items"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span class="l">Select all Pending</span></button></span>
+        <div class="selbar" id="uselbar"><b id="uselcount"></b>
+          <span class="tgroup"><select id="utype" class="tb" title="Set type for the ticked items"><option value="">Set type</option><option value="movies">Movie</option><option value="tv">TV</option><option value="xxx">NSFW</option><option value="other">Other</option></select></span>
           <span class="grow"></span><button class="tb txt" onclick="uselClear()">Clear <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
           <span id="uneed" class="dim" hidden style="font-size:12px">Complete the highlighted fields</span><button class="btn" id="ugo">Organize</button></div>
         <div class="ubody"><div class="ulist" id="ulist" tabindex="0"></div><aside class="upane" id="upane"></aside></div>
@@ -1152,7 +1155,7 @@ function mkeys(st,keys,e,redraw){if(!keys.length)return false;
 
 /* ---------- Library > Collection: actions ---------- */
 const FST={sel:new Set(),anchor:null,cur:null};let FSEL=FST.sel,FCUR=null;
-function fselDraw(){FSEL=FST.sel;const n=FST.sel.size;$('#fselbar').hidden=!n;$('#fselcount').textContent=`${n} selected`;
+function fselDraw(){FSEL=FST.sel;const n=FST.sel.size;$('#fselcount').textContent=n?`${n} selected`:'None selected';$$('#fselbar .tb').forEach(b=>b.disabled=!n);$('#fselbar').classList.toggle('idle',!n);
   const all=(FS.list||[]).length;$('#fall').className='cb'+(n&&n===all?' on':n?' mid':'');
   $('#fselbar [data-fa="rename"]').disabled=n!==1;$('#fback').disabled=!FS.path.length;$('#v-files').classList.toggle('atroot',!FS.path.length);$('#fmkdir').disabled=!FS.path.length}
 function fselClear(){FST.sel.clear();FCUR=null;renderFiles()}
@@ -1211,18 +1214,19 @@ function renderUnsorted(){const rows=uShown(),d=U.data;const keys=new Set(rows.m
       if(row.type==='item'){const r=row.r,it=r.items[0]||{},many=r.items.length>1,info=r.info||{};
         const name=info.title?`${esc(info.title)}${info.year?` (${info.year})`:''}`:esc(r.label);
         const sb=(it.subs||[]).length?` · subs ${it.subs.join(', ')}`:'';
-        const sub=r.reason?`<span class="w">${esc(uReason(r.reason))}</span>`:`<span class="b" title="${esc(r.label)}">${esc(KLABEL[r.kind]||r.kind)}${many?` · ${r.items.length} files`:''}${esc(sb)} · ${esc(r.label)}${r.size?' · '+size(r.size):''}</span>`;
+        const sub=r.reason?`<span class="${uOk(r)?'b':'w'}">${esc(uReason(r.reason))}</span>`:`<span class="b" title="${esc(r.label)}">${esc(KLABEL[r.kind]||r.kind)}${many?` · ${r.items.length} files`:''}${esc(sb)} · ${esc(r.label)}${r.size?' · '+size(r.size):''}</span>`;
         const dst=many?it.dst_rel.split('/').slice(0,-1).join('/')+'/':it.dst_rel;
         return`<div class="${cls}" data-k="${row.key}"><span class="cb ${on?'on':''}" data-cb="1"></span>${poster(info,r.nsfw?'18+':'?')}<span class="two"><span class="a">${name}${r.nsfw?'<span class="nsfw">NSFW</span>':''}</span>${sub}</span><span class="upath" title="${esc(dst)}">${r.reason&&!dst?'<span class="dim">waiting for you</span>':uPath(dst)}</span><span class="ust ${r.status}">${r.status==='returned'?'Returned':'Pending'}</span></div>`}
       if(row.type==='fix'){const f=row.f;return`<div class="${cls}" data-k="${row.key}"><span class="cb ${on?'on':''}" data-cb="1"></span><span class="post">⟳</span><span class="two"><span class="a" title="${esc(f.from)}">${esc(f.from)}</span><span class="b">From Check Collection · ${esc(f.why)}</span></span><span class="upath" title="${esc(f.to)}">${uPath(f.to)}</span><span class="ust fix">Fix</span></div>`}
       const x=row.x;return`<div class="${cls}" data-k="${row.key}"><span></span><span class="post">…</span><span class="two"><span class="a">${esc(x.label)}</span><span class="b">${esc(x.why==='getting details'?'Getting details and subtitles':'Waiting for its turn')}${x.size?' · '+size(x.size):''}</span></span><span class="upath dim">…</span><span class="ust fetching">Fetching</span></div>`}).join('')
     ||`<div class="empty">${U.f==='all'?'Nothing waiting. Finished downloads and files you drop into the Unsorted folder show up here.':'Nothing here.'}</div>`);
-  const n=U.sel.size;$('#uselbar').hidden=!n;$('#uselcount').textContent=`${n} selected`;
-  const ready=[...U.sel].filter(k=>{const r=uRows().find(x=>x.key===k);return r&&(r.type==='fix'||(r.type==='item'&&!r.r.reason))}).length;
+  const n=U.sel.size;$('#uselcount').textContent=n?`${n} selected`:'None selected';$$('#uselbar .tb').forEach(b=>b.disabled=!n);$('#uselbar').classList.toggle('idle',!n);
+  const ready=[...U.sel].filter(k=>{const r=uRows().find(x=>x.key===k);return r&&(r.type==='fix'||(r.type==='item'&&uOk(r.r)))}).length;
   $('#ugo').textContent=U.job?.state==='running'?`Organizing ${U.job.done}/${U.job.total}…`:`Organize ${ready} →`;$('#ugo').disabled=!ready||U.job?.state==='running';
   $('#uneed').hidden=!!ready||!n;
+  if($('#uselp'))$('#uselp').disabled=!uRows().some(r=>r.type==='item'&&uOk(r.r));
   uPane()}
-function uReason(t){return/^no TMDb match/.test(t)?t.replace(/^no TMDb match for/,'No match for')+': check the title, or set type Other':/^no year/.test(t)?'No year yet: add the year':/^already exists/.test(t)?t.replace('already exists:','Already in the Collection:'):/^undone/.test(t)?'Sent back: change it and organize again':t.charAt(0).toUpperCase()+t.slice(1)}
+function uReason(t){return/^no TMDb match/.test(t)?t.replace(/^no TMDb match for/,'No match for')+': check the title, or set type Other':/^no year/.test(t)?'No year':/^already exists/.test(t)?t.replace('already exists:','Already in the Collection:'):/^undone/.test(t)?'Sent back: change it and organize again':t.charAt(0).toUpperCase()+t.slice(1)}
 function uItem(k){return uRows().find(r=>r.key===k)}
 function uPane(){const row=U.cur&&uItem(U.cur);const el=$('#upane');if(!row){el.innerHTML='';return}
   if(row.type==='wait'){el.innerHTML=`<div class="t">${esc(row.x.label)}</div><div class="s">Fetching details and subtitles…</div>`;return}
@@ -1231,18 +1235,18 @@ function uPane(){const row=U.cur&&uItem(U.cur);const el=$('#upane');if(!row){el.
   const files=r.items.map(x=>x.dst_rel);const dir=files[0]?files[0].split('/').slice(0,-1).join('/'):'';
   const langs=(S?.subtitle_languages||[]);
   el.innerHTML=`<div class="ph">${poster(info,r.nsfw?'18+':'?')}<div style="min-width:0"><div class="t">${esc(info.title||r.label)}${r.nsfw?'<span class="nsfw">NSFW</span>':''}</div><div class="s">${[info.year,info.language,info.tmdb_id?'TMDb '+info.tmdb_id:''].filter(Boolean).map(esc).join(' · ')}</div><div class="s" title="original name">${esc(r.label)}</div></div></div>
-    ${r.reason?`<div class="w" style="color:var(--warn);font-size:12.5px;margin:-4px 0 10px">${esc(uReason(r.reason))}</div>`:''}
+    ${r.reason?`<div class="w" style="color:var(${uOk(r)?'--dim':'--warn'});font-size:12.5px;margin:-4px 0 10px">${esc(uReason(r.reason))}</div>`:''}
     <div class="fl"><label>Type</label><select id="pk">${Object.entries(KLABEL).map(([v,l])=>`<option value="${v}" ${v===k?'selected':''}>${l}</option>`).join('')}</select>
       ${k==='movies'||k==='tv'?`<label>Title</label><div class="r2"><input id="pt" value="${esc(info.title||'')}" placeholder="Title"><input id="py" value="${esc(info.year||'')}" placeholder="Year" inputmode="numeric"></div>
       <label>Language</label><input id="pl" value="${esc(info.language||'')}" placeholder="e.g. Malayalam" list="langlist">`:`<label>Name</label><input id="pt" value="${esc(info.title||'')}" placeholder="Readable name">`}
       ${many?'':`<label>File name</label><input id="pn" value="${esc(files[0]?files[0].split('/').pop():'')}">`}</div>
-    <div class="acts"><button class="btn sec2" id="pupd">Update</button>${(k==='movies'||k==='tv')&&S?.tmdb_api_key?'<button class="btn sec2 ghost" id="pmatch">Wrong match?</button>':''}</div>
+    <div class="acts"><button class="btn sec2" id="pupd">Update</button>${k==='movies'||k==='tv'?`<button class="btn sec2 ghost" id="pmatch" ${S?.tmdb_api_key?'':'disabled title="Requires a TMDb API key (Settings → Library)"'}>Wrong match?</button>`:''}</div>
     <div id="pmatches"></div>
     <div class="sec2h">WHAT ORGANIZE WILL DO</div>
     <div class="will">${dir?`<b>Create</b> ${esc(dir)}/<br>`:''}<b>Move</b> ${many?`${r.items.length} files`:'the video'}${k==='movies'||k==='tv'?', renamed':''}<br>
       ${k==='movies'||k==='tv'?`${S?.write_nfo!==false?'<b>Write</b> an .nfo for Jellyfin<br>':''}${langs.length?subLine(r):''}`:'<b>No</b> .nfo or subtitles (kept discreet)<br>'}
       <b>Remove</b> leftovers (samples, torrent .nfo)</div>
-    <div class="acts">${r.reason?'<span class="dim" style="font-size:12px;align-self:center">Fill in what\'s missing, then Update</span>':'<button class="btn" id="pgo">Organize this</button>'}<button class="btn sec2 ghost" onclick="U.cur=null;renderUnsorted()">Close</button></div>`;
+    <div class="acts"><button class="btn" id="pgo" ${uOk(r)?'':'disabled title="Complete the highlighted fields, then Update"'}>Organize this</button><button class="btn sec2 ghost" onclick="U.cur=null;renderUnsorted()">Close</button></div>`;
   const upd=async()=>{const body={kind:$('#pk').value,title:$('#pt')?.value.trim(),year:$('#py')?.value.trim(),language:$('#pl')?.value.trim()};
     const oldName=(files[0]||'').split('/').pop(),newName=$('#pn')?.value.trim();
     const nameChanged=!!newName&&newName!==oldName;
@@ -1267,7 +1271,7 @@ async function uPoll(){try{U.job=await api('/api/library/organize')}catch{return
   if(U.job.state==='running'){renderUnsorted();setTimeout(uPoll,700);return}
   const f=U.job.failed||[];toast(f.length?`Organized ${U.job.moved}. ${f.length} couldn't be moved: ${f[0].label}: ${f[0].why}`:`Organized ${U.job.moved} into the Collection`,f.length?'bad':'ok');
   U.sel.clear();U.cur=null;U.job=null;FO.items={};loadUnsorted(true)}
-$('#ugo').onclick=()=>{const ids=[],fixes=[];[...U.sel].forEach(k=>{const r=uItem(k);if(!r)return;if(r.type==='item'&&!r.r.reason)ids.push(r.r.id);if(r.type==='fix')fixes.push(r.f.index)});if(ids.length||fixes.length)uOrganize(ids,fixes)};
+$('#ugo').onclick=()=>{const ids=[],fixes=[];[...U.sel].forEach(k=>{const r=uItem(k);if(!r)return;if(r.type==='item'&&uOk(r.r))ids.push(r.r.id);if(r.type==='fix')fixes.push(r.f.index)});if(ids.length||fixes.length)uOrganize(ids,fixes)};
 $('#ulist').onclick=e=>{if(e.target.id==='uall'){const ks=uShown().filter(r=>r.type!=='wait').map(r=>r.key);U.sel=U.sel.size===ks.length?new Set():new Set(ks);renderUnsorted();return}
   const el=e.target.closest('[data-k]');if(!el)return;const k=el.dataset.k,row=uItem(k);
   if(row.type==='wait'){U.cur=k;renderUnsorted();return}
@@ -1277,7 +1281,8 @@ $('#ulist').onkeydown=e=>{if(mkeys(U,uShown().filter(r=>r.type!=='wait').map(r=>
 let lpT=null;$('#ulist').addEventListener('touchstart',e=>{const el=e.target.closest('[data-k]');if(!el)return;lpT=setTimeout(()=>{U.sel.add(el.dataset.k);U.anchor=el.dataset.k;renderUnsorted();navigator.vibrate?.(15)},450)},{passive:true});
 $('#ulist').addEventListener('touchend',()=>clearTimeout(lpT));$('#ulist').addEventListener('touchmove',()=>clearTimeout(lpT),{passive:true});
 function uselClear(){U.sel.clear();renderUnsorted()}
-function uSelPending(){U.sel=new Set(uRows().filter(r=>r.type==='item'&&!r.r.reason).map(r=>r.key));renderUnsorted()}
+function uOk(r){return!r.reason||/^no year/.test(r.reason)}
+function uSelPending(){U.sel=new Set(uRows().filter(r=>r.type==='item'&&uOk(r.r)).map(r=>r.key));renderUnsorted()}
 $('#ufilter').oninput=()=>renderUnsorted();
 $('#utype').onchange=async e=>{const kind=e.target.value;e.target.value='';if(!kind)return;const ids=[...U.sel].map(uItem).filter(r=>r?.type==='item').map(r=>r.r.id);
   let bad=0;for(const id of ids){try{await api(`/api/library/items/${id}/plan`,{method:'POST',body:JSON.stringify({kind})})}catch{bad++}}

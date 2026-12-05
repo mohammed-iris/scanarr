@@ -1269,6 +1269,10 @@ def get_activity():
 
 @app.post("/api/process")
 def process_now():
+    try:
+        library.refresh_stale(_cfg_with_folders())
+    except Exception as e:
+        log.warning("refresh: %s", e)
     wake(manual=True)
     return {"ok": True}
 

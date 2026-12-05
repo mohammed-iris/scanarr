@@ -9,7 +9,14 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 - Shorter, clearer text throughout the app, setup wizard and sign-in page.
 - README, INSTALL and Troubleshooting rewritten for quicker scanning.
 
+### Fixed
+- Unsorted: a missing year no longer blocks Organize; the item is filed as `Movies/Title/`.
+- Unsorted: **Select all Pending** is always in the toolbar, not only after selecting something.
+- Video-site file names (`Untitled List … | Title | cast | Full Movie`) are reduced to the film title. **Scan Unsorted** re-plans items still waiting with such names.
+- Selection bars stay visible with their buttons greyed out when nothing is selected. **Wrong match?** and **Organize this** are greyed out instead of hidden.
+
 ### Added
+- `tools/ui_walkthrough.py`: browser check of the main screens with mocked data.
 - [Design principles](docs/DESIGN-PRINCIPLES.md) with a copy checklist.
 
 ## [1.7.3] - 2026-12-05

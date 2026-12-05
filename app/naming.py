@@ -29,9 +29,44 @@ def clean(s):
     return s + "_" if s.upper() in WIN_RESERVED else s
 
 
+_LANGS = ("malayalam|tamil|telugu|hindi|kannada|bengali|marathi|punjabi|gujarati|english|korean|japanese|"
+          "chinese|spanish|french|german|italian|arabic|turkish")
+_WEB_JUNK = re.compile(
+    r"\b(?:untitled list|(?:(?:" + _LANGS + r")\s+)?(?:super ?hit\s+|blockbuster\s+|comedy\s+|action\s+|romantic\s+)?"
+    r"full\s+(?:hd\s+)?(?:movie|film|length)s?(?:\s+(?:hd|online))*|(?:" + _LANGS + r")\s+(?:movie|film)s?|"
+    r"with\s+english\s+subtitles?|english\s+subtitles?|remastered|restored|\d{3,4}p|hd|4k)\b", re.I)
+_WEB_HINT = re.compile(r"\s[|｜]\s|\bfull\s+(?:hd\s+)?(?:movie|film|length)\b|\buntitled list\b", re.I)
+_SEP = re.compile(r"\s+[|｜]\s+")
+
+
+def web_title(name):
+    """Video-site names like 'Untitled List കിലുക്കം | Kilukkam | Mohanlal, Jagathi & Revathi | Full Movie':
+    keep the segment that names the film (Latin script preferred, so TMDb can find it), drop the marketing words.
+    Returns the name unchanged when it doesn't look like one."""
+    stem, ext = os.path.splitext(name)
+    if ext and len(ext) > 5:
+        stem, ext = name, ""
+    if not _WEB_HINT.search(stem) or re.search(r"(?i)\bS\d{1,2}E\d{1,3}\b", stem):
+        return name
+    segs = []
+    for seg in _SEP.split(stem):
+        seg = re.sub(r"\s+", " ", _WEB_JUNK.sub(" ", seg)).strip(" -–—|｜")
+        if re.search(r"\w", seg) and not re.search(r",|&|\band\b", seg):   # cast lists aren't titles
+            segs.append(seg)
+    if not segs:
+        return name
+    latin = [x for x in segs if re.search(r"[A-Za-z]{2}", x)]
+    title = (latin or segs)[0]
+    year = re.findall(r"[(\[]((?:19|20)\d\d)[)\]]", stem)          # '(2000)' may sit in a dropped cast segment
+    if year and year[-1] not in title:
+        title += f" ({year[-1]})"
+    return title + ext
+
+
 def parse(name, kind=None):
     """kind: 'movie' or 'episode' hint (from the qBit category)."""
     opts = {"type": kind} if kind in ("movie", "episode") else {}
+    name = web_title(name)
     g = guessit(name, opts)
     ep = g.get("episode")
     if isinstance(ep, int):
