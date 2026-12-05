@@ -136,3 +136,28 @@ def test_check_collection_moves_nsfw_out_of_movies(tmp_path):
         time.sleep(0.02)
     assert (tmp_path / "completed" / "Extras" / "MylfLabs").is_dir()
     assert not d.exists() or not any(n.endswith(".nfo") for n in os.listdir(d))
+
+
+def test_actions_work_with_settings_as_the_web_page_sends_them(tmp_path):
+    """The endpoints pass config.load() (no folders filled in yet): Send back and Organize must fill them in."""
+    qb = FakeQB(tmp_path)
+    cfg_for(qb)                                         # qBittorrent answered once (cached), like the running app
+    mk(tmp_path / "completed" / "Movies" / "MylfLabs" / "MylfLabs.mp4", 200 * MB)
+    library.send_back(config.load(), ["Movies/MylfLabs"])
+    assert (tmp_path / "completed" / "Unsorted" / "MylfLabs" / "MylfLabs.mp4").exists()
+    library.organize([], [123], config.load())          # a fix index that doesn't exist: reported, no crash
+    _wait_job()
+    assert library.JOB["state"] == "done"
+
+
+def test_check_collection_with_settings_as_the_web_page_sends_them(tmp_path):
+    from app import reorganize
+    qb = FakeQB(tmp_path)
+    cfg_for(qb)
+    mk(tmp_path / "completed" / "Movies" / "MylfLabs" / "MylfLabs.mp4", 200 * MB)
+    assert reorganize.start("preview", config.load())
+    while reorganize.status()["state"] == "running":
+        time.sleep(0.02)
+    st = reorganize.status()
+    assert st["state"] == "done", st.get("error")
+    assert st["changes"] and st["changes"][0]["why"] == "NSFW in Movies"

@@ -1199,7 +1199,7 @@ function poster(info,ph){if(info&&info.poster)return`<span class="post" style="b
   return`<span class="post" style="background:linear-gradient(160deg,hsl(${h} 32% 34%),hsl(${(h+40)%360} 30% 14%));color:rgba(255,255,255,.75);font-weight:600;font-size:12px">${esc(ini)}</span>`}
 function renderUnsorted(){const rows=uShown(),d=U.data;const keys=new Set(rows.map(r=>r.key));[...U.sel].forEach(k=>{if(!keys.has(k)&&!uRows().some(r=>r.key===k))U.sel.delete(k)});
   const c=uCounts();$('#ucount').textContent=d?(c.all?`${c.all} waiting`:'Nothing waiting'):'';
-  const ck=d?.check||{};$('#ucheckst').textContent=ck.state==='running'?`Checking… ${ck.done||0}/${ck.total||'?'}`:'';$('#ucheck').disabled=ck.state==='running';
+  const ck=d?.check||{};$('#ucheckst').textContent=ck.state==='running'?`Checking… ${ck.done||0}/${ck.total||'?'}`:ck.state==='error'?`Check Collection stopped: ${ck.error||'error'}`:ck.state==='done'&&ck.phase==='preview'&&!d.fixes.length?'Collection checked: nothing to fix':'';$('#ucheck').disabled=ck.state==='running';
   if(!d){$('#ulist').innerHTML='<div style="padding:12px 16px"><span class="skel" style="width:70%"></span><span class="skel" style="width:55%"></span><span class="skel" style="width:62%"></span></div>';return}
   $('#ulist').innerHTML=`<div class="urow uhead"><span class="cb ${U.sel.size&&U.sel.size===rows.filter(r=>r.type!=='wait').length?'on':U.sel.size?'mid':''}" id="uall"></span><span></span><span>File</span><span>Will become</span><span>Status</span></div>`+
     (rows.map(row=>{const on=U.sel.has(row.key),cls=`urow ${on?'sel':''} ${U.cur===row.key?'cur':''} ${row.type==='wait'?'dim':''}`;

@@ -13,7 +13,7 @@ import shutil
 import threading
 import time
 
-from . import activity, config, memory, naming, processor
+from . import activity, config, folders, memory, naming, processor
 
 log = logging.getLogger("scanarr.reorganize")
 
@@ -215,6 +215,8 @@ def apply(cfg):
 def start(phase, cfg, selected=None):
     """Run preview or apply in the background. Returns False if a job is already running.
     selected: for apply, the positions (in the preview's list) of the changes you ticked; None = all."""
+    if not cfg.get("folders"):
+        folders.attach(cfg)    # the web page sends settings without folders: fill them in (raises if qBit is down)
     if not _lock.acquire(blocking=False):
         return False
     if phase == "apply" and not JOB["changes"]:
