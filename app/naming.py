@@ -56,7 +56,11 @@ def web_title(name):
     if not segs:
         return name
     latin = [x for x in segs if re.search(r"[A-Za-z]{2}", x)]
-    return (latin or segs)[0] + ext
+    title = (latin or segs)[0]
+    year = re.findall(r"[(\[]((?:19|20)\d\d)[)\]]", stem)          # '(2000)' may sit in a dropped cast segment
+    if year and year[-1] not in title:
+        title += f" ({year[-1]})"
+    return title + ext
 
 
 def parse(name, kind=None):

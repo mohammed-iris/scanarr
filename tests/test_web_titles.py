@@ -64,3 +64,25 @@ def test_scan_replans_items_planned_by_the_old_parser(tmp_path):
     assert library.refresh_stale(cfg) == 1
     assert library.unsorted_view(cfg)["items"][0]["info"]["title"] == "Sandesham"
     assert library.refresh_stale(cfg) == 0
+
+
+def test_year_kept_from_dropped_segment():
+    for name, want in {
+        "Untitled List Godfather Malayalam Full Movie ｜ Mukesh ｜ Kanaka ｜ Siddique Lal (2000)": ("Godfather", 2000),
+        "Untitled List Vietnam Colony Malayalam Full Movie | Siddique-Lal | Mohanlal | (1992)": ("Vietnam Colony", 1992),
+        "Untitled List കിലുക്കം | Kilukkam | Mohanlal, Jagathi & Revathi | Super Malayalam Comedy Entertainment Full Movie (1991)": ("Kilukkam", 1991),
+    }.items():
+        p = naming.parse(name, "movie")
+        assert (p["title"], p["year"]) == want, name
+
+
+def test_check_collection_cleans_already_filed_video_site_names(tmp_path):
+    from app import reorganize
+    from tests.test_flow import mk, MB
+    cfg = cfg_for(FakeQB(tmp_path))
+    name = "Untitled List Godfather Malayalam Full Movie ｜ Mukesh ｜ Kanaka ｜ Siddique Lal (2000)"
+    old = tmp_path / f"completed/Movies/Malayalam/{name}/{name}.webm"
+    mk(old, 300 * MB)
+    what, dst = reorganize.plan_one(str(old), 300 * MB, str(tmp_path / "completed/Movies"), "movies", cfg, NoTMDb(), {})
+    assert what == "move"
+    assert dst.endswith("Movies/Malayalam/Godfather (2000)/Godfather (2000).webm"), dst
