@@ -1212,7 +1212,8 @@ function renderUnsorted(){const rows=uShown(),d=U.data;const keys=new Set(rows.m
     (rows.map(row=>{const on=U.sel.has(row.key),cls=`urow ${on?'sel':''} ${U.cur===row.key?'cur':''} ${row.type==='wait'?'dim':''}`;
       if(row.type==='item'){const r=row.r,it=r.items[0]||{},many=r.items.length>1,info=r.info||{};
         const name=info.title?`${esc(info.title)}${info.year?` (${info.year})`:''}`:esc(r.label);
-        const sub=r.reason?`<span class="w">${esc(uReason(r.reason))}</span>`:`<span class="b" title="${esc(r.label)}">${esc(KLABEL[r.kind]||r.kind)}${many?` · ${r.items.length} files`:''} · ${esc(r.label)}${r.size?' · '+size(r.size):''}</span>`;
+        const sb=(it.subs||[]).length?` · subs ${it.subs.join(', ')}`:'';
+        const sub=r.reason?`<span class="w">${esc(uReason(r.reason))}</span>`:`<span class="b" title="${esc(r.label)}">${esc(KLABEL[r.kind]||r.kind)}${many?` · ${r.items.length} files`:''}${esc(sb)} · ${esc(r.label)}${r.size?' · '+size(r.size):''}</span>`;
         const dst=many?it.dst_rel.split('/').slice(0,-1).join('/')+'/':it.dst_rel;
         return`<div class="${cls}" data-k="${row.key}"><span class="cb ${on?'on':''}" data-cb="1"></span>${poster(info,r.nsfw?'18+':'?')}<span class="two"><span class="a">${name}${r.nsfw?'<span class="nsfw">NSFW</span>':''}</span>${sub}</span><span class="upath" title="${esc(dst)}">${r.reason&&!dst?'<span class="dim">waiting for you</span>':uPath(dst)}</span><span class="ust ${r.status}">${r.status==='returned'?'Returned':'Pending'}</span></div>`}
       if(row.type==='fix'){const f=row.f;return`<div class="${cls}" data-k="${row.key}"><span class="cb ${on?'on':''}" data-cb="1"></span><span class="post">⟳</span><span class="two"><span class="a" title="${esc(f.from)}">${esc(f.from)}</span><span class="b">From Check Collection · ${esc(f.why)}</span></span><span class="upath" title="${esc(f.to)}">${uPath(f.to)}</span><span class="ust fix">Fix</span></div>`}
@@ -1241,7 +1242,7 @@ function uPane(){const row=U.cur&&uItem(U.cur);const el=$('#upane');if(!row){el.
     <div id="pmatches"></div>
     <div class="sec2h">WHAT ORGANIZE WILL DO</div>
     <div class="will">${dir?`<b>Create</b> ${esc(dir)}/<br>`:''}<b>Move</b> ${many?`${r.items.length} files`:'the video'}${k==='movies'||k==='tv'?', renamed':''}<br>
-      ${k==='movies'||k==='tv'?`${S?.write_nfo!==false?'<b>Write</b> an .nfo for Jellyfin<br>':''}${langs.length?`<b>Subtitles</b> ${esc(langs.join(', '))}<br>`:''}`:'<b>No</b> .nfo or subtitles (kept discreet)<br>'}
+      ${k==='movies'||k==='tv'?`${S?.write_nfo!==false?'<b>Write</b> an .nfo for Jellyfin<br>':''}${langs.length?subLine(r):''}`:'<b>No</b> .nfo or subtitles (kept discreet)<br>'}
       <b>Remove</b> leftovers (samples, torrent .nfo)</div>
     <div class="acts">${r.reason?'<span class="dim" style="font-size:12px;align-self:center">Fill in what\'s missing, then Update</span>':'<button class="btn" id="pgo">Organize this</button>'}<button class="btn sec2 ghost" onclick="U.cur=null;renderUnsorted()">Close</button></div>`;
   const upd=async()=>{const body={kind:$('#pk').value,title:$('#pt')?.value.trim(),year:$('#py')?.value.trim(),language:$('#pl')?.value.trim()};
@@ -1260,6 +1261,9 @@ function uPane(){const row=U.cur&&uItem(U.cur);const el=$('#upane');if(!row){el.
         try{await api(`/api/library/items/${r.id}/plan`,{method:'POST',body:JSON.stringify({kind:r.kind,title:x.title,year:x.year,tmdb_id:x.id})});await loadUnsorted(true);toast('Match changed','ok')}catch(err){toast(err.message,'bad')}}}
     catch(e){$('#pmatches').innerHTML=`<div class="s">${esc(e.message)}</div>`}};
   if($('#pgo'))$('#pgo').onclick=()=>uOrganize([r.id],[])}
+function subLine(r){const langs=(S?.subtitle_languages||[]),found=new Set(r.items.flatMap(x=>x.subs||[]));
+  const have=langs.filter(l=>found.has(l)),miss=langs.filter(l=>!found.has(l));
+  return (have.length?`<b>Subtitles</b> ${esc(have.join(', '))} found<br>`:'')+(miss.length?`<b>Subtitles</b> ${esc(miss.join(', '))} not found yet: searched again when you organize, then daily<br>`:'')}
 async function uOrganize(ids,fixes){try{U.job=await api('/api/library/organize',{method:'POST',body:JSON.stringify({ids,fixes})});renderUnsorted();uPoll()}catch(e){toast(e.message,'bad')}}
 async function uPoll(){try{U.job=await api('/api/library/organize')}catch{return}
   if(U.job.state==='running'){renderUnsorted();setTimeout(uPoll,700);return}

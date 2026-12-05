@@ -161,3 +161,38 @@ def test_check_collection_with_settings_as_the_web_page_sends_them(tmp_path):
     st = reorganize.status()
     assert st["state"] == "done", st.get("error")
     assert st["changes"] and st["changes"][0]["why"] == "NSFW in Movies"
+
+
+def test_subtitles_are_found_while_fetching_and_used_by_organize(tmp_path):
+    from tests.test_flow import FakeSubs
+    t, files = movie_torrent(tmp_path)
+    qb = FakeQB(tmp_path, [t], {"h1": files})
+    cfg = _ask_first(cfg_for(qb))
+    cfg["subtitle_languages"] = ["en"]
+    config.save(cfg)
+    subs = FakeSubs()
+    processor.completed_pass(qb, subs, NoTMDb(), cfg, REV)
+    assert len(subs.calls) == 1 and subs.calls[0][1]                  # searched on the original file, before Organize
+    r = library.unsorted_view(cfg)["items"][0]
+    assert r["items"][0]["subs"] == ["en"]
+    library.organize([r["id"]], [], cfg)
+    _wait_job()
+    movie = tmp_path / "completed/Movies/Inception (2010)/Inception (2010).mkv"
+    assert movie.exists() and movie.with_suffix(".en.srt").exists()
+    assert not any(n.endswith(".scanarr-sub") for _, _, ns in os.walk(tmp_path) for n in ns)
+
+
+def test_type_change_to_nsfw_drops_found_subtitles(tmp_path):
+    from tests.test_flow import FakeSubs
+    unsorted = tmp_path / "completed" / "Unsorted"
+    mk(unsorted / "Some.Clip.2020.mp4", 200 * MB)
+    os.utime(unsorted / "Some.Clip.2020.mp4", (time.time() - 3600,) * 2)
+    qb = FakeQB(tmp_path)
+    cfg = _ask_first(cfg_for(qb))
+    cfg["subtitle_languages"] = ["en"]
+    config.save(cfg)
+    processor.unsorted_pass(FakeSubs(), NoTMDb(), cfg)
+    assert (unsorted / "Some.Clip.2020.en.scanarr-sub").exists()
+    r = library.unsorted_view(cfg)["items"][0]
+    library.replan(r["id"], {"kind": "xxx"}, cfg)
+    assert not (unsorted / "Some.Clip.2020.en.scanarr-sub").exists()
