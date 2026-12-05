@@ -186,6 +186,13 @@ def add_review(label, h, kind, reason, items):
               (time.time(), label, h, kind, reason, json.dumps(items)))
 
 
+def update_review(rid, kind, reason, items, label=None):
+    if label is None:
+        _q("UPDATE reviews SET kind=?, reason=?, items=? WHERE id=?", (kind, reason, json.dumps(items), rid))
+    else:
+        _q("UPDATE reviews SET kind=?, reason=?, items=?, label=? WHERE id=?", (kind, reason, json.dumps(items), label, rid))
+
+
 def reviews(status="pending"):
     rows = _q("SELECT * FROM reviews WHERE status=? ORDER BY id DESC", (status,))
     for r in rows:
@@ -459,3 +466,4 @@ def yt_active_ids():
 def yt_reset_stuck():
     """After a restart nothing is downloading any more: put those back in the queue."""
     _q("UPDATE yt_jobs SET status='queued', progress=0, speed=NULL, eta=NULL WHERE status='downloading'")
+

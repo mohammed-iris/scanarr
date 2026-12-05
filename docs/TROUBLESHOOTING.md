@@ -47,25 +47,25 @@ It's printed in the log of the `scanarr` container at every start. Or start the 
 Since 1.5, finished movie and TV downloads land in **`Collection/Unsorted`** and are sorted from there, the same as files you drop in yourself. Anything left in `Incoming` is moved to Unsorted automatically, and the empty `Incoming` folder is removed.
 
 **A movie is in the wrong language folder**
-The folder is the film's **original** language from TMDb (a Hindi dub of an English film goes to `English`). Without a TMDb key, Scanarr uses a language named in the release, if any. Move it in **Needs review** or rename by hand, or turn **Language folders** off in Settings → Organizing.
+The folder is the film's **original** language from TMDb (a Hindi dub of an English film goes to `English`). Without a TMDb key, Scanarr uses a language named in the release, if any. Before organizing, change the language in **Library → Unsorted**. Already filed? Select it in **Library → Collection** and **Move to** the right folder, or turn **Language folders** off in Settings → Library.
 
-**A movie or episode wasn't renamed**
-Look under **Needs review**: Scanarr parks anything it isn't sure about there. Fix the name and approve. Adding a free TMDb key (Settings → Connections) makes matching much better.
+**A download finished but nothing moved**
+That's *Ask me first* (the default): it waits in **Library → Unsorted** as Pending. Check it and press **Organize**. Items with a short amber note need something from you first (a title, a year, or a different type). Prefer hands-off? Settings → Library → *Moving files into the Collection* → **Automatic**. Adding a free TMDb key (Settings → Connections) makes matching much better.
 
-**I pressed Undo: where did the file go?**
-A movie or episode gets its original name back and goes to **`Collection/Unsorted`**, and waits in **Activity → Needs review** with the old name filled in: fix the name and press Approve. While it waits there, Unsorted leaves it alone (it would otherwise get the same name straight back). Anything else - a re-organized library file, a tidied Extras name - goes back exactly where it was. (Before 1.4.2 Undo put movies and episodes back in `Incoming`, where nothing picks them up: move them into Unsorted and press **Organize now**.)
+**I pressed Undo or Send back: where did the file go?**
+**↩ Send back to Unsorted** (Library → Collection) moves it to **`Collection/Unsorted`**, where it waits in Library → Unsorted as *Returned*: change it and Organize again. **Undo** in Logs → History gives a movie or episode its original name back and does the same. Undo of anything else (a fixed library file, a tidied Extras name) puts it back exactly where it was.
 
 **I copied a file into Movies/ or TV/ and nothing happened**
-Movies and TV are your finished library, and Scanarr never scans them by itself (so the HDD can sleep). Either drop the file into **Unsorted** and press **Organize now** (Files), or use Settings → Library → Organizing → **Re-organize library** (Preview, then Apply).
+Movies and TV are your finished library, and Scanarr never scans them by itself (so the HDD can sleep). Either drop the file into **Unsorted** and press **Scan Unsorted** (Library → Unsorted), or press **Check Collection** there: it suggests fixes for files already in Movies and TV, shown as *Fix* to tick and Organize.
 
 **Settings → Your folders says "The updater is from an older Scanarr"**
 Updaters before 1.4.1 don't update themselves. Run once in a terminal: `docker compose -p scanarr -f "<your Config folder>/stack/compose.yml" up -d updater` (on Windows e.g. `"C:\My Data\Docker\Config\stack\compose.yml"`), or start the setup wizard and choose Repair. From 1.4.1 on, the updater keeps itself up to date.
 
 **Files dropped into Unsorted aren't picked up**
-On Windows, Mac and network folders Docker doesn't pass on file-change events, so Scanarr notices Unsorted when a download finishes, at the daily housekeeping time, or when you press **Organize now** (Files). On a NAS with local disks it notices right away.
+On Windows, Mac and network folders Docker doesn't pass on file-change events, so Scanarr notices Unsorted when a download finishes, at the daily housekeeping time, or when you press **Scan Unsorted** (Library → Unsorted). On a NAS with local disks it notices right away.
 
 **Downloads are slow, or the status bar says "Not reachable from outside"**
-Forward the torrent port shown under Apps (TCP and UDP) on your router to the machine running Scanarr. Downloads still work without it, just slower.
+Forward the torrent port shown under Settings → Apps (TCP and UDP) on your router to the machine running Scanarr. Downloads still work without it, just slower.
 
 **A download is marked "dead"**
 It made no progress for the time set in Settings (default 6 hours), usually because nobody is sharing it. Pick another result with more seeds.
@@ -78,8 +78,8 @@ Temp or Collection dropped below the free space set in Settings (*disk guard*, d
 
 **"Folder missing - downloads paused"**
 Scanarr keeps a small hidden file called `.scanarr-folder` in Collection and Temp. If it's gone, the folder Scanarr sees isn't your real one. This usually means the disk wasn't connected or mounted when Docker started, so Docker created an empty folder in its place. Downloads are paused and nothing is moved, so your system drive doesn't fill up.
-- **The disk is back:** Scanarr notices within a few minutes and carries on. You can also restart the containers (Apps → Restart, or `docker compose -p scanarr restart`).
-- **You replaced the disk on purpose:** in **Files**, press **This is the right folder**.
+- **The disk is back:** Scanarr notices within a few minutes and carries on. You can also restart the containers (Settings → Apps → Restart, or `docker compose -p scanarr restart`).
+- **You replaced the disk on purpose:** in **Library → Collection**, press **This is the right folder**.
 - Don't delete `.scanarr-folder`.
 
 **Settings or history "restored from the backup"**
@@ -110,13 +110,13 @@ YouTube does this when one address downloads a lot, and always for servers in da
 **"yt-dlp not found" / downloads fail right after a YouTube change**
 Press **Settings → YouTube → Update now**. Scanarr also updates yt-dlp once a day by itself (it needs internet access to pypi.org).
 
-**A YouTube movie went to Needs review**
-Movies without a year, or whose name couldn't be read, wait there. Fix the title and year and approve. With **Import CSV** you can give the exact title, year and language up front.
+**A YouTube movie has an empty title in Unsorted**
+Clickbait titles and videos without a year can't be read reliably, so Scanarr asks instead of guessing. Type the title and year in Library → Unsorted and Organize. With a CSV list in **+ Add** you can give the exact title, year and language up front.
 
 ## Subtitles
 
 **No subtitles were downloaded**
-Add your OpenSubtitles API key and account in Settings → Connections. If no good subtitle exists yet, Scanarr keeps looking for 7 days. A wrong or out-of-sync subtitle can be swapped under **Renamed → Subs**.
+Add your OpenSubtitles API key and account in Settings → Connections. If no good subtitle exists yet, Scanarr keeps looking for 7 days. A wrong or out-of-sync subtitle can be swapped under **Logs → History → Subs**.
 
 ## Updates
 
@@ -138,3 +138,14 @@ Scanarr backs up your settings before updating, and if the new version doesn't s
 Scanarr's own Log (the list icon in the app) shows what it did with each download.
 
 Before you paste a log in an issue, remove passwords and API keys. Scanarr doesn't print API keys, but the `SETUP LOGIN` and *Scanarr web login* lines do contain passwords.
+
+## Library and NSFW
+
+**An adult release ended up in Movies**
+Since 1.7, adult releases go to `Extras/` even when the indexer labels them Movies (an XXX tag, a known studio name, or the `Studio.24.11.30.Name` pattern). For older ones, press **Check Collection** in Library → Unsorted: they show up as *Fix · NSFW in Movies*. Tick and Organize, and the .nfo is removed so Jellyfin doesn't show them. If one still slips through, set its type to **NSFW**: Scanarr remembers that studio for next time.
+
+**Where is Scanarr's memory, and can I delete it?**
+`scanarr-memory.json` in Scanarr's Config folder (Settings → System → Backup shows the exact path and has a download button). It holds the rules Scanarr learned from your choices and a record of what you organized. Clear log doesn't touch it. Deleting it is safe: Scanarr starts a new one.
+
+**Recycle is getting big**
+Nothing in Library is ever deleted: recycled items go to `Collection/Recycle`. Empty that folder yourself (from your computer or the NAS's file manager) when you're sure.

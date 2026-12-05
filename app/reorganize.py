@@ -13,7 +13,7 @@ import shutil
 import threading
 import time
 
-from . import activity, config, naming, processor
+from . import activity, config, memory, naming, processor
 
 log = logging.getLogger("scanarr.reorganize")
 
@@ -61,6 +61,19 @@ def _label(path, root, kind):
 def plan_one(path, size, root, kind, cfg, tmdb, extra=None):
     """Returns ("same", None) / ("skip", reason) / ("move", target). extra gets the .nfo details."""
     label = _label(path, root, kind)
+    top = os.path.relpath(path, root).replace(os.sep, "/").split("/")[0]
+    rule = memory.rule(naming.studio_key(top)) or memory.rule(naming.studio_key(os.path.basename(path)))
+    if (rule and rule.get("kind") == "xxx") or naming.looks_nsfw(top) or naming.looks_nsfw(os.path.basename(path)):
+        try:
+            items = processor.plan_extras(top if naming.looks_nsfw(top) or rule else os.path.splitext(os.path.basename(path))[0],
+                                          [{"name": os.path.basename(path), "size": size}], cfg)
+        except processor.NeedsReview as e:
+            return "skip", str(e.args[0])
+        if extra is not None:
+            extra["why"] = "NSFW in " + ("TV" if kind == "tv" else "Movies")
+            extra["nsfw"] = True
+        dst = items[0]["dst"]
+        return ("skip", f"{os.path.basename(dst)} already exists") if os.path.exists(dst) else ("move", dst)
     try:
         items = processor.plan_videos(label, [{"name": os.path.basename(path), "size": size}],
                                       "movies" if kind == "movies" else "tv", cfg, tmdb, keep_show_dir=False)
@@ -106,6 +119,9 @@ def preview(cfg):
                 JOB["skipped"].append({"path": rel, "why": val})
         else:
             targets.add(os.path.normcase(val))
+            if not extra.get("why"):
+                a, b = os.path.dirname(rel).replace(os.sep, "/"), os.path.dirname(os.path.relpath(val, config.completed_dir(cfg))).replace(os.sep, "/")
+                extra["why"] = "Language folder" if a != b and os.path.basename(p) == os.path.basename(val) else "Better name"
             if len(JOB["changes"]) < MAX_LIST:
                 JOB["changes"].append({"src": p, "dst": val, "from": rel, **extra,
                                        "to": os.path.relpath(val, config.completed_dir(cfg))})
@@ -144,12 +160,20 @@ def move_one(src, dst, cfg, change=None):
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     shutil.move(src, dst)
     nfo_src, nfo_dst = os.path.splitext(src)[0] + ".nfo", stem_dst + ".nfo"
-    if os.path.exists(nfo_src) and naming.is_scanarr_nfo(nfo_src) and not os.path.exists(nfo_dst):
+    if (change or {}).get("nsfw"):
+        for n in os.listdir(os.path.dirname(src)) if os.path.isdir(os.path.dirname(src)) else []:
+            if n.lower().endswith(".nfo"):          # no .nfo for Extras: Jellyfin must not pick it up
+                try:
+                    os.remove(os.path.join(os.path.dirname(src), n))
+                except OSError:
+                    pass
+    elif os.path.exists(nfo_src) and naming.is_scanarr_nfo(nfo_src) and not os.path.exists(nfo_dst):
         try:
             os.remove(nfo_src)       # rewritten below for the new name and place
         except OSError:
             pass
-    processor.write_nfo({"dst": dst, **{k: (change or {}).get(k) for k in ("nfo", "tvnfo")}})
+    if not (change or {}).get("nsfw"):
+        processor.write_nfo({"dst": dst, **{k: (change or {}).get(k) for k in ("nfo", "tvnfo")}})
     moved = []
     for s, lang in subs:
         sdst = f"{stem_dst}.{lang}.srt"
@@ -220,5 +244,5 @@ def start(phase, cfg, selected=None):
 
 def status():
     out = dict(JOB)
-    out["changes"] = [{"from": c["from"], "to": c["to"]} for c in JOB["changes"]]
+    out["changes"] = [{"from": c["from"], "to": c["to"], "why": c.get("why") or "Better name"} for c in JOB["changes"]]
     return out

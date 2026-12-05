@@ -14,7 +14,7 @@ import shutil
 import threading
 import time
 
-from . import fswatch, activity, config, folderguard, folders, naming
+from . import activity, config, folderguard, folders, fswatch, memory, naming
 from .qbit import QBit
 from .subtitles import OpenSubtitles, os_hash
 
@@ -175,6 +175,9 @@ def plan_videos(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True
                 root = os.path.join(root, naming.clean(lang))
             target = naming.movie_target(root, title or naming.tidy(label), year, ext, cfg.get("movie_folders", True))
             meta.update(query=title, year=year)
+            mm = match if isinstance(match, dict) else {}
+            extra["info"] = {"title": title, "year": year, "language": lang, "tmdb_id": mm.get("id") or note.get("tmdb_id"),
+                             "poster": mm.get("poster")}
             if cfg.get("write_nfo", True) and title:
                 m = match if isinstance(match, dict) else {}
                 extra["nfo"] = {"title": title, "year": year, "original_title": m.get("original_title"),
@@ -215,6 +218,9 @@ def plan_videos(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True
                 root = os.path.join(tvroot, naming.clean(lang)) if langdirs and lang else tvroot
             target = naming.episode_target(root, show or naming.tidy(label), season, eps or [0], ext, titles)
             meta.update(query=show, season=season, episode=(eps or [None])[0])
+            mm = match if isinstance(match, dict) else {}
+            extra["info"] = {"title": show, "year": mm.get("year"), "language": lang, "tmdb_id": mm.get("id"),
+                             "poster": mm.get("poster"), "season": season}
             if cfg.get("write_nfo", True) and show and isinstance(match, dict):
                 extra["tvnfo"] = {"title": show, "year": match.get("year"), "original_title": match.get("original_title"),
                                   "plot": match.get("plot"), "tmdb_id": match.get("id"), "tags": [t for t in (lang,) if t]}
@@ -222,6 +228,62 @@ def plan_videos(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True
     if problems:
         raise NeedsReview("; ".join(dict.fromkeys(problems)), items)
     return items
+
+
+def plan_extras(label, rel_files, cfg):
+    """NSFW downloads: readable names, no database, into Extras (or Extras/<Studio>/). Never Movies or TV.
+    Only the videos are kept; no subtitles or .nfo are added."""
+    root = config.kind_dir(cfg, "xxx")
+    vids = [f for f in rel_files if is_video(f["name"], f.get("size"))]
+    if not vids:
+        raise NeedsReview("no video found", [])
+    studio, name = naming.tidy_parts(label)
+    if not name:
+        studio, name = naming.tidy_parts(os.path.splitext(os.path.basename(vids[0]["name"]))[0])
+    if not studio:                       # "MylfLabs.24.11.30..." - a known (or learned) studio as the first word
+        key = naming.studio_key(label)
+        first = re.split(r"[ ._\-\[\]\(\)]+", str(label).strip(" ._-[("))[0] if label else ""
+        if key and (key[7:] in naming.NSFW_STUDIOS or memory.rule(key) or naming._SCENE_DATE.match(str(label))):
+            studio = first
+    folder = os.path.join(root, naming.clean(studio)) if studio and cfg.get("extras_studio_folders", True) else root
+    items, many = [], len(vids) > 1
+    for f in sorted(vids, key=lambda f: f["name"]):
+        ext = os.path.splitext(f["name"])[1].lower()
+        stem = naming.clean(name)
+        if many:
+            stem += " - " + naming.clean(naming.tidy(os.path.splitext(os.path.basename(f["name"]))[0]) or str(len(items) + 1))
+        items.append({"src_rel": f["name"], "dst": os.path.join(folder, stem + ext), "kind": "xxx",
+                      "meta": {"query": name}})
+    return items
+
+
+def plan_other(label, rel_files, cfg):
+    """Set type Other: keep the files as they are, in Other/<name>/."""
+    root = config.kind_dir(cfg, "other")
+    folder = os.path.join(root, naming.clean(naming.tidy(label) or label))
+    return [{"src_rel": f["name"], "dst": os.path.join(folder, os.path.basename(f["name"])), "kind": "other", "meta": {}}
+            for f in rel_files if is_video(f["name"], f.get("size"))]
+
+
+def plan_any(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True):
+    """The plan for one download, whatever its type. NSFW names go to Extras even when the indexer said Movies."""
+    user_set = bool((note or {}).get("kind"))
+    if not user_set:
+        rule = memory.rule(naming.studio_key(label))           # you marked this studio before
+        if rule and rule.get("kind") in ("xxx", "other", "movies", "tv"):
+            kind = rule["kind"]
+        elif kind in ("movies", "tv") and naming.looks_nsfw(label):
+            kind = "xxx"
+        if kind in ("movies", "tv") and not (note or {}).get("title"):
+            m = memory.rule(naming.title_key(label))         # you picked the right match before
+            if m and m.get("title"):
+                note = {**(note or {}), **{k: m[k] for k in ("title", "year", "language", "tmdb_id") if m.get(k)}}
+                kind = m.get("kind") or kind
+    if kind == "xxx":
+        return plan_extras(label, rel_files, cfg), "xxx"
+    if kind == "other":
+        return plan_other(label, rel_files, cfg), "other"
+    return plan_videos(label, rel_files, kind, cfg, tmdb, note=note, keep_show_dir=keep_show_dir), kind
 
 
 def write_nfo(item):
@@ -271,9 +333,10 @@ def execute(items, label, cfg, osub, all_files=None, base=""):
         stem_src, stem_dst = os.path.splitext(src)[0], os.path.splitext(dst)[0]
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         # 2) subtitles BEFORE renaming: shipped in the torrent, else OpenSubtitles by file hash + release name
-        bundled = _bundled_subs(it["src_rel"], all_files, langs) if all_files and it.get("src_rel") else {}
+        it_langs = [] if it.get("kind") in ("xxx", "other") else langs
+        bundled = _bundled_subs(it["src_rel"], all_files, it_langs) if all_files and it.get("src_rel") and it_langs else {}
         staged = {}
-        for lang in langs:
+        for lang in it_langs:
             if lang in bundled:
                 staged[lang] = (_abs(base, bundled[lang]), "bundled", False)
                 continue
@@ -680,9 +743,11 @@ def completed_pass(qb, osub, tmdb, cfg, rev, torrents=None, removed=()):
         _backoff.pop(t["hash"], None)
         try:
             if kind in config.VIDEO_KINDS:
-                items = plan_videos(t["name"], files, kind, cfg, tmdb)
+                items, kind = plan_any(t["name"], files, kind, cfg, tmdb)
                 for it in items:
                     it["src"] = _abs(base, it["src_rel"])
+                if cfg.get("approve_moves", True):
+                    raise NeedsReview("", items)       # Ask me first: waits in Library > Unsorted for Organize
                 ready = execute(items, t["name"], cfg, osub, files, base)
                 _notify_done(cfg, t["name"], ready)
                 if cfg.get("auto_remove", True):
@@ -710,8 +775,11 @@ def completed_pass(qb, osub, tmdb, cfg, rev, torrents=None, removed=()):
             for it in items:
                 it.setdefault("src", _abs(base, it.get("src_rel", "")))
             activity.add_review(t["name"], t["hash"], kind, e.args[0], items)
-            activity.log(t["name"], "review", "", e.args[0])
-            _notify(cfg, "Scanarr: needs your review", f"{t['name']}: {e.args[0]}", "eyes")
+            activity.log(t["name"], "review", "", e.args[0] or "ready to organize")
+            if e.args[0]:
+                _notify(cfg, "Scanarr: needs your review", f"{t['name']}: {e.args[0]}", "eyes")
+            elif kind != "xxx":
+                _notify(cfg, "Scanarr: ready to organize", t["name"], "inbox_tray")
             qb.add_tag(t["hash"], REVIEW_TAG)
             try:
                 qb.control("stop", [t["hash"]])  # no seeding while it waits
@@ -861,13 +929,17 @@ def unsorted_pass(osub, tmdb, cfg):
         tried = i + 1
         set_progress("Sorting Unsorted", i, total, n)
         note = read_note(p, root)
-        kind = note.get("kind") if note.get("kind") in config.VIDEO_KINDS else \
+        kind = note.get("kind") if note.get("kind") in config.VIDEO_KINDS + ("xxx", "other") else \
             ("tv" if re.search(r"S\d{1,2}E\d{1,3}|\d{1,2}x\d{2}", n, re.I) else "movies")
         rel = os.path.relpath(p, root).replace(os.sep, "/")
         try:
-            items = plan_videos(os.path.splitext(n)[0], [{"name": rel, "size": size}], kind, cfg, tmdb, note=note)
+            items, kind = plan_any(os.path.splitext(n)[0], [{"name": rel, "size": size}], kind, cfg, tmdb, note=note)
             for it in items:
                 it["src"] = p
+                if note.get("returned"):
+                    it["returned"] = True
+            if cfg.get("approve_moves", True):
+                raise NeedsReview("", items)
             stem = os.path.splitext(n)[0]
             subs = [x for x in os.listdir(os.path.dirname(p)) if x.lower().endswith(".srt") and x.startswith(stem + ".")]
             rel_dir = os.path.dirname(rel)
@@ -892,7 +964,7 @@ def unsorted_pass(osub, tmdb, cfg):
                 it["src"] = p
             if items:
                 activity.add_review(n, "", kind, e.args[0], items)
-                activity.log(n, "review", "", e.args[0])
+                activity.log(n, "review", "", e.args[0] or "ready to organize")
         except Exception as e:  # one bad file must not stop the rest
             log.warning("couldn't sort %s: %s", p, e)
             activity.log(n, "error", "", f"Unsorted: {e}"[:200])

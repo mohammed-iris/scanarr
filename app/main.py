@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
-from . import activity, addtorrent, auth, backups, config, folderguard, folders, indexers, qbitsearch, youtube, naming, processor, proxy, watch
+from . import activity, addtorrent, auth, backups, config, folderguard, folders, indexers, library, memory, qbitsearch, youtube, naming, processor, proxy, watch
 from .qbit import QBit, QBitError
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -832,6 +832,114 @@ def approve(rid: int, payload: dict = Body(...)):
 def dismiss(rid: int):
     activity.set_review_status(rid, "dismissed")
     return {"ok": True}
+
+
+# ---------------- Library: Unsorted (waiting for your OK) and the Collection
+def _lib_call(fn, *a):
+    try:
+        return fn(*a)
+    except folders.FoldersUnavailable as e:
+        raise HTTPException(502, str(e))
+    except (ValueError, OSError) as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/library/unsorted")
+def library_unsorted():
+    cfg = config.load()
+    torrents = None
+    try:
+        qb = _qb()
+        try:
+            torrents = qb.list()
+        finally:
+            qb.close()
+    except Exception:
+        pass
+    return library.unsorted_view(cfg, torrents)
+
+
+@app.post("/api/library/items/{rid}/plan")
+def library_plan(rid: int, payload: dict = Body(...)):
+    r = _lib_call(library.replan, rid, payload, config.load())
+    return {"ok": True, "reason": r.get("reason") or "", "kind": r["kind"]}
+
+
+@app.post("/api/library/items/{rid}/names")
+def library_names(rid: int, payload: dict = Body(...)):
+    _lib_call(library.set_names, rid, payload.get("names") or [], config.load())
+    return {"ok": True}
+
+
+@app.get("/api/library/items/{rid}/matches")
+def library_matches(rid: int, q: str = ""):
+    try:
+        return library.candidates(rid, config.load(), q or None)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+    except httpx.HTTPError as e:
+        raise HTTPException(502, f"TMDb: {e}")
+
+
+@app.post("/api/library/organize")
+def library_organize(payload: dict = Body(...)):
+    ids = [int(x) for x in payload.get("ids") or []]
+    fixes = [int(x) for x in payload.get("fixes") or []]
+    if not ids and not fixes:
+        raise HTTPException(400, "Nothing ticked.")
+    job = _lib_call(library.organize, ids, fixes, config.load())
+    return dict(job)
+
+
+@app.get("/api/library/organize")
+def library_organize_status():
+    return dict(library.JOB)
+
+
+@app.post("/api/library/check")
+def library_check():
+    """Check Collection: look for better names, language folders and NSFW files in Movies/TV."""
+    from . import reorganize
+    try:
+        reorganize.start("preview", config.load())
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    return {"ok": True}
+
+
+@app.post("/api/library/fs/{action}")
+def library_fs(action: str, payload: dict = Body(...)):
+    cfg = config.load()
+    paths = payload.get("paths") or []
+    if action == "mkdir":
+        r = _lib_call(library.mkdir, cfg, payload.get("path", ""), payload.get("name", ""))
+    elif action == "rename":
+        r = _lib_call(library.rename, cfg, payload.get("path", ""), payload.get("name", ""))
+    elif action == "move":
+        r = _lib_call(library.move, cfg, paths, payload.get("dest", ""))
+    elif action == "recycle":
+        r = _lib_call(library.recycle, cfg, paths)
+    elif action == "sendback":
+        r = _lib_call(library.send_back, cfg, paths, payload.get("kind") or None)
+        wake()
+    else:
+        raise HTTPException(404, "unknown action")
+    threading.Thread(target=processor.refresh_index, daemon=True).start()
+    return {"ok": True, "result": r}
+
+
+@app.get("/api/memory")
+def memory_info():
+    """Where Scanarr's memory file is and how big (Settings > System)."""
+    return memory.info()
+
+
+@app.get("/api/memory/download")
+def memory_download():
+    p = memory.path()
+    if not os.path.exists(p):
+        raise HTTPException(404, "Nothing learned yet.")
+    return FileResponse(p, media_type="application/json", filename=memory.FILE_NAME)
 
 
 @app.get("/api/renames")

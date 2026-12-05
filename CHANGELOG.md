@@ -5,6 +5,31 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-05
+
+The app is now in blocks: **Search**, **Downloads**, **Library**, then **Logs** and **Settings**. Nothing moves into your Collection until you say so.
+
+### Library
+- **Collection** tab: the file explorer for every folder, including Unsorted and a new **Recycle** folder. Select with checkboxes, Ctrl+click, Shift+click, Shift+↑/↓ or Ctrl+A, then **Rename**, **Move to**, **Set type**, **↩ Send back to Unsorted** (the undo) or **Recycle** (nothing is deleted). Plus **New folder**, a filter box, and double-click to open folders.
+- **Unsorted** tab (replaces Needs review): everything waiting for your OK, with a poster, what it will become, and its status: **Pending**, **Fetching**, **Returned** (sent back from the Collection) or **Fix** (from Check Collection). Items missing something stay Pending with a short note.
+- **Change anything before it moves:** type (Movie, TV, NSFW, Other), title, year, language and file name. **Wrong match?** lists other TMDb results to pick from. The panel shows exactly what Organize will do.
+- **Organize** moves the ticked items: it creates the folders, renames, adds subtitles and an .nfo, and removes leftovers.
+- **Check Collection** (replaces Re-organize) suggests better names, language folders, and NSFW files sitting in Movies or TV. They appear as **Fix** to tick and Organize.
+- **Ask me first** is the new default (Settings → Library → Moving files into the Collection). Choose Automatic to have Scanarr file what it's sure about by itself.
+
+### NSFW
+- Adult releases go to **Extras** even when the indexer files them under Movies: an "XXX" tag, a known studio name first, or the `Studio.24.11.30.Name` pattern. They get no .nfo and no subtitles. Checked against lookalikes such as *Bang Bang (2014)* and *Private Practice*.
+- Your existing MylfLabs-style files in Movies show up under **Check Collection** as "NSFW in Movies".
+
+### Scanarr memory
+- Scanarr quietly learns from your choices: a studio you set to NSFW, a match you corrected. It also keeps a record of everything you organize, so it decides better next time. Stored as one JSON file in the Config folder (`scanarr-memory.json`). Download it in Settings → System → Backup to keep it or give it to an AI chat. Clear log doesn't touch it; delete the file if it gets big.
+
+### Consistent everywhere
+- One tab style for every page: Downloads (**Torrents | YouTube**), Library (**Collection | Unsorted**), Logs (**Log | History**) and Settings (**Settings | Apps**). The same selection bar, checkboxes and buttons everywhere.
+- Watchlist is at the top of the Search sidebar. The warning triangles are gone.
+- On a phone, Unsorted shows cards (long-press to select) and the editor opens as a bottom sheet.
+- The separate **Import CSV** button is gone: **+ Add** takes CSV rows or a .csv file.
+
 ## [1.6.0] - 2026-12-04
 
 A new look, the same on every page, and an app that feels like a program instead of a web page.

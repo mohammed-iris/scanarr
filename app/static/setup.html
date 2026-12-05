@@ -33,7 +33,7 @@ input[type=text],input[type=password],input[type=number],input[type=url]{width:1
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .msg{font-size:12px;margin-top:6px}.msg div::before{margin-right:6px}
 .msg.ok{color:var(--ok)}.msg.warn{color:var(--warn)}.msg.error{color:var(--bad)}
-.msg.ok div::before{content:"✓"}.msg.warn div::before{content:"⚠"}.msg.error div::before{content:"✕"}.msg.info{color:var(--dim)}
+.msg.ok div::before{content:"✓"}.msg.warn div::before{content:""}.msg.error div::before{content:"✕"}.msg.info{color:var(--dim)}
 .btn{background:var(--acc);color:#fff;border:0;border-radius:var(--r);padding:7px 16px;cursor:pointer;font:inherit;font-weight:500;box-shadow:var(--shadow-btn);transition:background .15s}
 .btn:hover{background:var(--acc2)}.btn:disabled{opacity:.45;cursor:default}
 .btn.sec{background:var(--l3);color:var(--text);box-shadow:inset 0 0 0 1px var(--line2)}.btn.sec:hover{background:var(--hover2)}.btn.danger{background:#dc2626}
@@ -137,7 +137,7 @@ welcome(){
   const ex=ENV.existing,p=ENV.platform;
   $('#main').innerHTML=`<h2>Set up Scanarr</h2><p class="lead">This wizard installs <b>Scanarr</b>, <b>qBittorrent</b> and <b>Prowlarr</b> as Docker containers, connects them to each other and tests everything. It works the same on Windows, Mac, Linux and a NAS. Every value has a recommendation and is checked before anything is installed.</p>
   ${ENV.docker?`<div class="banner">✓ Docker access works - the wizard can check folders and ports, install, and test. Detected: <b>${esc(p.os)}</b>.</div>`
-   :`<div class="banner warn">⚠ This wizard has no Docker access (your Docker UI may not allow it). You can still fill everything in; at the end you get <b>one compose file</b> to paste into your Docker UI (Project / Stack → Create).</div>`}
+   :`<div class="banner warn">This wizard has no Docker access (your Docker UI may not allow it). You can still fill everything in; at the end you get <b>one compose file</b> to paste into your Docker UI (Project / Stack → Create).</div>`}
   ${ex?`<div class="card"><b>Scanarr is already installed here</b> (${ex.containers.length} containers: ${ex.containers.map(c=>esc(c.service)+' '+esc(c.state)).join(', ')}).<br><br>
     <div class="row"><button class="btn" onclick="startRepair()">Change settings / repair</button><button class="btn sec" onclick="startUpdate()">Update to the latest version</button><button class="btn sec danger" onclick="showUninstall()">Uninstall…</button></div>
     <div id="unbox"></div></div>`:''}
@@ -242,7 +242,7 @@ review(){
   const errs=Object.entries(V).filter(([k,v])=>v==='error');
   const row=(l,v,s)=>`<tr><td>${l}</td><td class="m">${v}</td><td>${s?`<a href="#" onclick="jump(${s});return false">Edit</a>`:''}</td></tr>`;
   $('#main').innerHTML=`<h2>Review</h2><p class="lead">Check everything, then ${ENV.docker?'install':'get your compose file'}. Nothing has been changed on this machine yet${ENV.docker?' (except creating the empty folders)':''}.</p>
-   ${errs.length?`<div class="banner warn">⚠ Please fix: ${errs.map(([k])=>esc(k)).join(', ')}</div>`:''}
+   ${errs.length?`<div class="banner warn">Please fix: ${errs.map(([k])=>esc(k)).join(', ')}</div>`:''}
    <table class="sum">
     ${row('Temp',esc(A.temp),1)}${row('Collection',esc(A.completed),1)}${row('Config',esc(A.config),1)}${row('File owner',`${A.puid}:${A.pgid}`,1)}
     ${row('Login',esc(A.username)+' / '+'•'.repeat(Math.min(A.password.length,12)),2)}
@@ -303,7 +303,7 @@ function showUninstall(){$('#unbox').innerHTML=`<div class="card" style="margin-
 function payload(){const p={...A,_kind:DEV,_mode:mode};for(const k of Object.keys(p))if(k.startsWith('_')&&!['_kind','_mode'].includes(k))delete p[k];return p}
 async function runInstall(){
   try{await api('/api/install',payload())}catch(e){$('#inst').innerHTML=`<div class="banner warn">✕ ${esc(e.message)}</div><button class="btn sec" onclick="step=6;render()">Back to review</button>`;return}
-  const ic={run:'◌',ok:'✓',error:'✕',warn:'⚠'};
+  const ic={run:'◌',ok:'✓',error:'✕',warn:''};
   const poll=async()=>{const j=await api('/api/job');
     $('#inst').innerHTML=`<div class="steps card">${j.steps.map(s=>`<div class="s ${s.status}"><span class="ic">${ic[s.status]}</span><div><b>${esc(s.name)}</b><div class="rec">${esc(s.detail)}</div></div></div>`).join('')}</div>`+(j.done?finished(j):'');
     if(!j.done)setTimeout(poll,1500);else if(j.ok!==null)drawQR()};poll()}
@@ -311,7 +311,7 @@ function scanarrURL(){return `http://${location.hostname}:${A.scanarr_port}`}
 function finished(j){
   if(j.ok===false&&j.result&&j.result.error)return `<div class="banner warn">✕ Install stopped: ${esc(j.result.error)}</div><div class="row"><button class="btn sec" onclick="step=6;render()">Back to review</button></div>`;
   const rep=(j.result&&j.result.report)||{};
-  return `<div class="card"><h2 style="font-size:18px">${j.ok?'✓ All set':'⚠ Installed - finishing in the background'}</h2><p>${esc(j.result.summary)}</p>
+  return `<div class="card"><h2 style="font-size:18px">${j.ok?'✓ All set':'Installed - finishing in the background'}</h2><p>${esc(j.result.summary)}</p>
    ${Object.entries(rep).filter(([k])=>k!=='done').map(([k,v])=>`<div class="msg ${v.ok?'ok':'warn'}"><div>${esc(k)}: ${esc(v.msg)}</div></div>`).join('')}
    <div class="row" style="margin:14px 0"><a class="btn" href="${scanarrURL()}" target="_blank" rel="noopener" style="text-decoration:none">Open Scanarr</a>
      <button class="btn sec" onclick="downloadSummary()">Save setup summary</button><button class="btn sec" onclick="removeWizard()">Remove this setup wizard</button></div>
