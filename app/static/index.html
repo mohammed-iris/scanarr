@@ -400,7 +400,7 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
         <div id="sbar">
           <button id="mfilter" class="monly btn sec2" title="Filters" aria-label="Filters"><svg class="i" style="width:18px;height:18px" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span id="mfcount"></span></button>
           <form id="cmd" autocomplete="off" role="search">
-            <div class="srcseg" role="tablist" aria-label="Search source"><button type="button" data-src="prowlarr" title="Torrents found through your Prowlarr indexers">Prowlarr</button><button type="button" data-src="qbit" title="Torrents found with qBittorrent's own search plugins">QBit</button><button type="button" data-src="yt" title="YouTube and other video sites (yt-dlp): videos, playlists, a whole list from a CSV">YouTube</button></div>
+            <div class="srcseg" role="tablist" aria-label="Search source"><button type="button" data-src="prowlarr" title="Prowlarr indexers">Prowlarr</button><button type="button" data-src="qbit" title="qBittorrent search plugins">QBit</button><button type="button" data-src="yt" title="YouTube and other video sites">YouTube</button></div>
             <svg class="i" style="width:16px;height:16px;color:var(--dim)" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>
             <input id="q" aria-label="Search all indexers" placeholder="Search all indexers…" enterkeyhint="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="qrecent">
             <button type="button" id="qclear" hidden aria-label="Clear the search" title="Clear the search and results (Esc)"><svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" stroke-width="1.6"/></svg></button>
@@ -409,8 +409,8 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
             <div id="qrecent" role="listbox" hidden></div>
           </form>
           <label id="ftextbox" class="donly"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><input id="ftext" placeholder="Filter results…" aria-label="Filter results"></label>
-          <button class="btn sec2 donly" id="watchbtn" hidden onclick="watchThis()" title="Re-check this search automatically and tell me when something new appears">☆ Watch</button>
-          <button class="btn" onclick="openAdd()" title="Add a .torrent file or magnet link (or drop a .torrent anywhere)" aria-label="Add torrent">+<span class="donly"> Add</span></button>
+          <button class="btn sec2 donly" id="watchbtn" hidden onclick="watchThis()" title="Notify me about new results">☆ Watch</button>
+          <button class="btn" onclick="openAdd()" title="Add a magnet link or .torrent file" aria-label="Add torrent">+<span class="donly"> Add</span></button>
         </div>
         <div class="toolbar" style="border-bottom:0;min-height:26px;padding-top:0;padding-bottom:4px"><span id="fcount" hidden></span><span id="rcount" class="dim"></span><span id="rerrs"></span><span class="grow"></span></div>
         <div id="fchips"></div>
@@ -425,7 +425,7 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
               <tbody></tbody></table>
           </div>
           <div id="sash"></div>
-          <div id="panel"><div class="ph"><span>Details</span><button id="sheetclose" aria-label="Close">✕</button></div><div id="detail"><div class="dim" style="padding:8px 0">Select a result to see details and what it will be renamed to.</div></div></div>
+          <div id="panel"><div class="ph"><span>Details</span><button id="sheetclose" aria-label="Close">✕</button></div><div id="detail"><div class="dim" style="padding:8px 0">Select a result to see details.</div></div></div>
         </div>
       </div>
 
@@ -446,57 +446,56 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
       <div class="view" id="v-ytdl">
         <div class="gtabs" data-g="downloads"></div>
         <div id="ytbox" style="display:flex;flex-direction:column;min-height:0;flex:1">
-          <div class="toolbar"><span id="ytstat" class="dim" style="font-size:12.5px"></span><span class="grow"></span><span class="tgroup"><button class="tb" onclick="ytClearDone()" title="Remove finished, failed and skipped downloads from this list">Clear finished</button></span></div>
+          <div class="toolbar"><span id="ytstat" class="dim" style="font-size:12.5px"></span><span class="grow"></span><span class="tgroup"><button class="tb" onclick="ytClearDone()" title="Remove finished, failed and skipped items">Clear finished</button></span></div>
           <div class="grid" style="flex:1;min-height:0"><table id="ytjobs"><colgroup><col><col style="width:70px"><col style="width:150px"><col style="width:110px"><col style="width:120px"></colgroup>
             <thead><tr><th>Name</th><th>As</th><th>Progress</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div></div>
-        <div id="ytempty" class="empty" hidden>No YouTube downloads. Search YouTube, or paste a video or playlist link (or CSV rows) into <b>+ Add</b>.</div>
+        <div id="ytempty" class="empty" hidden>No YouTube downloads.</div>
       </div>
 
       <!-- FILES -->
       <div class="view" id="v-files">
         <div class="gtabs" data-g="library"></div>
         <div class="toolbar"><button class="btn sec2 xs ib" id="fback" title="Up one folder">‹</button><span id="fcrumb"></span>
-          <button class="btn sec2 xs ib" id="frefresh" title="Look at the folders again now (wakes the HDD if it's asleep)">⟳</button><span class="grow"></span>
+          <button class="btn sec2 xs ib" id="frefresh" title="Refresh">⟳</button><span class="grow"></span>
           <input id="ffilter" placeholder="Filter this folder…" style="width:200px">
           <span class="tgroup"><button class="tb" id="fmkdir" title="New folder here"><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/><path d="M12 11v5M9.5 13.5h5"/></svg><span class="l">New folder</span></button></span></div>
         <div class="selbar" id="fselbar" hidden><b id="fselcount"></b>
-          <span class="tgroup"><button class="tb" data-fa="rename" title="Rename (subtitles and .nfo follow)"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span class="l">Rename</span></button><button class="tb" data-fa="move" title="Move to another folder"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/><path d="M12 14h6m-2-2 2 2-2 2"/></svg><span class="l">Move to</span></button><select id="ftype" class="tb" title="Set type: sends the items back to Unsorted as this type, to be organized again"><option value="">Set type</option><option value="movies">Movie</option><option value="tv">TV</option><option value="xxx">NSFW</option><option value="other">Other</option></select><button class="tb" data-fa="sendback" title="Undo: back to Unsorted, where you can change it and organize it again"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span class="l">Send back</span></button></span>
-          <span class="tgroup"><button class="tb dg" data-fa="recycle" title="Moves to the Recycle folder; nothing is deleted"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span class="l">Recycle</span></button></span>
+          <span class="tgroup"><button class="tb" data-fa="rename" title="Rename (subtitles and .nfo follow)"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span class="l">Rename</span></button><button class="tb" data-fa="move" title="Move to another folder"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/><path d="M12 14h6m-2-2 2 2-2 2"/></svg><span class="l">Move to</span></button><select id="ftype" class="tb" title="Set type and return to Unsorted"><option value="">Set type</option><option value="movies">Movie</option><option value="tv">TV</option><option value="xxx">NSFW</option><option value="other">Other</option></select><button class="tb" data-fa="sendback" title="Return to Unsorted"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span class="l">Send back</span></button></span>
+          <span class="tgroup"><button class="tb dg" data-fa="recycle" title="Move to Collection/Recycle"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span class="l">Recycle</span></button></span>
           <span class="grow"></span><button class="tb txt" onclick="fselClear()">Clear <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
         <div class="lostbanner" id="lostfld" hidden><span id="lostmsg"></span> <button class="btn sec2 xs" onclick="confirmFolders()">This is the right folder</button></div>
         <div class="toolbar" style="padding-top:4px;padding-bottom:4px;min-height:28px"><code id="fhost" class="dim" style="font:12px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></code></div>
         <div class="grid" id="fgrid" tabindex="0"><table id="ftable"><colgroup><col style="width:36px"><col><col style="width:90px"><col style="width:110px"></colgroup>
           <thead><tr><th><span class="cb" id="fall" title="Select all"></span></th><th>Name</th><th class="num">Size</th><th class="num">Modified</th></tr></thead><tbody></tbody></table></div>
-        <div class="hint dim">Click selects · Ctrl+click adds · Shift+click or Shift+↑↓ selects a range · Ctrl+A all · double-click opens · Esc clears</div>
       </div>
 
       <!-- LIBRARY > UNSORTED -->
       <div class="view" id="v-unsorted">
         <div class="gtabs" data-g="library"></div>
         <div class="toolbar"><b id="ucount" style="font-size:14px;color:var(--bright)"></b>
-          <span class="tgroup"><button class="tb" id="uscan" title="Look in the Unsorted folder now: picks up files you dropped in by hand (on Windows and Mac Scanarr can't see new files by itself)">⟳ Scan Unsorted</button>
-<button class="tb" id="ucheck" title="Look through the Collection for better names, language folders and NSFW files in Movies or TV. Suggestions appear here as Fix.">⟳ Check Collection</button></span>
+          <span class="tgroup"><button class="tb" id="uscan" title="Scan the Unsorted folder for new files">⟳ Scan Unsorted</button>
+<button class="tb" id="ucheck" title="Find misplaced or badly named items in the Collection">⟳ Check Collection</button></span>
           <span id="ucheckst" class="dim"></span><span class="grow"></span><input id="ufilter" placeholder="Filter…" style="width:200px"></div>
         <div class="selbar" id="uselbar" hidden><b id="uselcount"></b>
-          <span class="tgroup"><select id="utype" class="tb" title="Set type for the ticked items"><option value="">Set type</option><option value="movies">Movie</option><option value="tv">TV</option><option value="xxx">NSFW</option><option value="other">Other</option></select><button class="tb" onclick="uSelPending()" title="Tick every item that's ready"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span class="l">Select all Pending</span></button></span>
+          <span class="tgroup"><select id="utype" class="tb" title="Set type for the ticked items"><option value="">Set type</option><option value="movies">Movie</option><option value="tv">TV</option><option value="xxx">NSFW</option><option value="other">Other</option></select><button class="tb" onclick="uSelPending()" title="Select all Pending items"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span class="l">Select all Pending</span></button></span>
           <span class="grow"></span><button class="tb txt" onclick="uselClear()">Clear <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-          <span id="uneed" class="dim" hidden style="font-size:12px">Fill in what's missing (amber note) before organizing</span><button class="btn" id="ugo">Organize</button></div>
+          <span id="uneed" class="dim" hidden style="font-size:12px">Complete the highlighted fields</span><button class="btn" id="ugo">Organize</button></div>
         <div class="ubody"><div class="ulist" id="ulist" tabindex="0"></div><aside class="upane" id="upane"></aside></div>
-        <div class="foot dim" id="ufoot">Nothing moves until you press Organize. Anything in the Collection can go back here with ↩ Send back.</div>
+        
       </div>
 
       <!-- ACTIVITY -->
       <!-- REVIEW -->
       <div class="view" id="v-review">
         <div class="tabs"><div class="tab">Needs review</div></div>
-        <div class="toolbar"><span class="dim">Nothing was touched. Fix the name and approve.</span></div>
+        <div class="toolbar"><span class="dim">Correct the name, then approve.</span></div>
         <div class="grid" id="rvlist" style="padding:12px 16px"></div>
       </div>
 
       <!-- RENAMED -->
       <div class="view" id="v-renamed">
         <div class="gtabs" data-g="logs"></div>
-        <div class="toolbar"><span class="tgroup"><button class="tb" id="procnow">Check now</button><a class="tb" style="text-decoration:none" href="/api/renames.csv" download title="Every original name next to its new name, as a spreadsheet file">Download list (CSV)</a></span><span class="grow"></span><input id="nfilter" placeholder="Filter…" style="width:220px"></div>
+        <div class="toolbar"><span class="tgroup"><button class="tb" id="procnow">Check now</button><a class="tb" style="text-decoration:none" href="/api/renames.csv" download title="Export as CSV">Download list (CSV)</a></span><span class="grow"></span><input id="nfilter" placeholder="Filter…" style="width:220px"></div>
         <div class="grid"><table id="ntable"><colgroup><col style="width:140px"><col style="width:32%"><col><col style="width:70px"><col style="width:120px"></colgroup>
           <thead><tr><th>When</th><th>Original</th><th>Renamed to</th><th>Subs</th><th></th></tr></thead><tbody></tbody></table></div>
       </div>
@@ -504,7 +503,7 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
       <!-- WATCHLIST -->
       <div class="view" id="v-watch">
         <div class="tabs"><div class="tab">Watchlist</div></div>
-        <div class="toolbar"><span class="dim" id="wnote">Saved searches, re-checked automatically. Nothing downloads by itself.</span></div>
+        <div class="toolbar"><span class="dim" id="wnote">Saved searches. Checked automatically; nothing downloads without you.</span></div>
         <div class="grid" id="wlist" style="padding:12px 16px"></div>
       </div>
 
@@ -528,11 +527,11 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
         <div class="tabs"><div class="tab">Settings</div></div>
         <div id="settings"><div id="stabs" role="tablist"></div><div class="sg">
           <h2 id="s-indexers">Prowlarr</h2>
-          <div class="set"><div class="t">Prowlarr URL</div><div class="d">Every indexer you add in Prowlarr shows up here automatically. Use <code>http://prowlarr:9696</code> when both run in the same Docker compose.</div><input data-p="prowlarr.url"></div>
-          <div class="set"><div class="t">Prowlarr API key</div><div class="d">Prowlarr → Settings → General → Security → API Key.</div><input data-p="prowlarr.api_key" type="password"></div>
+          <div class="set"><div class="t">Prowlarr URL</div><div class="d">Default in Docker: <code>http://prowlarr:9696</code></div><input data-p="prowlarr.url"></div>
+          <div class="set"><div class="t">Prowlarr API key</div><div class="d">Prowlarr → Settings → General → API Key</div><input data-p="prowlarr.api_key" type="password"></div>
           <div class="set"><button class="btn sec2 xs" id="testpr">Test &amp; sync indexers</button> <span id="prres"></span><div id="prlist" class="d" style="margin-top:6px"></div></div>
           <div class="set"><div class="t" style="display:flex;align-items:center;gap:8px">Indexer health <button class="btn sec2 xs" id="testall">Test all</button> <span id="testallres" class="dim" style="font-weight:normal;font-size:12px"></span></div>
-            <div class="d">Response time and reliability from your recent searches, plus the same test Prowlarr runs. An indexer that gives a real error 3 times in a row is paused for 30 minutes; a passing test brings it straight back.</div>
+            <div class="d">Indexers that fail 3 times in a row are paused for 30 minutes.</div>
             <table class="kinds" id="ihtable"><thead><tr><th>Indexer</th><th>Status</th><th>Last response</th><th>Success</th><th>Last test</th><th></th></tr></thead><tbody></tbody></table><div id="ihcf"></div>
             <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="dim">Give up on an indexer after</span><input data-p="indexer_timeout" type="number" min="3" style="max-width:80px"><span class="dim">seconds · marked slow after half of this</span></div>
             <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="dim">Test every indexer every</span><input data-p="indexer_test_hours" type="number" min="0" style="max-width:80px"><span class="dim">hours · 0 = off</span></div></div>
@@ -542,13 +541,13 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;max-width:700px"><select data-p="prefs.hide_cam" data-bool style="max-width:260px"><option value="true">Hide CAM / TS by default</option><option value="false">Show CAM / TS</option></select>
               <select data-p="prefs.hide_suspicious" data-bool style="max-width:300px"><option value="false">Show suspiciously small (flagged)</option><option value="true">Hide suspiciously small by default</option></select></div></div>
           <div class="set"><div class="t">Extra Torznab feeds <span>· optional</span></div>
-            <div class="d">Only for feeds that aren't in Prowlarr (e.g. a Jackett instance).</div>
+            <div class="d">For feeds not in Prowlarr, such as Jackett.</div>
             <div id="idxlist"></div><button class="btn sec2 xs" id="addidx">Add feed</button></div>
 
           <h2 id="s-qbit">qBittorrent</h2>
-          <div class="set"><div class="t">Web UI URL</div><div class="d">Address of qBittorrent's Web UI as seen from Scanarr, e.g. <code>http://qbittorrent:9090</code> (use your Web UI port).</div><input data-p="qbit.url"></div>
-          <div class="set"><div class="t">API key</div><div class="d">qBittorrent 5.2+: Options → Web UI → API Key → Generate, then copy it here (starts with <code>qbt_</code>).</div><input data-p="qbit.api_key" type="password" placeholder="qbt_…"></div>
-          <div class="set"><div class="t">Username / password <span>· only for qBittorrent older than 5.2</span></div><div class="d">Leave empty when you use an API key.</div>
+          <div class="set"><div class="t">Web UI URL</div><div class="d">Default in Docker: <code>http://qbittorrent:9090</code></div><input data-p="qbit.url"></div>
+          <div class="set"><div class="t">API key</div><div class="d">qBittorrent 5.2+: Options → Web UI → API Key</div><input data-p="qbit.api_key" type="password" placeholder="qbt_…"></div>
+          <div class="set"><div class="t">Username / password <span>· only for qBittorrent older than 5.2</span></div><div class="d">Not needed with an API key.</div>
             <div style="display:flex;gap:8px;max-width:520px"><input data-p="qbit.username" placeholder="username"><input data-p="qbit.password" type="password" placeholder="password"></div></div>
           <div class="set"><button class="btn sec2 xs" id="testqb">Test connection</button> <span id="qbres"></span></div>
 
@@ -556,51 +555,51 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
           <div id="qbopts"><div class="set dim">Loading from qBittorrent…</div></div>
 
           <h2 id="s-qbplugins">qBittorrent search plugins</h2>
-          <div class="set"><div class="t">Use them</div><div class="d">The <b>QBit</b> tab in Search always uses them. <b>When Prowlarr is down</b>, the Prowlarr tab uses them by itself (with a note), so you can still search. <b>Always</b> adds their results to every Prowlarr search (duplicates are shown once).</div>
+          <div class="set"><div class="t">Use them</div><div class="d">Plugins are always used in the QBit tab.</div>
             <select data-p="qbit_search"><option value="fallback">When Prowlarr is down</option><option value="always">Always, with Prowlarr</option><option value="off">Only in the QBit tab</option></select></div>
-          <div class="set"><div class="t">Installed plugins</div><div class="d">Plugins are small Python files that run inside qBittorrent. Only install ones from sources you trust, e.g. the <a href="https://github.com/qbittorrent/search-plugins/wiki/Unofficial-Search-Plugins" target="_blank" rel="noopener" style="color:var(--acc2)">qBittorrent plugin list</a>.</div>
+          <div class="set"><div class="t">Installed plugins</div><div class="d">Install plugins from trusted sources only, such as the <a href="https://github.com/qbittorrent/search-plugins/wiki/Unofficial-Search-Plugins" target="_blank" rel="noopener" style="color:var(--acc2)">qBittorrent plugin list</a>.</div>
             <div id="qbplist" class="d">…</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input id="qbpurl" placeholder="https://…/plugin.py" style="flex:1;min-width:260px"><button class="btn sec2" id="qbpinst">Install</button><button class="btn sec2" id="qbpupd" title="Update every installed plugin">Update all</button></div></div>
           <h2 id="s-library">Organizing</h2>
           <div class="set" id="stackfld" hidden><div class="t">Your folders <span>· on this computer or NAS</span></div>
-            <div class="d">Change where downloads go: Scanarr checks the folder, then restarts the apps with it (about a minute, nothing to set in qBittorrent). Files already in the old folder stay there - move them yourself if you want them in the new one. Config (the apps' own settings) is changed with the setup wizard.</div>
+            <div class="d">Changing a folder restarts the apps. Existing files are not moved. To change Config, run the setup wizard.</div>
             <div class="kv" style="max-width:760px"><div class="k">Config</div><div class="v" id="sf-config">—</div></div>
             <div class="sfrow"><label>Temp <span class="dim">· unfinished downloads, SSD</span></label><div class="row2"><input id="sf-temp" spellcheck="false"><button class="btn sec2 xs" onclick="sfCheck('temp')">Check</button></div><div class="msg" id="sf-temp-m"></div></div>
-            <div class="sfrow"><label>Collection <span class="dim">· finished movies, TV and everything else, HDD</span></label><div class="row2"><input id="sf-completed" spellcheck="false"><button class="btn sec2 xs" onclick="sfCheck('completed')">Check</button></div><div class="msg" id="sf-completed-m"></div></div>
+            <div class="sfrow"><label>Collection <span class="dim">· finished files, HDD</span></label><div class="row2"><input id="sf-completed" spellcheck="false"><button class="btn sec2 xs" onclick="sfCheck('completed')">Check</button></div><div class="msg" id="sf-completed-m"></div></div>
             <div class="paths" id="sf-examples"></div>
             <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="btn" id="sf-apply" onclick="sfApply()">Use these folders</button><span class="dim" id="sf-note"></span></div>
             <div id="sf-job" style="margin-top:8px"></div></div>
           <div class="set"><div class="t">Folders <span>· as qBittorrent sees them</span></div>
-            <div class="d" id="fld-help">Set them in qBittorrent → Options → Downloads: <b>Default Save Path</b> = Collection, <b>Use another path for incomplete torrents</b> = Temp. Point them at local folders for testing or NAS folders later — nothing changes here.</div>
+            <div class="d" id="fld-help">qBittorrent → Options → Downloads: <b>Default Save Path</b> = Collection, <b>incomplete torrents</b> = Temp.</div>
             <div class="kv" id="fldinfo" style="max-width:700px"><div class="k">Collection</div><div class="v dim">click Test connection above</div></div>
             <button class="btn sec2 xs" id="qbfix" hidden onclick="qbFix()" style="margin-top:6px">Point qBittorrent back at your folders</button></div>
-          <div class="set"><div class="t">Download types</div><div class="d">Type is picked from the indexer's category. Everything downloads into <code>Temp</code> (<code>Temp/Prowlarr</code> or <code>Temp/QBit</code>). Finished <b>Movies</b> and <b>TV</b> land in <code>Unsorted</code>, where they get subtitles, a clean name (<span class="clean">Title (Year).mkv</span>, <span class="clean">Show S01E01 - Episode Title.mkv</span>) and their place in Movies or TV. Files you drop into <code>Unsorted</code> by hand get the same. Other types go straight to their own folder.</div>
+          <div class="set"><div class="t">Download types</div><div class="d">Movies and TV go to <code>Unsorted</code> to be organized. Other types go to their own folder.</div>
             <table class="kinds"><thead><tr><th>Type</th><th>qBittorrent category</th><th>Folder inside Collection</th></tr></thead><tbody id="kindrows"></tbody></table></div>
-          <div class="set"><div class="t">Torrents added directly in qBittorrent</div><div class="d">Rename finished movies/episodes from those too (type guessed from the file name). Anything else is left where qBit saved it.</div>
+          <div class="set"><div class="t">Torrents added directly in qBittorrent</div><div class="d">Organize movies and episodes added outside Scanarr.</div>
             <select data-p="process_external" data-bool><option value="true">Handle them too</option><option value="false">Ignore them</option></select></div>
-          <div class="set"><div class="t">Readable names for Extras and Other</div><div class="d">When a download finishes, drop the format tags: <code>Studio.2023.Title.XXX.1080p.HEVC.x265-GRP</code> becomes <code>Studio - Title (2023)</code>. Every rename can be undone.</div><select data-p="tidy_names" data-bool><option value="true">On</option><option value="false">Off - keep the release name</option></select></div>
-          <div class="set"><div class="t">Extras: a folder per studio</div><div class="d">With a studio in the name: <code>Extras/Studio/Studio - Title (2023)</code>. Without one, it stays in <code>Extras</code>. No database is used for Extras.</div><select data-p="extras_studio_folders" data-bool><option value="true">On</option><option value="false">Off - everything directly in Extras</option></select></div>
-          <div class="set"><div class="t">Language folders</div><div class="d">Sort by the film's or show's <b>original</b> language (from TMDb, else the release name): <code>Movies/Malayalam/Title (Year)/</code>, <code>TV/Korean/Show/Season 01/</code>. A show you already have stays where it is until you re-organize. Movies you already have move with <b>Re-organize library</b> below.</div><select data-p="language_folders" data-bool><option value="true">On</option><option value="false">Off - Movies/Title (Year)/</option></select></div>
-          <div class="set"><div class="t">.nfo files for Jellyfin</div><div class="d">Scanarr writes a small <code>.nfo</code> next to each movie (and <code>tvshow.nfo</code> per show) with the title, year, language and TMDb id, so Jellyfin shows the right film and fetches its poster. Release <code>.nfo</code> files from torrents are deleted.</div><select data-p="write_nfo" data-bool><option value="true">On</option><option value="false">Off</option></select></div>
+          <div class="set"><div class="t">Readable names for Extras and Other</div><div class="d"><code>Studio.2023.Title.XXX.1080p-GRP</code> → <code>Studio - Title (2023)</code></div><select data-p="tidy_names" data-bool><option value="true">On</option><option value="false">Off - keep the release name</option></select></div>
+          <div class="set"><div class="t">Extras: a folder per studio</div><div class="d"><code>Extras/Studio/Studio - Title (2023)</code></div><select data-p="extras_studio_folders" data-bool><option value="true">On</option><option value="false">Off - everything directly in Extras</option></select></div>
+          <div class="set"><div class="t">Language folders</div><div class="d">By original language: <code>Movies/Malayalam/Title (Year)/</code></div><select data-p="language_folders" data-bool><option value="true">On</option><option value="false">Off - Movies/Title (Year)/</option></select></div>
+          <div class="set"><div class="t">.nfo files for Jellyfin</div><div class="d">Writes title, year and TMDb ID so Jellyfin matches correctly. Release .nfo files are removed.</div><select data-p="write_nfo" data-bool><option value="true">On</option><option value="false">Off</option></select></div>
           <div class="set"><div class="t">Movie folder layout</div><select data-p="movie_folders" data-bool><option value="true">Movies/Title (Year)/Title (Year).mkv</option><option value="false">Movies/Title (Year).mkv</option></select></div>
-          <div class="set"><div class="t">Moving files into the Collection</div><div class="d"><b>Ask me first</b>: everything waits in <b>Library → Unsorted</b> as Pending; nothing moves until you press Organize. <b>Automatic</b>: Scanarr files what it's sure about by itself, and only unclear items wait in Unsorted. NSFW always goes to Extras.</div><select data-p="approve_moves" data-bool><option value="true">Ask me first</option><option value="false">Automatic</option></select></div>
-          <div class="set"><div class="t">Check the Collection</div><div class="d">Better names, language folders and NSFW files that ended up in Movies or TV: <b>Library → Unsorted → Check Collection</b> lists them as <b>Fix</b> for you to tick and Organize.</div>
+          <div class="set"><div class="t">Moving files into the Collection</div><div class="d"><b>Automatic</b> moves confident matches; the rest wait in Unsorted.</div><select data-p="approve_moves" data-bool><option value="true">Ask me first</option><option value="false">Automatic</option></select></div>
+          <div class="set"><div class="t">Check the Collection</div><div class="d">Library → Unsorted → <b>Check Collection</b></div>
             <div hidden><button id="reorgprev"></button><button id="reorgapply"></button><div id="reorgbox"></div></div></div>
-          <div class="set"><div class="t">TMDb API key</div><div class="d">Free at themoviedb.org. Confirms the title and year — no artwork or metadata is saved. Without it, unclear names go to Needs review more often.</div><div style="display:flex;gap:8px;max-width:620px;align-items:center"><input data-p="tmdb_api_key" type="password"><button class="btn sec2 xs" id="testtmdb" style="white-space:nowrap">Test key</button></div><div id="tmdbres" class="d" style="margin-top:4px"></div></div>
-          <div class="set"><div class="t">Path on your computer <span>· shown in Files</span></div><div class="d">The Collection folder as your laptop sees it, e.g. <code>\\UGREEN-NAS\Media</code> on the NAS or <code>C:\My Data\Completed</code> on Windows. Empty = the path inside Docker.</div><input data-p="host_path" placeholder="\\UGREEN-NAS\Media"></div>
-          <div class="set"><div class="t">Path map <span>· optional</span></div><div class="d">Only if qBittorrent sees the folders under different paths than Scanarr (e.g. qBit in Docker, Scanarr on Windows).</div>
+          <div class="set"><div class="t">TMDb API key</div><div class="d">Free at themoviedb.org. Improves title and year matching.</div><div style="display:flex;gap:8px;max-width:620px;align-items:center"><input data-p="tmdb_api_key" type="password"><button class="btn sec2 xs" id="testtmdb" style="white-space:nowrap">Test key</button></div><div id="tmdbres" class="d" style="margin-top:4px"></div></div>
+          <div class="set"><div class="t">Path on your computer <span>· shown in Files</span></div><div class="d">Collection path as seen from your computer, e.g. <code>\\UGREEN-NAS\Media</code></div><input data-p="host_path" placeholder="\\UGREEN-NAS\Media"></div>
+          <div class="set"><div class="t">Path map <span>· optional</span></div><div class="d">Only when qBittorrent and Scanarr see different paths.</div>
             <div style="display:flex;gap:8px;max-width:520px"><input data-p="path_map.from" placeholder="qBittorrent path"><input data-p="path_map.to" placeholder="Scanarr path"></div></div>
 
           <h2 id="s-subs">Subtitles</h2>
-          <div class="set"><div class="t">Languages</div><div class="d">Comma-separated codes, e.g. <code>en, ml, ta</code>. Saved as <span class="clean">Title (Year).en.srt</span>. Subtitles shipped inside the torrent are used first.</div><input data-p="subtitle_languages"></div>
-          <div class="set"><div class="t">OpenSubtitles API key</div><div class="d">opensubtitles.com → Profile → API consumers → New consumer.</div><input data-p="opensubtitles.api_key" type="password"></div>
-          <div class="set"><div class="t">OpenSubtitles login <span>· username / password</span></div><div class="d">A free account gives a daily download allowance.</div>
+          <div class="set"><div class="t">Languages</div><div class="d">Comma-separated, e.g. <code>en, ml, ta</code></div><input data-p="subtitle_languages"></div>
+          <div class="set"><div class="t">OpenSubtitles API key</div><div class="d">opensubtitles.com → Profile → API consumers</div><input data-p="opensubtitles.api_key" type="password"></div>
+          <div class="set"><div class="t">OpenSubtitles login <span>· username / password</span></div><div class="d">Raises the daily download limit.</div>
             <div style="display:flex;gap:8px;max-width:520px"><input data-p="opensubtitles.username" placeholder="username"><input data-p="opensubtitles.password" type="password" placeholder="password"></div></div>
           <div class="set"><button class="btn sec2 xs" id="testosub">Test OpenSubtitles</button> <span id="osubres"></span></div>
-          <div class="set"><div class="t">Retry missing subtitles <span>· days</span></div><div class="d">New releases often have no subtitles yet. Scanarr retries once a day.</div><input data-p="subtitle_retry_days" type="number" min="0" style="max-width:120px"></div>
+          <div class="set"><div class="t">Retry missing subtitles <span>· days</span></div><div class="d">Checked once a day.</div><input data-p="subtitle_retry_days" type="number" min="0" style="max-width:120px"></div>
 
           <h2 id="s-youtube">YouTube</h2>
-          <div class="set"><div class="t">yt-dlp</div><div class="d">The downloader behind the YouTube tab (it also knows Vimeo, Dailymotion, Internet Archive and hundreds of other sites). YouTube changes often, so Scanarr updates it once a day by itself.</div>
+          <div class="set"><div class="t">yt-dlp</div><div class="d">Also supports Vimeo, Dailymotion and Internet Archive.</div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="ytver" class="dim"></span><button class="btn sec2 xs" id="ytupd">Update now</button>
             <label class="dim" style="display:flex;gap:6px;align-items:center"><select data-p="youtube.auto_update" data-bool><option value="true">Update daily</option><option value="false">Don't update by itself</option></select></label></div></div>
           <div class="set"><div class="t">Quality</div><div class="yform" style="max-width:640px">
@@ -613,61 +612,60 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
             <label>Automatic captions too<select data-p="youtube.auto_captions" data-bool><option value="false">No</option><option value="true">Yes</option></select></label>
             <label class="w2">Video: folder<select data-p="youtube.folder_by"><option value="channel">YouTube/&lt;channel&gt;/</option><option value="playlist">YouTube/&lt;playlist&gt;/ when downloaded from a playlist</option></select></label></div>
             <div class="d" style="margin-top:6px">Movie → <code>Unsorted</code>, then <code>Movies/&lt;Language&gt;/Title (Year)/</code> like any movie. Video → <code>YouTube/&lt;channel&gt;/</code>. Audio → <code>Music/&lt;artist&gt;/&lt;album&gt;/</code>.</div></div>
-          <div class="set"><div class="t">Being gentle with YouTube</div><div class="d">Downloads run one at a time. YouTube blocks IPs that download too fast, so keep these patient.</div>
+          <div class="set"><div class="t">Being gentle with YouTube</div><div class="d">Low values may get your IP blocked by YouTube.</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="dim">Pause between downloads</span><input data-p="youtube.pause_seconds" type="number" min="0" style="max-width:80px"><span class="dim">seconds · speed limit</span><input data-p="youtube.rate_limit_kbps" type="number" min="0" style="max-width:90px"><span class="dim">KB/s (0 = none) · tries</span><input data-p="youtube.retries" type="number" min="1" max="10" style="max-width:60px"></div></div>
-          <div class="set"><div class="t">YouTube sign-in (cookies) <span>· optional</span></div><div class="d">Only if YouTube keeps saying "confirm you're not a bot", or for age-restricted videos. Export <code>cookies.txt</code> for youtube.com with a browser extension (signed in), then paste it here. It's kept in your Config folder and gives access to that YouTube account, so use a spare account if you can.</div>
+          <div class="set"><div class="t">YouTube sign-in (cookies) <span>· optional</span></div><div class="d">For age-restricted videos or "confirm you're not a bot" errors. Use a spare account.</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span id="ytck" class="dim"></span><label class="btn sec2 xs" style="cursor:pointer">Choose cookies.txt…<input type="file" accept=".txt" id="ytckfile" hidden></label><button class="btn sec2 xs" id="ytckdel" hidden>Remove</button></div></div>
           <h2 id="s-safety">Safety &amp; Cleanup</h2>
-          <div class="set"><div class="t">Remove finished torrents</div><div class="d">You don't seed: once a download is done (and renamed), the torrent is removed from qBittorrent. Files are kept.</div>
+          <div class="set"><div class="t">Remove finished torrents</div><div class="d">Files are kept.</div>
             <select data-p="auto_remove" data-bool><option value="true">Remove when finished (no seeding)</option><option value="false">Keep them in qBittorrent</option></select></div>
-          <div class="set"><div class="t">Fake-file guard</div><div class="d">Movie/TV torrents containing <code>.exe .scr .lnk .bat</code>… are a classic malware trick. They're removed with their files as soon as the file list is known.</div>
+          <div class="set"><div class="t">Fake-file guard</div><div class="d">Removes movie and TV torrents that contain <code>.exe</code>, <code>.scr</code>, <code>.lnk</code> or <code>.bat</code> files.</div>
             <select data-p="guard" data-bool><option value="true">On</option><option value="false">Off</option></select></div>
-          <div class="set"><div class="t">Dead torrents</div><div class="d">No progress for this many hours (0 = never check).</div>
+          <div class="set"><div class="t">Dead torrents</div><div class="d">Hours without progress. 0 = off.</div>
             <div style="display:flex;gap:8px;max-width:520px"><input data-p="dead_hours" type="number" min="0" style="max-width:120px"><select data-p="dead_action"><option value="flag">Flag them</option><option value="remove">Remove them (and their partial files)</option></select></div></div>
-          <div class="set"><div class="t">Keep free space <span>· GB</span></div><div class="d">Downloads that would leave less than this free in Temp or Collection are refused (you can override per download).</div><input data-p="min_free_gb" type="number" min="0" style="max-width:120px"></div>
-          <div class="set"><div class="t">Disk-full guard <span>· GB</span></div><div class="d">If Temp or Collection drops below this while downloading, Scanarr pauses the downloads (a full disk corrupts them) and tells you. They resume by themselves when there's room again. 0 = off.</div><input data-p="disk_guard_gb" type="number" min="0" style="max-width:120px"></div>
-          <div class="set"><div class="t">Keep the Log <span>· days</span></div><div class="d">Older Log entries are deleted once a day. At least 30; 0 = keep forever.</div><input data-p="log_keep_days" type="number" min="0" style="max-width:120px"></div>
-          <div class="set"><div class="t">Keep the Renamed history <span>· days</span></div><div class="d">What Undo uses. 0 = keep forever (recommended: it's tiny).</div><input data-p="renames_keep_days" type="number" min="0" style="max-width:120px"></div>
+          <div class="set"><div class="t">Keep free space <span>· GB</span></div><div class="d">Blocks downloads that would go below this.</div><input data-p="min_free_gb" type="number" min="0" style="max-width:120px"></div>
+          <div class="set"><div class="t">Disk-full guard <span>· GB</span></div><div class="d">Pauses downloads below this and resumes when space is free. 0 = off.</div><input data-p="disk_guard_gb" type="number" min="0" style="max-width:120px"></div>
+          <div class="set"><div class="t">Keep the Log <span>· days</span></div><div class="d">Minimum 30. 0 = forever.</div><input data-p="log_keep_days" type="number" min="0" style="max-width:120px"></div>
+          <div class="set"><div class="t">Keep History <span>· days</span></div><div class="d">Needed for undo. 0 = forever.</div><input data-p="renames_keep_days" type="number" min="0" style="max-width:120px"></div>
 
           <h2 id="s-schedule">Schedule <span style="font-size:13px;color:var(--dim)">· HDD-friendly</span></h2>
-          <div class="set"><div class="t">Rename finished downloads</div><div class="d">qBittorrent wakes the HDD anyway when it moves a finished download to Collection, so renaming right then is the most disk-friendly choice. Choose a time window if you prefer; finished downloads wait untouched until then.</div>
-            <select data-p="rename_mode"><option value="immediate">Right away, when qBittorrent finishes moving it (recommended)</option><option value="window">Only during a time window (wakes the HDD again then)</option></select>
+          <div class="set"><div class="t">Rename finished downloads</div>
+            <select data-p="rename_mode"><option value="immediate">Immediately (recommended)</option><option value="window">During a time window</option></select>
             <div style="display:flex;gap:8px;align-items:center;margin-top:6px;max-width:520px"><span class="dim">from</span><input data-p="rename_window.start" type="time" style="max-width:130px"><span class="dim">to</span><input data-p="rename_window.end" type="time" style="max-width:130px"></div></div>
-          <div class="set"><div class="t">Housekeeping</div><div class="d">Scan the <code>Unsorted</code> folder, save subtitles found later, refresh the library index. Missing subtitles are <i>searched</i> daily over the internet using the file's stored fingerprint, and parked on the SSD until the HDD is awake.</div>
-            <select data-p="housekeeping"><option value="awake">Only when the HDD is already awake (a download just finished): never wakes it</option><option value="daily">Once a day at a set time (wakes the HDD once a day)</option><option value="off">Only when I press "Check now"</option></select>
+          <div class="set"><div class="t">Housekeeping</div><div class="d">Scans Unsorted, saves late subtitles and refreshes the library index.</div>
+            <select data-p="housekeeping"><option value="awake">When the HDD is already awake</option><option value="daily">Daily</option><option value="off">Manually</option></select>
             <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="dim">daily at</span><input data-p="housekeeping_time" type="time" style="max-width:130px"></div></div>
-          <div class="set"><div class="t">Slower downloads during set hours</div><div class="d">Now in <a href="#" onclick="document.getElementById('s-qbopts').scrollIntoView({behavior:'smooth'});return false" style="color:var(--acc2)">qBittorrent options</a> above (saved in qBittorrent itself).</div></div>
-          <div class="set"><div class="t">Check qBittorrent every <span>· seconds</span></div><div class="d">Only asks qBittorrent's API, never reads the disk.</div><input data-p="poll_seconds" type="number" min="10" style="max-width:120px"></div>
+          <div class="set"><div class="t">Slower downloads during set hours</div><div class="d">See <a href="#" onclick="document.getElementById('s-qbopts').scrollIntoView({behavior:'smooth'});return false" style="color:var(--acc2)">qBittorrent options</a></div></div>
+          <div class="set"><div class="t">Check qBittorrent every <span>· seconds</span></div><input data-p="poll_seconds" type="number" min="10" style="max-width:120px"></div>
 
           <h2 id="s-notify">Notifications &amp; Watchlist</h2>
-          <div class="set"><div class="t">Phone notifications <span>· optional, via ntfy</span></div><div class="d">Install the free <b>ntfy</b> app on your phone, subscribe to a long random topic name, and paste its URL here (e.g. <code>https://ntfy.sh/scanarr-k3j9x2q7</code>). You'll be told about new watchlist releases, items needing review and blocked fakes.</div>
+          <div class="set"><div class="t">Phone notifications <span>· optional, via ntfy</span></div><div class="d">ntfy topic URL. Sends watchlist matches, Pending items and blocked files.</div>
             <div style="display:flex;gap:8px;max-width:620px"><input data-p="ntfy_url" placeholder="https://ntfy.sh/your-secret-topic"><button class="btn sec2 xs" id="testntfy">Send test</button></div></div>
-          <div class="set"><div class="t">Tell me when a download is ready</div><div class="d">"Ready: Inception (2010) · subs EN" once it's renamed and on disk. Never for Extras.</div>
+          <div class="set"><div class="t">Tell me when a download is ready</div><div class="d">Not sent for Extras.</div>
             <select data-p="notify_done" data-bool><option value="true">On</option><option value="false">Off</option></select></div>
           <div class="set"><div class="t">Re-check the watchlist every <span>· hours</span></div><input data-p="watch_hours" type="number" min="1" style="max-width:120px"></div>
 
           <h2 id="s-phone">Phone &amp; magnet links</h2>
-          <div class="set"><div class="t">Android app</div><div class="d">Tap any magnet link in any browser on your phone and it opens in Scanarr's Add dialog. It opens <code>.torrent</code> files too, and works over plain home Wi-Fi. Install it from the file (allow "Install unknown apps" for your browser when Android asks).<br>
-              <b>Away from home:</b> install <b>Tailscale</b> on the phone too and add the Tailscale address in the app (<code>http://scanarr:9797</code>, or <code>https://scanarr.&lt;your-tailnet&gt;.ts.net</code> with HTTPS on). The app tries the home address first and switches by itself.</div>
+          <div class="set"><div class="t">Android app</div><div class="d">Opens magnet links and .torrent files in Scanarr. Add a Tailscale address for access away from home.</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a class="btn sec2" href="https://github.com/mohammed-iris/scanarr/releases/latest/download/scanarr.apk" target="_blank" rel="noopener" style="text-decoration:none">Download Android app (.apk)</a>
               <button class="btn sec2" id="appserver" hidden>Change addresses (home / Tailscale)</button></div></div>
-          <div class="set"><div class="t">Without the app</div><div class="d">Install Scanarr from the browser (menu → <i>Add to Home screen</i> / <i>Install app</i>). Then long-press a magnet link → <b>Share</b> → <b>Scanarr</b>. Android only offers this when Scanarr is opened over <b>https</b> (e.g. through Tailscale).</div></div>
-          <div class="set"><div class="t">This browser</div><div class="d">Open magnet links clicked in this browser with Scanarr. Needs Scanarr opened over https (or as localhost).</div>
+          <div class="set"><div class="t">Without the app</div><div class="d">Browser menu → <i>Install app</i>, then share magnet links to Scanarr. Requires HTTPS.</div></div>
+          <div class="set"><div class="t">This browser</div><div class="d">Requires HTTPS or localhost.</div>
             <button class="btn sec2" id="maghandler">Open magnet links with Scanarr</button> <span id="maghres" class="dim"></span></div>
 
           <h2 id="s-backup">Backup</h2>
-          <div class="set"><div class="t">Backup &amp; restore</div><div class="d">One file with all settings (API keys and login included, so keep it private) and the rename history. Restoring replaces the current ones.</div>
+          <div class="set"><div class="t">Backup &amp; restore</div><div class="d">Settings and history, including API keys. Restoring replaces current settings.</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sec2" href="/api/backup" style="text-decoration:none">Download backup</a>
               <label class="btn sec2" style="cursor:pointer">Restore from file…<input type="file" accept=".zip" id="restorefile" hidden></label></div></div>
-          <div class="set"><div class="t">Scanarr memory</div><div class="d">What Scanarr learns from your choices (studios you marked NSFW, matches you corrected) and a record of everything you organized, used behind the scenes to decide better next time. One JSON file, easy to open or give to an AI chat for insights. Clear log doesn't touch it. If it gets too big, delete the file; Scanarr starts a new one.</div>
+          <div class="set"><div class="t">Scanarr memory</div><div class="d">Learned corrections and organize history (JSON). Not affected by Clear log.</div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><a class="btn sec2" href="/api/memory/download" style="text-decoration:none">Download memory (JSON)</a><code id="memfile" style="font:12px var(--mono);color:var(--text)"></code><span id="memstat" class="dim" style="font-size:12px"></span></div></div>
-          <div class="set"><div class="t">Automatic backups</div><div class="d">Once a day Scanarr saves the same backup file in your Config folder (<code id="bkfolder"></code>). If a power cut damages the settings or history, Scanarr puts the newest one back by itself when it starts. To restore one by hand: download it here, then use <b>Restore from file</b>.</div>
+          <div class="set"><div class="t">Automatic backups</div><div class="d">Daily, in <code id="bkfolder"></code>. Restored automatically if the database is damaged.</div>
             <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span class="dim">Keep the last</span><input data-p="backup_keep" type="number" min="0" style="max-width:80px"><span class="dim">days · 0 = off</span></div>
             <div id="bklist" class="d"></div></div>
 
           <h2 id="s-login">Login</h2>
           <div class="set"><div class="t">Username</div><input data-p="auth.username" autocomplete="off"></div>
-          <div class="set"><div class="t">Password</div><div class="d">Forgot it? <code>docker logs scanarr</code> (or the Scanarr window on Windows) prints the login at every start.</div><input data-p="auth.password" type="password" autocomplete="new-password"></div>
+          <div class="set"><div class="t">Password</div><div class="d">Shown in <code>docker logs scanarr</code> at startup.</div><input data-p="auth.password" type="password" autocomplete="new-password"></div>
           <div id="savebar"><button class="btn" id="save">Save settings</button><button class="btn sec2 monly" onclick="$('#logout').click()">Sign out</button></div>
         </div></div>
       </div>
@@ -698,7 +696,7 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
     <button class="btn sec2" onclick="peekCancel()">Cancel</button><button class="btn pgo" onclick="peekGo()" disabled>Download selected</button></div></div></div>
 <div id="amodal" class="modal" hidden><div class="mbox big">
   <div style="display:flex;align-items:center;gap:8px"><div class="mt" style="flex:1;margin:0">Add</div><button class="btn sec2 xs" onclick="closeAdd()">✕</button></div>
-  <div class="d dim" style="margin:8px 0">Paste a magnet link, a YouTube (or other video) link, a playlist link or CSV rows, or choose / drop a <code>.torrent</code> or <code>.csv</code> file. Scanarr works out what it is.</div>
+  <div class="d dim" style="margin:8px 0">Magnet, video or playlist link, CSV rows, or a <code>.torrent</code> / <code>.csv</code> file.</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start"><textarea id="amag" rows="2" placeholder="magnet:?xt=…   https://youtu.be/…   or CSV rows" style="flex:1;min-width:220px;resize:vertical;font-family:var(--mono);font-size:12.5px" autocomplete="off"></textarea>
     <label class="btn sec2" style="cursor:pointer">Choose a file…<input type="file" accept=".torrent,application/x-bittorrent,.csv,.tsv,text/csv" id="afile" hidden></label></div>
   <div id="ainfo" style="margin-top:12px"></div>
@@ -706,7 +704,7 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
     <button class="btn sec2" onclick="closeAdd()">Cancel</button><button class="btn" id="ago" disabled>Add</button></div></div></div>
 <div id="ymodal" class="modal" hidden><div class="mbox big">
   <div style="display:flex;align-items:center;gap:8px"><div class="mt" style="flex:1;margin:0">Import a list of YouTube downloads</div><button class="btn sec2 xs" onclick="closeCsv()">✕</button></div>
-  <div class="d dim" style="margin:8px 0">A CSV file, or rows pasted straight from a sheet. Columns Scanarr understands: <code>Title</code>, <code>Year</code>, <code>Language</code>, <code>YouTube link</code> (only the link is required; movies need a title), optional <code>Mode</code> (movie / video / audio) and <code>Quality</code>.</div>
+  <div class="d dim" style="margin:8px 0">Columns: <code>Title</code>, <code>Year</code>, <code>Language</code>, <code>YouTube link</code> (link required), <code>Mode</code> (movie / video / audio) and <code>Quality</code>.</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="btn sec2" style="cursor:pointer">Choose CSV file…<input type="file" accept=".csv,.tsv,.txt,text/csv" id="yfile" hidden></label>
     <span class="dim">Default for rows without a Mode:</span><select id="ycsvmode"><option value="movie">Movie</option><option value="video">Video</option><option value="audio">Audio</option></select></div>
   <textarea id="ytext" placeholder="…or paste rows here (with the header row)" style="width:100%;min-height:90px;margin-top:8px;font-family:var(--mono);font-size:12px"></textarea>
@@ -714,8 +712,8 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
   <div class="mbtns" style="margin-top:12px;align-items:center"><span id="ycsvsum" class="dim" style="margin-right:auto"></span>
     <button class="btn sec2" onclick="previewCsv()">Preview</button><button class="btn" id="ycsvgo" disabled onclick="startCsv()">Start</button></div></div></div>
 <div id="rmodal" class="modal" hidden><div class="mbox big" style="max-width:980px">
-  <div style="display:flex;align-items:center;gap:8px"><div class="mt" style="flex:1;margin:0">Re-organize: check the changes</div><button class="btn sec2 xs" onclick="$('#rmodal').hidden=true">✕</button></div>
-  <div class="d dim" style="margin:6px 0 10px">Only the ticked files are moved. Every move can be undone in Renamed.</div>
+  <div style="display:flex;align-items:center;gap:8px"><div class="mt" style="flex:1;margin:0">Review changes</div><button class="btn sec2 xs" onclick="$('#rmodal').hidden=true">✕</button></div>
+  <div class="d dim" style="margin:6px 0 10px">Only selected files are moved. Undo from History.</div>
   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="rall" checked> Select all</label>
     <input id="rfilter" placeholder="Filter…" style="width:220px;height:28px;border-radius:8px"><span id="rcountsel" class="dim" style="font-size:12.5px"></span></div>
   <div id="rlist" style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:8px"></div>
@@ -779,20 +777,20 @@ const sidebars={
     <div class="monly sheetgo"><button class="btn" style="width:100%;height:46px;font-size:15px" onclick="closeOverlays()">Show ${shown.length} result${shown.length===1?'':'s'}</button></div>`,
   downloads:()=>{const c=dlCounts();return`<div class="sh">Downloads</div>
     <div class="sec"><div class="sb">${[['All','All'],['Downloading','Active'],['Completed','Done'],['Paused','Paused'],['Errored','Errored']].map(([s,l])=>`<div class="li ${D.state===s?'on':''}" onclick="D.folder='';D.state='${s}';renderDl();drawSide()">${l}<span class="n">${c[s]||0}</span></div>`).join('')}</div></div>`},
-  review:()=>`<div class="sh">Needs review</div><div class="sidenote">Unclear name, no TMDb match, or the name is taken.</div>`,
+  review:()=>`<div class="sh">Needs review</div>`,
   renamed:()=>`<div class="sh">History</div>${sec('Show',[['all','All'],['active','Current'],['undone','Undone']].map(([s,l])=>`<div class="li ${N.f===s?'on':''}" onclick="N.f='${s}';renderRen();drawSide()">${l}<span class="n">${s==='all'?N.rows.length:N.rows.filter(r=>s==='undone'?r.undone:!r.undone).length}</span></div>`).join(''))}`,
-  watch:()=>`<div class="sh">Watchlist</div><div class="sidenote">Search, set filters, press <b>☆ Watch</b>. Checked every ${S?.watch_hours||12} h.</div>`,
+  watch:()=>`<div class="sh">Watchlist</div><div class="sidenote">Checked every ${S?.watch_hours||12} h.</div>`,
   unsorted:()=>libSide(),
-  ytdl:()=>`<div class="sh">YouTube</div><div class="sidenote">Videos, movies and music from YouTube, one at a time with a pause in between. Movies wait in Library → Unsorted when they're done.</div>`,
+  ytdl:()=>`<div class="sh">YouTube</div>`,
   files:()=>libSide(),
-  files_old:()=>`<div class="sh" style="justify-content:space-between">Library <span title="Counts from the index, ${FO.ts?ago(new Date(FO.ts*1000).toISOString())+' old':'not built yet'}: reading them doesn't wake the HDD" style="text-transform:none;letter-spacing:0"><span class="dot off"></span>${FO.ts?ago(new Date(FO.ts*1000).toISOString()):'—'}</span></div>${fileTree()}`,
+  files_old:()=>`<div class="sh" style="justify-content:space-between">Library <span title="${FO.ts?'Updated '+ago(new Date(FO.ts*1000).toISOString())+' ago':'Not indexed yet'}" style="text-transform:none;letter-spacing:0"><span class="dot off"></span>${FO.ts?ago(new Date(FO.ts*1000).toISOString()):'—'}</span></div>${fileTree()}`,
   apps:()=>`<div class="sh">Apps</div>${sec('Open',`<div class="li" onclick="APPS?.qbit?.open&&window.open(APPS.qbit.open)">qBittorrent</div><div class="li" onclick="APPS?.prowlarr?.open&&window.open(APPS.prowlarr.open)">Prowlarr</div>`)}${sec('Scanarr',`<div class="li" onclick="document.getElementById('about')?.scrollIntoView({behavior:'smooth'})">About</div>`)}`,
   log:()=>`<div class="sh">Log</div>${sec('Show',['all','renamed','completed','review','subtitles','blocked','dead','error','undone'].map(s=>`<div class="li ${A.f===s?'on':''}" onclick="A.f='${s}';renderAct();drawSide()">${s[0].toUpperCase()+s.slice(1)}<span class="n">${s==='all'?A.rows.length:A.rows.filter(r=>r.status===s).length}</span></div>`).join(''))}`,
   settings:()=>`<div class="sh">Settings</div><div class="sec"><div class="sb">${STABS.map(([t,ids])=>`<div class="li ${STAB===t?'on':''}" onclick="setTab('${t}')">${t}</div>${STAB===t?ids.map(id=>`<div class="li" style="padding-left:22px;color:var(--dim)" onclick="document.getElementById('${id}').scrollIntoView({behavior:'smooth'})">${esc(document.getElementById(id)?.firstChild?.textContent||id)}</div>`).join(''):''}`).join('')}</div></div>`,
 };
 var WHITS=0;function wCount(){let n=0;try{n=W.length}catch{}return WHITS?`<b style="color:var(--ok)">${WHITS} new</b>`:(n||'')}
 function libSide(){const d=U.data,c=uCounts();
-  return`<div class="sh">Library</div><div class="sec"><div class="st" onclick="show('files')">Collection</div><div class="sb">${fileTree().replace(/^<div class="sec"><div class="sb">|<\/div><\/div>$/g,'')}${FO.ts?`<div class="sidenote">Counts from the index, ${ago(new Date(FO.ts*1000).toISOString())} old. Reading them doesn't wake the HDD.</div>`:''}</div></div>
+  return`<div class="sh">Library</div><div class="sec"><div class="st" onclick="show('files')">Collection</div><div class="sb">${fileTree().replace(/^<div class="sec"><div class="sb">|<\/div><\/div>$/g,'')}${FO.ts?`<div class="sidenote">Updated ${ago(new Date(FO.ts*1000).toISOString())} ago</div>`:''}</div></div>
   <div class="sec"><div class="st" onclick="show('unsorted')">Unsorted</div><div class="sb">${[['all','All','var(--text)'],['pending','Pending','var(--acc)'],['fetching','Fetching','#60a5fa'],['returned','Returned','var(--warn)'],['fix','Fix','var(--ok)']].map(([k,l,col])=>`<div class="li ${view==='unsorted'&&U.f===k?'on':''}" onclick="U.f='${k}';show('unsorted')"><span class="dot" style="background:${col}"></span>${l}<span class="n">${c[k]||0}</span></div>`).join('')}</div></div>`}
 const closed=new Set();
 function sec(title,body){return`<div class="sec ${closed.has(title)?'closed':''}"><div class="st" onclick="closed.has('${title}')?closed.delete('${title}'):closed.add('${title}');drawSide()">${title}</div><div class="sb">${body}</div></div>`}
@@ -834,7 +832,7 @@ function applyPreset(i){const f=(S?.search_presets||[])[i]?.filters;if(!f)return
   if(f.cat&&f.cat!==$('#cat').value){$('#cat').value=f.cat;if($('#q').value.trim()){$('#cmd').requestSubmit();return}}
   render();drawSide();if(mobile())closeOverlays()}
 $('#clearlog').onclick=async()=>{
-  if(!await confirmBox('Clear the log?','Removes every download name Scanarr keeps: the Log, finished downloads on the Downloads page, the Renamed history (those renames can no longer be undone) and recent searches on this device. Downloads still running and your files are not touched.','Clear log'))return;
+  if(!await confirmBox('Clear the log?','Clears the Log, History and recent searches. Renames in History can no longer be undone. Files are not affected.','Clear log'))return;
   try{await api('/api/history/clear',{method:'POST'});try{localStorage.removeItem('scanarr.recent')}catch{}drawRecent();
     A.rows=[];N.rows=[];D.rows=D.rows.filter(t=>!t.finished);renderAct();renderRen();renderDl();drawSide();pollStatus();
     toast('Log cleared','ok')}catch(e){toast(e.message,'bad')}};
@@ -895,7 +893,7 @@ $('#cmd').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(
   $('#rhelp').hidden=true;$('#rempty').hidden=true;$('#rtable').hidden=false;$('#rtable tbody').innerHTML=skelRows(7);
   try{const d=await api(`/api/search?q=${encodeURIComponent(q)}&cat=${$('#cat').value}&src=${SRC==='qbit'?'qbit':'prowlarr'}`);rows=d.results.map(r=>({...r,quality:r.quality||quality(r.title),flags:r.flags||[],langs:langsOf(r.title)}));F.idx.clear();F.lang.clear();selIdx=-1;
     lastQ={q,cat:$('#cat').value};$('#watchbtn').hidden=false;
-    $('#rerrs').innerHTML=(d.fallback==='qbit'?'<span class="pill warn" title="Prowlarr gave nothing because it is unreachable or every indexer failed. Settings → qBittorrent search plugins">Prowlarr unreachable: showing QBit plugin results</span> ':'')+errPills(d);checkPills();render();drawSide();
+    $('#rerrs').innerHTML=(d.fallback==='qbit'?'<span class="pill warn" title="Prowlarr unavailable">Prowlarr unreachable: showing QBit plugin results</span> ':'')+errPills(d);checkPills();render();drawSide();
     if(shown.length)select(0)}
   catch(err){rows=[];render();$('#rcount').innerHTML=`<span class="bad">${esc(err.message)}</span>`}};
 function skelRows(cols,n=9){return Array.from({length:n},(_,i)=>`<tr class="skrow">${Array.from({length:cols},(_,c)=>`<td><span class="skel" style="width:${c?40+((i*13+c*7)%40):55+((i*17)%35)}%;margin:0"></span></td>`).join('')}</tr>`).join('')}
@@ -914,7 +912,7 @@ $('#ftext').oninput=()=>SRC==='yt'?ytApply():render();
 $$('#rtable th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortDir=sortK===k?-sortDir:(k==='title'||k==='indexer'?1:-1);sortK=k;render()});
 const J={cam:true,small:false};
 const flagTag=f=>({cam:'<span class="tag fbad" title="Camera / telesync recording - poor quality">CAM</span>',
-  small:'<span class="tag fwarn" title="Much smaller than normal for this quality - often fake or very low quality">small</span>'}[f]||'');
+  small:'<span class="tag fwarn" title="Unusually small for this quality">small</span>'}[f]||'');
 function render(){if(SRC==='yt')return;
   const words=$('#ftext').value.toLowerCase().split(/\s+/).filter(Boolean),GB=1024**3,now=Date.now();
   let list=rows.filter(r=>words.every(w=>r.title.toLowerCase().includes(w))&&(!F.q.size||F.q.has(r.quality))&&r.seeders>=F.seeds&&!srcsOf(r).every(n=>F.idx.has(n))&&!hiddenCats.has(r.category)&&(!F.lang.size||r.langs.some(l=>F.lang.has(l)))
@@ -988,7 +986,7 @@ $('#sash').onmousedown=e=>{e.preventDefault();const y0=e.clientY,h0=$('#panel').
 const P={h:null,kind:null,files:[],timer:null,t0:0};
 async function peek(i){const r=shown[i],kind=$('#ktype').value;const m=$('#pmodal');
   m.querySelector('.mt').textContent=r.title;m.querySelector('.pwarn').innerHTML='';m.querySelector('.psum').textContent='';
-  m.querySelector('.pbody').innerHTML='<div class="dim" style="padding:16px">Asking peers for the file list… (nothing is downloaded yet)</div>';
+  m.querySelector('.pbody').innerHTML='<div class="dim" style="padding:16px">Loading file list…</div>';
   m.querySelector('.pgo').disabled=true;m.querySelector('.pgo').style.display='';m.hidden=false;closeOverlays();
   try{const d=await api('/api/peek',{method:'POST',body:JSON.stringify({download:r.download,infohash:r.infohash,kind,source:r.source==='qbit'?'qbit':'prowlarr'})});P.h=d.hash;P.kind=kind;P.t0=Date.now();pollPeek()}
   catch(e){m.querySelector('.pbody').innerHTML=`<div class="bad" style="padding:16px">${esc(e.message)}</div>`}}
@@ -1015,7 +1013,7 @@ async function peekCancel(){const h=P.h;P.h=null;clearTimeout(P.timer);$('#pmoda
    Level 0 (category folders) and level 1 (what's in each) come from the index on the SSD: no HDD wake-up.
    The index is updated after every rename and by Refresh; deeper folders are read live when you open one. */
 const FS={path:[],items:null,host:'',disk:false};let COMPLETED='';
-function fileTree(){if(!FO.list.length)return`<div class="sidenote">Folders appear after the first finished download.</div>`;
+function fileTree(){if(!FO.list.length)return`<div class="sidenote">No folders yet.</div>`;
   return`<div class="sec"><div class="sb">${FO.list.map(f=>`<div class="li ${FS.path[0]===f.name?'on':''}" title="${esc(f.path)}" onclick="openPath(['${esc(f.name).replace(/'/g,"\\'")}'])"><svg class="i" style="width:15px;height:15px" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>${esc(f.name)}<span class="n">${f.count}</span></div>`).join('')}</div></div>`}
 const relOf=p=>p.join('/');
 function hostOf(rel){const hp=(S?.host_path||'').trim(),win=/\\|^[A-Za-z]:/.test(hp);
@@ -1043,9 +1041,9 @@ function dlCounts(){const c={All:D.rows.length};D.rows.forEach(t=>{const s=t.pro
 const FO={list:[],ts:null,items:{},at:0};
 async function loadFolders(kind){try{const d=await api('/api/folders'+(kind?`?kind=${kind}`:''));FO.list=d.folders;FO.ts=d.ts;FO.at=Date.now();
   if(kind){const f=d.folders.find(x=>x.kind===kind);FO.items[kind]=f?.items||[]}}catch{}}
-function folderList(){if(!FO.list.length)return`<div class="sidenote">Your Collection folders appear here after the first finished download.</div>`;
+function folderList(){if(!FO.list.length)return`<div class="sidenote">No folders yet.</div>`;
   return FO.list.map(f=>`<div class="li ${D.folder===f.kind?'on':''}" title="${esc(f.path)}" onclick="openFolder('${f.kind}')">📁 ${esc(f.name)}<span class="n">${f.count}</span></div>`).join('')
-    +`<div class="sidenote">What's in each folder, as of ${FO.ts?ago(new Date(FO.ts*1000).toISOString())+' ago':'—'}. Updated whenever a download finishes, so the HDD isn't woken just to count.</div>`}
+    +`<div class="sidenote">Updated ${FO.ts?ago(new Date(FO.ts*1000).toISOString())+' ago':'—'}</div>`}
 async function openFolder(k){D.folder=k;D.sel.clear();drawSide();renderDl();await loadFolders(k);if(D.folder===k){renderDl();drawSide()}}
 async function loadDl(){clearTimeout(D.timer);ytLoad();try{const d=await api('/api/downloads');D.rows=d.torrents;setQb(true,d)}catch(e){setQb(false)}
   if(Date.now()-FO.at>30000)await loadFolders(D.folder);
@@ -1066,7 +1064,7 @@ function renderDl(){const w=$('#dfilter').value.toLowerCase();
   const when=ts=>ts?ago(new Date(ts*1000).toISOString()):'—';
   $('#dtable tbody').innerHTML=list.map(t=>{const p=(t.progress*100),s=t.ondisk?'On disk':t.progress>=1?'Completed':stateName(t.state),done=t.renamed||(t.tags||'').includes('scanarr-done');
     const shownName=t.finished&&t.target?t.target.split(/[\\/]/).pop():t.name;
-    return`<tr data-h="${t.hash}" class="${D.sel.has(t.hash)?'sel':''}${t.finished||t.ondisk?' ro':''}"><td title="${esc(t.target?t.target+(t.finished?'\nfrom: '+t.name:''):t.name)}">${t.ondisk?(t.dir?'📁 ':'🎞 '):''}${esc(shownName)}${done?'<span class="tag" style="color:var(--ok);border-color:var(--ok)">renamed</span>':''}</td><td class="dim">${kindLabel(t.kind)}</td><td class="num${t.size?'':' dim'}"${!t.size&&!t.finished&&!t.ondisk&&t.progress<1?' title="Known once qBittorrent has the torrent\'s file list"':''}>${t.size?size(t.size):!t.finished&&!t.ondisk&&t.progress<1?'…':'—'}</td>
+    return`<tr data-h="${t.hash}" class="${D.sel.has(t.hash)?'sel':''}${t.finished||t.ondisk?' ro':''}"><td title="${esc(t.target?t.target+(t.finished?'\nfrom: '+t.name:''):t.name)}">${t.ondisk?(t.dir?'📁 ':'🎞 '):''}${esc(shownName)}${done?'<span class="tag" style="color:var(--ok);border-color:var(--ok)">renamed</span>':''}</td><td class="dim">${kindLabel(t.kind)}</td><td class="num${t.size?'':' dim'}"${!t.size&&!t.finished&&!t.ondisk&&t.progress<1?' title="Available once the file list loads"':''}>${t.size?size(t.size):!t.finished&&!t.ondisk&&t.progress<1?'…':'—'}</td>
       <td>${p>=100?'':`<div class="prog"><div class="bar"><i style="width:${Math.min(p,100)}%"></i></div><span>${p.toFixed(1)}%</span></div>`}</td>
       <td class="${s==='Errored'?'bad':s==='Downloading'?'':'dim'}">${p>=100&&(t.finished||t.ondisk)?'<span class="dot"></span>On disk':p>=100?'<span class="dot"></span>Done':s}</td><td class="num">${t.progress>=1?'—':speed(t.dlspeed)}</td>
       <td class="num dim">${t.progress>=1?'—':eta(t.eta)}</td><td class="num dim">${when(t.added_on)}</td></tr>`}).join('')
@@ -1102,10 +1100,10 @@ function renderRev(){
     <div class="warn" style="margin:4px 0 10px">${esc(r.reason)}</div>
     ${r.items.map((it,k)=>`<div class="rvrow"><div class="dim" title="${esc(it.src)}">${esc(it.src_name)}</div><div class="arrow">→</div>
       <input value="${esc(it.dst_rel.replace(/\.[^.\\/]+$/,''))}" data-k="${k}" placeholder="Movies/Title (Year)/Title (Year)"></div>`).join('')
-      ||'<div class="dim">No video file found in this torrent. Dismiss it, or remove the torrent in Downloads.</div>'}
+      ||'<div class="dim">No video file found.</div>'}
     <div style="display:flex;gap:8px;margin-top:10px">${r.items.length?`<button class="btn" onclick="approveRev(${r.id})">Approve &amp; rename</button>`:''}
       <button class="btn sec2" onclick="dismissRev(${r.id})">Dismiss</button>
-      ${r.items.length?'<span class="dim" style="align-self:center">Extension is kept automatically. Subtitles are fetched for the original file first.</span>':''}</div></div>`).join('')
+      ${r.items.length?'':''}</div></div>`).join('')
     ||'<div class="empty"><h2>All clear</h2><div>Nothing needs your attention.</div></div>'}
 async function approveRev(id){const card=$(`.card[data-id="${id}"]`);const targets=[...card.querySelectorAll('input')].map(x=>x.value);
   try{await api(`/api/reviews/${id}/approve`,{method:'POST',body:JSON.stringify({targets})});toast('Renamed','ok');loadRev()}catch(e){toast(e.message,'bad')}}
@@ -1134,8 +1132,8 @@ async function subsFor(id,lang){const langs=(S?.subtitle_languages||['en']);lang
       ||'<div class="dim" style="padding:16px">No subtitles found for this language yet.</div>'}
   catch(e){m.querySelector('.pbody').innerHTML=`<div class="bad" style="padding:16px">${esc(e.message)}</div>`}}
 async function pickSub(id,lang,fid){try{await api(`/api/renames/${id}/subs`,{method:'POST',body:JSON.stringify({lang,file_id:fid})});$('#pmodal').hidden=true;toast('Subtitle replaced','ok');loadRen()}catch(e){toast(e.message,'bad')}}
-async function undoRen(id){if(!await confirmBox('Undo rename?','The file gets its original name back (subtitles too). A movie or episode goes to Unsorted and waits in Needs review, so you can give it the right name; anything else goes back where it was.','Undo'))return;
-  try{const r=await api(`/api/renames/${id}/undo`,{method:'POST'});toast(r.review?'Original name restored - fix the name in Needs review':'Original name restored','ok');loadRen();pollHealth(true)}catch(e){toast(e.message,'bad')}}
+async function undoRen(id){if(!await confirmBox('Undo rename?','Restores the original name. Movies and episodes return to Unsorted.','Undo'))return;
+  try{const r=await api(`/api/renames/${id}/undo`,{method:'POST'});toast(r.review?'Original name restored - see Unsorted':'Original name restored','ok');loadRen();pollHealth(true)}catch(e){toast(e.message,'bad')}}
 $('#frefresh').onclick=async()=>{const b=$('#frefresh');b.disabled=true;
   try{const d=await api('/api/folders/refresh',{method:'POST'});FO.list=d.folders;FO.ts=d.ts;FO.items={};await loadFiles();toast('Up to date','ok')}
   catch(e){toast(e.message,'bad')}finally{b.disabled=false}};
@@ -1179,7 +1177,7 @@ function askText(title,value,okLabel='OK',hint=''){return new Promise(res=>{cons
   i.onkeydown=e=>{if(e.key==='Enter')done(i.value.trim());if(e.key==='Escape')done(null)}})}
 $('#fmkdir').onclick=async()=>{const n=await askText('New folder','','Create',`Inside <b>${esc(['Collection',...FS.path].join(' / '))}</b>`);if(n)fsDo('mkdir',{path:FS.path.join('/'),name:n},'Folder created')};
 $$('#fselbar [data-fa]').forEach(b=>b.onclick=async()=>{const a=b.dataset.fa,names=[...FST.sel],paths=names.map(fRel);if(!names.length)return;
-  if(a==='rename'){const n=await askText('Rename',names[0],'Rename','Subtitles and the .nfo next to a video are renamed with it.');if(n&&n!==names[0])fsDo('rename',{path:paths[0],name:n},'Renamed')}
+  if(a==='rename'){const n=await askText('Rename',names[0],'Rename','Subtitles and .nfo files are renamed too.');if(n&&n!==names[0])fsDo('rename',{path:paths[0],name:n},'Renamed')}
   if(a==='move'){const dest=await askText(`Move ${names.length} item${names.length>1?'s':''} to…`,FS.path.join('/'),'Move','A folder inside the Collection, for example <code>Movies/English</code>. It must already exist.');if(dest!=null)fsDo('move',{paths,dest},'Moved')}
   if(a==='sendback'){if(await confirmBox('Send back to Unsorted?',`${names.length} item${names.length>1?'s':''} go back to Library → Unsorted, where you can change the name or type and organize again.`,'Send back'))fsDo('sendback',{paths},'Sent back to Unsorted')}
   if(a==='recycle'){if(await confirmBox('Move to Recycle?',`${names.length} item${names.length>1?'s':''} go to the Recycle folder in your Collection. Nothing is deleted; empty Recycle yourself when you're sure.`,'Recycle'))fsDo('recycle',{paths},'Moved to Recycle')}});
@@ -1227,8 +1225,8 @@ function renderUnsorted(){const rows=uShown(),d=U.data;const keys=new Set(rows.m
 function uReason(t){return/^no TMDb match/.test(t)?t.replace(/^no TMDb match for/,'No match for')+': check the title, or set type Other':/^no year/.test(t)?'No year yet: add the year':/^already exists/.test(t)?t.replace('already exists:','Already in the Collection:'):/^undone/.test(t)?'Sent back: change it and organize again':t.charAt(0).toUpperCase()+t.slice(1)}
 function uItem(k){return uRows().find(r=>r.key===k)}
 function uPane(){const row=U.cur&&uItem(U.cur);const el=$('#upane');if(!row){el.innerHTML='';return}
-  if(row.type==='wait'){el.innerHTML=`<div class="t">${esc(row.x.label)}</div><div class="s">Scanarr is getting the details, the right name and subtitles. It shows up as Pending in a moment.</div>`;return}
-  if(row.type==='fix'){const f=row.f;el.innerHTML=`<div class="t">Fix from Check Collection</div><div class="s">${esc(f.why)}</div><div class="sec2h">NOW</div><div class="will">${esc(f.from)}</div><div class="sec2h">WILL BECOME</div><div class="will">${esc(f.to)}</div>${f.why.startsWith('NSFW')?'<div class="s" style="margin-top:8px">Its .nfo is removed so Jellyfin doesn\'t show it.</div>':''}<div class="acts"><button class="btn sec2" onclick="U.cur=null;renderUnsorted()">Close</button></div>`;return}
+  if(row.type==='wait'){el.innerHTML=`<div class="t">${esc(row.x.label)}</div><div class="s">Fetching details and subtitles…</div>`;return}
+  if(row.type==='fix'){const f=row.f;el.innerHTML=`<div class="t">Fix from Check Collection</div><div class="s">${esc(f.why)}</div><div class="sec2h">NOW</div><div class="will">${esc(f.from)}</div><div class="sec2h">WILL BECOME</div><div class="will">${esc(f.to)}</div>${f.why.startsWith('NSFW')?'<div class="s" style="margin-top:8px">Its .nfo will be removed.</div>':''}<div class="acts"><button class="btn sec2" onclick="U.cur=null;renderUnsorted()">Close</button></div>`;return}
   const r=row.r,info=r.info||{},it=r.items[0]||{},many=r.items.length>1,k=r.kind;
   const files=r.items.map(x=>x.dst_rel);const dir=files[0]?files[0].split('/').slice(0,-1).join('/'):'';
   const langs=(S?.subtitle_languages||[]);
@@ -1285,7 +1283,7 @@ $('#utype').onchange=async e=>{const kind=e.target.value;e.target.value='';if(!k
   let bad=0;for(const id of ids){try{await api(`/api/library/items/${id}/plan`,{method:'POST',body:JSON.stringify({kind})})}catch{bad++}}
   await loadUnsorted(true);toast(bad?`${bad} couldn't be changed`:`Set to ${KLABEL[kind]}`,bad?'bad':'ok')};
 $('#uscan').onclick=async()=>{const b=$('#uscan');b.disabled=true;try{await api('/api/process',{method:'POST'});toast('Looking in Unsorted… new files appear here in a moment')}catch(e){toast(e.message,'bad')}setTimeout(()=>{b.disabled=false;loadUnsorted(true)},4000)};
-$('#ucheck').onclick=async()=>{try{await api('/api/library/check',{method:'POST'});toast('Checking the Collection… suggestions appear here as Fix');setTimeout(()=>loadUnsorted(true),800)}catch(e){toast(e.message,'bad')}};
+$('#ucheck').onclick=async()=>{try{await api('/api/library/check',{method:'POST'});toast('Checking Collection…');setTimeout(()=>loadUnsorted(true),800)}catch(e){toast(e.message,'bad')}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&view==='unsorted'&&U.cur&&innerWidth<=820){U.cur=null;renderUnsorted()}});
 
 /* ---------- watchlist ---------- */
@@ -1304,7 +1302,7 @@ function renderWatch(){
     <div style="display:flex;gap:8px;margin-top:10px"><button class="btn sec2 xs" onclick="watchCheck(${w.id},this)">Check now</button>
       ${w.hits.length?`<button class="btn sec2 xs" onclick="api('/api/watch/${w.id}/clear',{method:'POST'}).then(loadWatch).then(()=>pollHealth(true))">Clear new</button>`:''}
       <button class="btn sec2 xs" style="color:var(--bad)" onclick="api('/api/watch/${w.id}/delete',{method:'POST'}).then(loadWatch).then(()=>pollHealth(true))">Stop watching</button></div></div>`).join('')
-    ||'<div class="empty"><h2>No saved searches</h2><div>Search for something that isn\'t out yet (e.g. "Dune Part Three 2160p"), set your filters, and press ☆ Watch this search.</div></div>'}
+    ||'<div class="empty"><h2>No saved searches</h2><div>Use ☆ Watch this search on any search.</div></div>'}
 async function watchCheck(id,btn){btn.disabled=true;btn.textContent='Checking…';try{const d=await api(`/api/watch/${id}/check`,{method:'POST'});toast(d.new?`${d.new} new`:'Nothing new','ok');loadWatch();pollHealth(true)}catch(e){toast(e.message,'bad');btn.disabled=false}}
 
 /* ---------- log ---------- */
@@ -1350,7 +1348,7 @@ async function confirmFolders(){if(!confirm('Only do this if Collection and Temp
   try{await api('/api/folders/confirm',{method:'POST'});toast('Folders confirmed - downloads continue','ok');window._fl=0;pollHealth(true)}catch(e){toast(e.message,'bad')}}
 async function loadBackups(){try{const m=await api('/api/memory');$('#memfile').textContent=m.path;$('#memstat').textContent=`· ${m.rules} rules · ${m.organized} organized · ${size(m.size)}`}catch{}try{const d=await api('/api/backups');$('#bkfolder').textContent=d.folder;
   $('#bklist').innerHTML=d.backups.length?d.backups.map(b=>`<div><a style="color:var(--acc2)" href="/api/backups/${encodeURIComponent(b.name)}">${esc(b.name)}</a> <span class="dim">· ${size(b.size)}</span></div>`).join('')
-    :'<span class="dim">The first one is made a few minutes after Scanarr starts.</span>'}catch{}}
+    :'<span class="dim">No backups yet.</span>'}catch{}}
 async function testIdx(b){const n=b.dataset.n;b.disabled=true;b.textContent='Testing…';
   try{await api('/api/indexers/test',{method:'POST',body:JSON.stringify({names:[n],fresh:true})})}catch(e){toast(e.message,'bad')}
   loadHealthTable();pollHealth(true)}
@@ -1384,7 +1382,7 @@ $('#testall').onclick=async()=>{const b=$('#testall');b.disabled=true;$('#testal
 $('#testpr').onclick=async()=>{await saveSettings(true);$('#prres').innerHTML='<span class="dim">Connecting…</span>';$('#prlist').textContent='';
   try{const d=await api('/api/test/prowlarr',{method:'POST'});$('#prres').innerHTML=`<span class="ok">Connected — ${d.indexers.length} indexer${d.indexers.length===1?'':'s'}</span>`;$('#prlist').textContent=d.indexers.join(' · ')||'No enabled torrent indexers in Prowlarr yet.';pollHealth(true)}
   catch(e){$('#prres').innerHTML=`<span class="bad">${esc(e.message)}</span>`}};
-function showFolders(f,warn){$('#fldinfo').innerHTML=f?`<div class="k">Collection</div><div class="v">${esc(f.completed)}</div><div class="k">Temp</div><div class="v">${esc(f.temp||'(not set: downloads go straight to Completed)')}</div>`
+function showFolders(f,warn){$('#fldinfo').innerHTML=f?`<div class="k">Collection</div><div class="v">${esc(f.completed)}</div><div class="k">Temp</div><div class="v">${esc(f.temp||'Not set')}</div>`
   :`<div class="k">Folders</div><div class="v bad" style="font-family:inherit">${esc(warn||'not available')}</div>`}
 $('#testqb').onclick=async()=>{await saveSettings(true);try{const d=await api('/api/test/qbit',{method:'POST'});$('#qbres').innerHTML=`<span class="ok">Connected — qBittorrent ${esc(d.version)}</span>`+(d.warning?` <span class="warn">${esc(d.warning)}</span>`:'');showFolders(d.folders,d.warning);pollStatus();pollHealth(true)}catch(e){$('#qbres').innerHTML=`<span class="bad">${esc(e.message)}</span>`}};
 
@@ -1397,10 +1395,10 @@ async function loadStackFolders(){const box=$('#stackfld');if(!S?.stack?.managed
     const EX={windows:['Windows','C:\\My Data\\Docker\\Temp','D:\\Media\\Collection'],mac:['Mac','/Users/you/Scanarr/Temp','/Volumes/MyDrive/Collection'],
       nas:['NAS / Linux','/volume2/scanarr/temp  (SSD)','/volume1/Collection  (HDD)']},me=SF.kind==='linux'?'nas':SF.kind;
     $('#sf-temp').placeholder=(EX[me]||EX.nas)[1].replace(/\s+\(.*\)$/,'');$('#sf-completed').placeholder=(EX[me]||EX.nas)[2].replace(/\s+\(.*\)$/,'');
-    $('#sf-examples').innerHTML=`<div class="hd">Examples - full paths, as the device itself sees them:</div><div><span class="w"></span><span class="dim">Temp</span> · <span class="dim">Collection</span></div>`+
+    $('#sf-examples').innerHTML=`<div class="hd">Examples:</div><div><span class="w"></span><span class="dim">Temp</span> · <span class="dim">Collection</span></div>`+
       Object.entries(EX).map(([k,[l,t,c]])=>`<div class="${k===me?'me':''}"><span class="w">${l}</span>${esc(t)}  ·  ${esc(c)}${k===me?'<span class="tm">← this device</span>':''}</div>`).join('')+
-      (me==='mac'?`<div class="dim" style="margin-top:4px">Other places on a Mac must be added in Docker Desktop → Settings → Resources → File sharing.</div>`:'')+
-      (me==='windows'?`<div class="dim" style="margin-top:4px">Any drive works (C:, D:, an external disk) - not OneDrive or network drives.</div>`:'');
+      (me==='mac'?`<div class="dim" style="margin-top:4px">Other locations: Docker Desktop → Settings → Resources → File sharing.</div>`:'')+
+      (me==='windows'?`<div class="dim" style="margin-top:4px">Local drives only; not OneDrive or network drives.</div>`:'');
     $('#sf-note').textContent='';
     $('#sf-apply').disabled=false}
   catch(e){$('#sf-config').textContent='—';$('#sf-note').textContent=e.message;$('#sf-apply').disabled=true}}
@@ -1431,9 +1429,9 @@ function reorgRender(j){const b=$('#reorgbox'),ap=$('#reorgapply'),pv=$('#reorgp
   if(j.state!=='done'){b.innerHTML='';ap.hidden=true;return}
   const row=(x,y)=>`<div style="font-size:12px;padding:2px 0;border-bottom:1px solid var(--line)"><span class="dim">${esc(x)}</span><br>→ <span class="clean">${esc(y)}</span></div>`;
   const skip=j.skipped.length?`<details style="margin-top:6px"><summary class="dim" style="font-size:12px;cursor:pointer">${j.skipped.length} left alone (not sure)</summary>${j.skipped.map(x=>`<div style="font-size:12px" class="dim">${esc(x.path)} - ${esc(x.why)}</div>`).join('')}</details>`:'';
-  if(j.phase==='apply'){b.innerHTML=`<div class="ok" style="font-size:12px">✓ Renamed ${j.applied}. Undo any of them in Renamed.</div>${j.failed.length?`<div class="warn" style="font-size:12px;margin-top:4px">${j.failed.length} not renamed:</div>${j.failed.map(x=>`<div class="dim" style="font-size:12px">${esc(x.path)} - ${esc(x.why)}</div>`).join('')}`:''}`;ap.hidden=true;return}
+  if(j.phase==='apply'){b.innerHTML=`<div class="ok" style="font-size:12px">✓ Renamed ${j.applied}. Undo from History.</div>${j.failed.length?`<div class="warn" style="font-size:12px;margin-top:4px">${j.failed.length} not renamed:</div>${j.failed.map(x=>`<div class="dim" style="font-size:12px">${esc(x.path)} - ${esc(x.why)}</div>`).join('')}`:''}`;ap.hidden=true;return}
   const n=j.changes.length;R.changes=j.changes;R.skipped=j.skipped.length;
-  b.innerHTML=`<div style="font-size:12px;margin-bottom:6px">${n?`<b>${n}</b> file${n>1?'s':''} would be moved or renamed`:'<span class="ok">✓ Everything already has a clean name and place</span>'} <span class="dim">· ${j.unchanged.toLocaleString()} already fine</span></div>${skip}`;
+  b.innerHTML=`<div style="font-size:12px;margin-bottom:6px">${n?`<b>${n}</b> file${n>1?'s':''} would be moved or renamed`:'<span class="ok">✓ No changes needed</span>'} <span class="dim">· ${j.unchanged.toLocaleString()} already fine</span></div>${skip}`;
   ap.hidden=!n;ap.textContent=`Review ${n} change${n>1?'s':''}…`;
   if(n&&R.open){R.open=false;reorgModal()}}
 const R={changes:[],sel:new Set(),open:false,skipped:0};
@@ -1533,15 +1531,15 @@ async function loadQbOpts(){try{QO=await api('/api/qbit/options');renderQbOpts()
 function altLabel(on){return on?'🐢 On now - switch off':'Switch on now'}
 function renderQbOpts(){const o=QO,row='display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:760px';
   $('#qbopts').innerHTML=`
-  <div class="set"><div class="t">Speed limits <span>· KB/s, 0 = no limit</span></div><div class="d">Keep upload low: you don't seed, and a busy upload slows downloads on most home connections.</div>
+  <div class="set"><div class="t">Speed limits <span>· KB/s, 0 = no limit</span></div>
     <div style="${row}"><span class="dim">Download</span>${qnum('dl_kbps','')}<span class="dim">Upload</span>${qnum('up_kbps','')}</div></div>
-  <div class="set"><div class="t">Slower speeds <span>· "alternative" limits, KB/s</span></div><div class="d">Keep the internet free for others, e.g. in the evening: switch them on now, or on a schedule.</div>
+  <div class="set"><div class="t">Slower speeds <span>· "alternative" limits, KB/s</span></div>
     <div style="${row}"><span class="dim">Download</span>${qnum('alt_dl_kbps','')}<span class="dim">Upload</span>${qnum('alt_up_kbps','')}
       <button class="btn ${o.alt_now?'':'sec2'} xs" id="altnow" onclick="altSpeed()">${altLabel(o.alt_now)}</button></div>
     <div style="${row};margin-top:8px"><label class="qchk"><input type="checkbox" data-q="schedule"> Use them automatically</label>
       <span class="dim">from</span><input data-q="schedule_from" type="time" style="max-width:120px"><span class="dim">to</span><input data-q="schedule_to" type="time" style="max-width:120px">
       <select data-q="schedule_days" style="max-width:150px">${o.days.map((d,i)=>`<option value="${i}">${esc(d)}</option>`).join('')}</select></div></div>
-  <div class="set"><div class="t">Queue</div><div class="d">How many torrents run at once; the rest wait their turn. -1 = no limit.</div>
+  <div class="set"><div class="t">Queue</div><div class="d">Active torrents. -1 = no limit.</div>
     <label class="qchk" style="margin-bottom:6px"><input type="checkbox" data-q="queueing"> Limit active torrents</label>
     <div style="${row}"><span class="dim">Downloads</span>${qnum('max_downloads','','min="-1"')}<span class="dim">Uploads</span>${qnum('max_uploads','','min="-1"')}<span class="dim">Total</span>${qnum('max_torrents','','min="-1"')}</div></div>
   <div class="set"><div class="t">Seeding limits</div><div class="d">${S?.auto_remove!==false?'Scanarr already removes finished torrents (Safety &amp; Cleanup), so these only matter for torrents it doesn\'t handle.':'Stop sharing a finished torrent once one of these is reached.'}</div>
@@ -1564,7 +1562,7 @@ async function altSpeed(){try{const cur=QO?QO.alt_now:(await api('/api/qbit/opti
 const CMDS=()=>[
   ['Add torrent (file or magnet link)','',()=>openAdd()],
   ['Search: focus search box','/',()=>{show('search');setTimeout(()=>{$('#q').focus();$('#q').select()},50)}],
-  ['Go to Downloads','',()=>show('downloads')],['Go to Needs review','',()=>show('review')],['Go to Renamed','',()=>show('renamed')],
+  ['Go to Downloads','',()=>show('downloads')],['Go to Unsorted','',()=>show('unsorted')],['Go to History','',()=>show('renamed')],
   ['Go to Watchlist','',()=>show('watch')],['Go to Log','',()=>show('log')],['Go to Settings','',()=>show('settings')],
   ['Check now (rename finished downloads, housekeeping)','',()=>api('/api/process',{method:'POST'}).then(()=>toast('Checking…'))],
   ['Watch this search','',()=>watchThis()],
@@ -1628,9 +1626,9 @@ function renderApps(){const a=APPS,u=a.update,q=a.qbit,p=a.prowlarr;
     ${conn?`<div class="${conn[0]}" style="font-size:12px;margin-top:6px">${conn[0]==='ok'?'✓':''} ${esc(conn[1])}</div>`:''}
     <div class="dim" style="font-size:12px;margin-top:4px">${q.open?'Opens through Scanarr - no separate login.':'Not part of a Scanarr-managed setup - open it at its own address.'}</div></div>
   <div class="card"><div class="ct"><b>Prowlarr</b>${pill(p.ok,p.ok?p.version:p.msg)}<span style="flex:1"></span>${p.open?`<a class="btn sec2 xs" href="${p.open}" target="_blank" rel="noopener" style="text-decoration:none">Open Prowlarr ↗</a>`:''}</div>
-    <div class="dim" style="font-size:12px;margin-top:4px">Add or remove indexers there; Scanarr picks them up by itself.</div></div>
+    <div class="dim" style="font-size:12px;margin-top:4px">Manage indexers in Prowlarr.</div></div>
   ${a.flaresolverr?`<div class="card"><div class="ct"><b>FlareSolverr</b>${pill(a.flaresolverr.ok,a.flaresolverr.ok?a.flaresolverr.version:a.flaresolverr.msg)}</div>
-    <div class="dim" style="font-size:12px;margin-top:4px">Gets Prowlarr past Cloudflare's "checking your browser" page. Used only when a site shows it.</div>
+    <div class="dim" style="font-size:12px;margin-top:4px">Handles Cloudflare checks for Prowlarr.</div>
     ${a.flaresolverr.wired?.msg?`<div class="${a.flaresolverr.wired.ok?'ok':'warn'}" style="font-size:12px;margin-top:4px">${a.flaresolverr.wired.ok?'✓':'⏳'} ${esc(a.flaresolverr.wired.msg)}</div>`:''}</div>`:''}
   ${a.jellyfin?`<div class="card"><div class="ct"><b>Jellyfin</b><span style="flex:1"></span><a class="btn sec2 xs" href="${esc(a.jellyfin.open)}" target="_blank" rel="noopener" style="text-decoration:none">Open Jellyfin ↗</a></div></div>`:''}
   <div class="card"><div class="ct"><b>Scanarr</b><span class="dim">${esc(a.scanarr.version)}</span>${!u.available&&u.latest?'<span class="ok" style="font-size:12px">✓ up to date</span>':''}${u.error?`<span class="dim" style="font-size:12px">· update check: ${esc(u.error)}</span>`:''}<span style="flex:1"></span><button class="btn sec2 xs" onclick="this.textContent='Checking…';loadApps(true)">Check for updates</button></div>
@@ -1638,7 +1636,7 @@ function renderApps(){const a=APPS,u=a.update,q=a.qbit,p=a.prowlarr;
     ${a.setup?`<div style="margin-top:8px"><b style="font-size:12px">Setup</b> ${a.setup.done?'<span class="ok" style="font-size:12px">✓ complete</span>':'<span class="warn" style="font-size:12px">⏳ still finishing - retries by itself</span>'}${rep}</div>`:''}</div>
   <div class="card"><div class="ct"><b>Open on your phone</b></div><div style="display:flex;gap:16px;align-items:center;margin-top:8px;flex-wrap:wrap">
     <div id="appqr" style="background:#fff;padding:8px;border-radius:6px;line-height:0"></div>
-    <div class="dim" style="font-size:12px">${local?'You opened Scanarr as <b>localhost</b>, which only works on this machine. Open it with this computer\'s network address (e.g. http://192.168.1.20:'+esc(location.port)+') and the code here will work on your phone.':`Scan with the camera (same Wi-Fi): <b>${esc(url)}</b><br>Then browser menu → <i>Add to Home screen</i> for an app icon.`}</div></div></div>
+    <div class="dim" style="font-size:12px">${local?'Open Scanarr by network address (e.g. http://192.168.1.20:'+esc(location.port)+') to use this code.':`Scan with the camera (same Wi-Fi): <b>${esc(url)}</b><br>Then browser menu → <i>Add to Home screen</i> for an app icon.`}</div></div></div>
   ${aboutCard(a)}`;
   if(!local&&typeof qrcode!=='undefined'){const g=qrcode(0,'M');g.addData(url);g.make();$('#appqr').innerHTML=g.createSvgTag({cellSize:4,margin:0})}else $('#appqr').hidden=true;
   $('#upbadge').hidden=!u.available;drawSide()}
@@ -1730,7 +1728,7 @@ function ytChecks(list,set,fn){if(!YT.rows.length)return'<div class="li dim">Sea
   return list.map(([k,n])=>`<label class="li"><input type="checkbox" ${set.has(k)?'':'checked'} onchange="${fn}(${esc(JSON.stringify(k))})">${esc(k)}<span class="n">${n}</span></label>`).join('')}
 function ytLangT(k){ytToggleSet(YF.hideLang,k)}function ytChT(k){ytToggleSet(YF.hideCh,k)}
 function ytSide(){const n=f=>YT.rows.filter(f).length||'';
-  if(YT.pl)return`<div class="sh">Playlist</div><div class="sidenote">Every video of the playlist is listed; tick the ones to download. Filters apply to searches.</div>`;
+  if(YT.pl)return`<div class="sh">Playlist</div><div class="sidenote">Select videos to download.</div>`;
   return`<div class="sh" style="justify-content:space-between">Filters ${ytChanged()?'<button class="fclear" onclick="ytReset()">Reset</button>':''}</div>
     ${sec('Length',`<div class="seg">${[['any','Any','Any length'],['full','Movie','70 minutes or more'],['mid','20–70','20 to 70 minutes'],['short','<20','Under 20 minutes']].map(([k,l,t])=>`<button class="${YF.len===k?'on':''}" title="${t}" onclick="YF.len='${k}';ytApply()">${l}</button>`).join('')}</div>`)}
     ${sec('Views',`<div class="seg">${[[0,'Any'],[1e4,'10K+'],[1e5,'100K+'],[1e6,'1M+']].map(([v,l])=>`<button class="${YF.views===v?'on':''}" onclick="YF.views=${v};ytApply()">${l}</button>`).join('')}</div>`)}
@@ -1761,7 +1759,7 @@ function setSrc(s){const was=SRC;if(was!==s)saveTab(was);SRC=['yt','qbit'].inclu
     else $('#qlabel').textContent=lastYQ?'— '+lastYQ:''}
   qclearShow();drawSide();
   if(SRC==='yt'){ytRender();if(YT.pl)ytPlaylistPanel();else if(YT.sel>=0)ytSelect(YT.sel);else ytEmptyPanel()}
-  else{render();if(selIdx>=0&&selIdx<shown.length)select(selIdx);else $('#detail').innerHTML='<div class="dim" style="padding:8px 0">Select a result to see details and what it will be renamed to.</div>'}}
+  else{render();if(selIdx>=0&&selIdx<shown.length)select(selIdx);else $('#detail').innerHTML='<div class="dim" style="padding:8px 0">Select a result to see details.</div>'}}
 $$('.srcseg button').forEach(b=>b.onclick=()=>{setSrc(b.dataset.src);$('#q').focus()});
 async function ytSearch(q){lastYQ=q;show('search');recentAdd(q);$('#qlabel').textContent='— '+q;
   $('#rcount').textContent=/^https?:/i.test(q)?'Reading the link…':'Searching YouTube…';YT.pl=null;YT.sel=-1;
@@ -1784,11 +1782,11 @@ function ytSetMode(m){YT.mode=m;try{localStorage.setItem('scanarr.ytmode',m)}cat
 try{const m=localStorage.getItem('scanarr.ytmode');if(['movie','video','audio'].includes(m))YT.mode=m}catch{}
 const ytQ=()=>`<label class="w2">Quality<select id="yt-q"><option value="">As in Settings</option><option value="best">Best</option><option value="2160">Up to 4K</option><option value="1080">Up to 1080p</option><option value="720">Up to 720p</option><option value="480">Up to 480p</option></select></label>`;
 function ytFields(r){const g=r.guess||{};
-  if(YT.mode==='movie'){const sure=g.sure!==false&&g.title;return`<div class="yform"><label class="w2">Title${sure?'':' <span style="color:var(--warn)">· couldn\'t tell from the video\'s name: type the movie\'s title</span>'}<input id="yt-title" value="${esc(sure?g.title:'')}" placeholder="the movie's title" style="${sure?'':'border-color:var(--warn)'}"></label><label>Year<input id="yt-year" inputmode="numeric" value="${g.year||''}" placeholder="e.g. 1982"></label><label>Language<input id="yt-lang" list="ytlangs" value="${esc(g.language||'')}" placeholder="original language"></label>${ytQ()}</div><datalist id="ytlangs">${YLANGS.map(l=>`<option>${l}</option>`).join('')}</datalist>
+  if(YT.mode==='movie'){const sure=g.sure!==false&&g.title;return`<div class="yform"><label class="w2">Title${sure?'':' <span style="color:var(--warn)">· enter the title</span>'}<input id="yt-title" value="${esc(sure?g.title:'')}" placeholder="the movie's title" style="${sure?'':'border-color:var(--warn)'}"></label><label>Year<input id="yt-year" inputmode="numeric" value="${g.year||''}" placeholder="e.g. 1982"></label><label>Language<input id="yt-lang" list="ytlangs" value="${esc(g.language||'')}" placeholder="original language"></label>${ytQ()}</div><datalist id="ytlangs">${YLANGS.map(l=>`<option>${l}</option>`).join('')}</datalist>
     <div class="dim" style="font-size:12px;margin-top:8px;line-height:1.5">Temp/YouTube → Unsorted → <b>Movies/${esc(g.language||'Language')}/${esc(sure?g.title:'Title')} (${g.year||'Year'})/</b>, with an .nfo. Subtitles: YouTube's own, then the usual search.</div>`}
   if(YT.mode==='video')return`<div class="yform"><label class="w2">Name<input id="yt-title" value="${esc(r.title)}"></label>${ytQ()}</div><div class="dim" style="font-size:12px;margin-top:8px">Temp/YouTube → <b>YouTube/${esc(r.channel||'channel')}/</b>, with an .nfo (channel, date, link).</div>`;
   return`<div class="yform"><label class="w2">Title<input id="yt-title" value="${esc(r.title)}"></label><label>Artist<input id="yt-artist" value="${esc(r.channel||'')}"></label><label>Album<input id="yt-album" value="${esc(g.title||r.title)}"></label></div><div class="dim" style="font-size:12px;margin-top:8px">→ <b>Music/artist/album/</b>, with the tags written into the file. A video with chapters becomes one file per chapter (Settings → YouTube).</div>`}
-function ytEmptyPanel(){$('#detail').innerHTML='<div class="dim" style="padding:8px 0;line-height:1.6">Search YouTube, or paste a video or playlist link. Pick a result to download it as a <b>Movie</b>, a <b>Video</b> or <b>Audio</b>. For a whole list, use <b>Import CSV</b>.</div>'}
+function ytEmptyPanel(){$('#detail').innerHTML='<div class="dim" style="padding:8px 0;line-height:1.6">Select a result to download it as a Movie, Video or Audio.</div>'}
 function ytSelect(i){if(i<0||i>=YT.shown.length)return ytEmptyPanel();YT.sel=i;$$('#yttable tbody tr').forEach(tr=>tr.classList.toggle('sel',+tr.dataset.i===i));const r=YT.shown[i];
   $('#detail').innerHTML=`<div class="kv" style="margin-top:6px"><div class="k">YouTube</div><div class="v big">${esc(r.title)}</div>
     <div class="k">Channel</div><div class="v">${esc(r.channel||'—')} · ${ytDur(r.duration)}${r.views!=null?' · '+ytViews(r.views)+' views':''}</div>${r.have?'<div class="k"></div><div class="v" style="color:var(--warn)">Downloaded or queued already.</div>':''}</div>
@@ -1799,7 +1797,7 @@ async function ytDownload(){const r=YT.shown[YT.sel];if(!r)return;
   const it={url:r.url,mode:YT.mode,channel:r.channel,quality:ytv('yt-q')||undefined,title:ytv('yt-title')||(YT.mode==='movie'?'':r.title),label:r.title};
   if(YT.mode==='movie'&&!ytv('yt-title')){toast("Type the movie's title first",'bad');$('#yt-title')?.focus();return}
   if(YT.mode==='movie'){it.year=parseInt(ytv('yt-year'))||undefined;it.language=ytv('yt-lang')||undefined;
-    if(!it.year&&!confirm('No year given. Scanarr may ask you to check the name in Needs review. Download anyway?'))return}
+    if(!it.year&&!confirm('No year given. Download anyway?'))return}
   if(YT.mode==='audio'){it.artist=ytv('yt-artist');it.album=ytv('yt-album')}
   try{await api('/api/youtube/add',{method:'POST',body:JSON.stringify(it)});r.have=true;ytRender();ytSelect(YT.sel);toast('Added to the YouTube queue (Downloads)','ok')}catch(e){toast(e.message,'bad')}}
 function ytPlaylistPanel(){const p=YT.pl,n=YT.plsel.size;
@@ -1807,7 +1805,7 @@ function ytPlaylistPanel(){const p=YT.pl,n=YT.plsel.size;
     <div class="k">Videos</div><div class="v">${p.entries.length} · ${n} selected · <a href="#" onclick="ytPlAll(true);return false" style="color:var(--acc2)">all</a> · <a href="#" onclick="ytPlAll(false);return false" style="color:var(--acc2)">none</a></div></div>
     ${ytModeBtns()}
     ${YT.mode==='audio'?`<div class="yform"><label>Artist<input id="yt-artist" value="${esc(p.channel||'')}"></label><label>Album<input id="yt-album" value="${esc(p.title)}"></label></div>`
-      :YT.mode==='movie'?'<div class="dim" style="font-size:12px;line-height:1.5">Each video becomes a movie: the title and year are read from its name, and anything unclear waits in Needs review. For exact names, use Import CSV.</div>'
+      :YT.mode==='movie'?'<div class="dim" style="font-size:12px;line-height:1.5">Title and year are read from the video name. Use Import CSV for exact names.</div>'
       :`<div class="dim" style="font-size:12px">→ YouTube/${esc((((typeof S==='object'&&S&&S.youtube)||{}).folder_by==='playlist'?p.title:p.channel)||'channel')}/</div>`}
     <div style="margin-top:12px"><button class="btn" onclick="ytDownloadPl()" ${n?'':'disabled'}>Download ${n} video${n===1?'':'s'}</button></div>`}
 function ytPlAll(on){YT.plsel=on?new Set(YT.pl.entries.map((e,i)=>i)):new Set();ytRender();ytPlaylistPanel()}
@@ -1863,7 +1861,7 @@ function qclearShow(){$('#qclear').hidden=!$('#q').value}
 function clearSearch(){$('#q').value='';qclearShow();recentClose();$('#qlabel').textContent='';$('#rhelp').hidden=true;
   if(SRC==='yt'){YT.rows=[];YT.shown=[];YT.pl=null;YT.sel=-1;lastYQ=null;ytRender();ytEmptyPanel()}
   else{rows=[];selIdx=-1;lastQ=null;$('#rerrs').innerHTML='';$('#rcount').textContent='';$('#watchbtn').hidden=true;render();
-    $('#detail').innerHTML='<div class="dim" style="padding:8px 0">Select a result to see details and what it will be renamed to.</div>'}
+    $('#detail').innerHTML='<div class="dim" style="padding:8px 0">Select a result to see details.</div>'}
   drawSide();saveTab(SRC);$('#q').focus()}
 $('#qclear').onclick=clearSearch;
 /* nothing to show after a search: say why and offer the next step */

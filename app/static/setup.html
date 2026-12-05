@@ -135,37 +135,37 @@ function render(){
 const VIEWS={
 welcome(){
   const ex=ENV.existing,p=ENV.platform;
-  $('#main').innerHTML=`<h2>Set up Scanarr</h2><p class="lead">This wizard installs <b>Scanarr</b>, <b>qBittorrent</b> and <b>Prowlarr</b> as Docker containers, connects them to each other and tests everything. It works the same on Windows, Mac, Linux and a NAS. Every value has a recommendation and is checked before anything is installed.</p>
-  ${ENV.docker?`<div class="banner">✓ Docker access works - the wizard can check folders and ports, install, and test. Detected: <b>${esc(p.os)}</b>.</div>`
-   :`<div class="banner warn">This wizard has no Docker access (your Docker UI may not allow it). You can still fill everything in; at the end you get <b>one compose file</b> to paste into your Docker UI (Project / Stack → Create).</div>`}
+  $('#main').innerHTML=`<h2>Set up Scanarr</h2><p class="lead">Installs and connects Scanarr, qBittorrent and Prowlarr in Docker.</p>
+  ${ENV.docker?`<div class="banner">✓ Docker connected: <b>${esc(p.os)}</b>.</div>`
+   :`<div class="banner warn">No Docker access. The wizard will generate a compose file to deploy manually.</div>`}
   ${ex?`<div class="card"><b>Scanarr is already installed here</b> (${ex.containers.length} containers: ${ex.containers.map(c=>esc(c.service)+' '+esc(c.state)).join(', ')}).<br><br>
     <div class="row"><button class="btn" onclick="startRepair()">Change settings / repair</button><button class="btn sec" onclick="startUpdate()">Update to the latest version</button><button class="btn sec danger" onclick="showUninstall()">Uninstall…</button></div>
     <div id="unbox"></div></div>`:''}
   <div class="card"><b>What you'll need</b><ul style="margin:6px 0 0;padding-left:18px">
-    <li>Where to keep unfinished downloads (fast disk / SSD), finished files (big disk) and app settings</li>
-    <li>A username and password - one login for all three apps (or let the wizard generate one)</li>
-    <li>Optional: a free TMDb key (better names) and OpenSubtitles account (subtitles) - can be added later</li></ul></div>
+    <li>Folders for downloads (SSD), finished files (HDD) and settings</li>
+    <li>A username and password</li>
+    <li>Optional: TMDb API key and OpenSubtitles account</li></ul></div>
   ${ENV.idle_minutes?`<p class="rec">For safety this setup page removes itself after ${ENV.idle_minutes} minutes without use${ENV.auto_stop_minutes?`, and ${ENV.auto_stop_minutes} minute${ENV.auto_stop_minutes===1?'':'s'} after a successful install`:''}. Start it again any time.</p>`:''}
   ${devicePicker()}`;
   if(ex){$('#next').textContent='Fresh install instead';}
 },
 folders(){
   const win=DEV==='windows'||DEV==='mac';   // one computer: no SSD/HDD split to explain
-  const F=[['temp','Temp - unfinished downloads',win?'A folder on your fastest drive.':'<b>SSD recommended</b>: downloads are written here bit by bit; keeping this off the HDD lets the HDD sleep.'],
-    ['completed','Collection - finished files',win?'Where Movies/, TV/, Audio/… will appear.':'<b>HDD recommended</b> (your big disk). Share this folder to your TV.'],
-    ['config','Config - app settings',win?'Small; next to the other two is fine.':'<b>SSD recommended</b> - so the apps never wake the HDD.']];
+  const F=[['temp','Temp - unfinished downloads',win?'A folder on your fastest drive.':'<b>SSD recommended</b>.'],
+    ['completed','Collection - finished files',win?'Movies, TV and other finished files.':'<b>HDD recommended</b>.'],
+    ['config','Config - app settings',win?'Small; any drive.':'<b>SSD recommended</b>.']];
   $('#main').innerHTML=`<h2>Folders</h2><p class="lead">Three folders. ${DEV==='windows'?'Use full Windows paths like <code>C:\\Scanarr\\temp</code>.':DEV==='mac'?'Use full Mac paths like <code>/Users/you/Scanarr/temp</code>. An external drive is <code>/Volumes/&lt;drive name&gt;/…</code>; folders outside /Users and /Volumes must be added in Docker Desktop → Settings → Resources → File sharing.':DEV==='linux'?'Use full paths like <code>/srv/scanarr/temp</code>.':'Use full paths like <code>/volume1/media</code>. On UGREEN: check volume numbers in Storage Manager - volume1 is usually the first pool you created.'} Folders that don't exist are created.</p>`+
    F.map(([k,l,r])=>`<div class="f" id="f_${k}"><label>${l}</label><div class="rec">Recommended: <b>${esc(sug(k))}</b> · ${r}</div>
      <div class="row"><input type="text" id="i_${k}" value="${esc(A[k])}" spellcheck="false"><button class="btn sec sm" onclick="checkFolder('${k}')">Check</button></div><div class="msg" id="m_${k}"></div></div>`).join('')+
-   `<div class="f"><label>File owner (advanced)</label><div class="rec">Files Scanarr renames will belong to this user. <b>Read automatically from your Collection folder</b> - change only if you know you need to.</div>
+   `<div class="f"><label>File owner (advanced)</label><div class="rec">Detected from the Collection folder.</div>
      <div class="row">User ID <input type="number" id="i_puid" value="${A.puid}" style="width:110px">Group ID <input type="number" id="i_pgid" value="${A.pgid}" style="width:110px"></div></div>`;
   for(const [k] of F){const i=$('#i_'+k);i.oninput=debounce(()=>{A[k]=i.value.trim();checkFolder(k)},900);if(V[k]===undefined)checkFolder(k);else if(LAST[k])show(k)}
   $('#i_puid').oninput=e=>A.puid=+e.target.value||1000;$('#i_pgid').oninput=e=>A.pgid=+e.target.value||1000;
 },
 login(){
-  $('#main').innerHTML=`<h2>Login</h2><p class="lead">One login for Scanarr - which is also your door to qBittorrent and Prowlarr. Forgot it later? It's printed in the Scanarr container's log at every start.</p>
+  $('#main').innerHTML=`<h2>Login</h2><p class="lead">Used for Scanarr, qBittorrent and Prowlarr. Shown in the Scanarr container log at startup.</p>
    <div class="f" id="f_user"><label>Username</label><div class="rec">Recommended: something other than <b>admin</b>.</div><input type="text" id="i_user" value="${esc(A.username)}" autocomplete="off" spellcheck="false"><div class="msg" id="m_user"></div></div>
-   <div class="f" id="f_pass"><label>Password</label><div class="rec">Recommended: <b>let the wizard generate one</b> (strong and readable). At least 10 characters.</div>
+   <div class="f" id="f_pass"><label>Password</label><div class="rec">Recommended: <b>generate one</b>. Minimum 10 characters.</div>
      <div class="pw"><input type="password" id="i_pass" value="${esc(A.password)}" autocomplete="new-password"><button class="btn sec sm" id="showpw">Show</button><button class="btn sec sm" id="genpw">Generate</button></div>
      <div class="meter"><i id="meter"></i></div><div class="msg" id="m_pass"></div></div>
    <div class="f" id="f_pass2"><label>Confirm password</label><input type="password" id="i_pass2" value="${esc(A._pass2||A.password)}" autocomplete="new-password"><div class="msg" id="m_pass2"></div></div>`;
@@ -183,12 +183,12 @@ login(){
   $('#genpw').onclick=async()=>{const s=await api('/api/suggest');$('#i_pass').value=s.password;$('#i_pass2').value=s.password;$('#i_pass').type='text';$('#i_pass2').type='text';$('#showpw').textContent='Hide';chk()};
 },
 ports(){
-  $('#main').innerHTML=`<h2>Ports</h2><p class="lead">Only two ports are opened on this machine. qBittorrent's and Prowlarr's web pages are <b>not</b> opened - you reach them through Scanarr.</p>
+  $('#main').innerHTML=`<h2>Ports</h2><p class="lead">qBittorrent and Prowlarr are reached through Scanarr and are not exposed.</p>
    <div class="f" id="f_sp"><label>Scanarr web page</label><div class="rec">Recommended: <b>9797</b>. You'll open <code>http://${esc(location.hostname)}:<span id="spv">${A.scanarr_port}</span></code></div>
      <div class="row"><input type="number" id="i_sp" value="${A.scanarr_port}" style="width:140px"><button class="btn sec sm" onclick="checkPort('sp')">Check</button></div><div class="msg" id="m_sp"></div></div>
-   <div class="f" id="f_tp"><label>Torrent traffic (TCP + UDP)</label><div class="rec">Recommended: <b>a random high port</b> (picked for you). For faster downloads, forward this port on your router to this machine - Scanarr shows whether it's reachable.</div>
+   <div class="f" id="f_tp"><label>Torrent traffic (TCP + UDP)</label><div class="rec">Recommended: <b>a random high port</b>. Forward it on your router for faster downloads.</div>
      <div class="row"><input type="number" id="i_tp" value="${A.torrent_port}" style="width:140px"><button class="btn sec sm" id="rndport">Random</button><button class="btn sec sm" onclick="checkPort('tp')">Check</button></div><div class="msg" id="m_tp"></div></div>
-   <div class="f"><label>Upload speed while downloading</label><div class="rec">Recommended: <b>50 KB/s</b>. Uploading stops completely once a download finishes. Some upload is required by BitTorrent; very low values make downloads slower.</div>
+   <div class="f"><label>Upload speed while downloading</label><div class="rec">Recommended: <b>50 KB/s</b>. Uploading stops when a download finishes.</div>
      <div class="row"><input type="number" id="i_up" value="${A.upload_kbps}" min="1" style="width:140px"> KB/s</div><div class="msg" id="m_up"></div></div>`;
   $('#i_sp').oninput=debounce(()=>{A.scanarr_port=+$('#i_sp').value;$('#spv').textContent=A.scanarr_port;checkPort('sp')},700);
   $('#i_tp').oninput=debounce(()=>{A.torrent_port=+$('#i_tp').value;checkPort('tp')},700);
@@ -196,14 +196,14 @@ ports(){
   $('#i_up').oninput=()=>{A.upload_kbps=+$('#i_up').value;const v=A.upload_kbps;msg($('#m_up'),v<1?{status:'error',messages:['At least 1 KB/s.']}:v<10?{status:'warn',messages:['Very low - downloads may be slow.']}:v>2000?{status:'warn',messages:['That\'s a lot of upload for "don\'t upload".']}:{status:'ok',messages:['Good.']});V.up=v<1?'error':'ok'};
   $('#i_up').oninput();checkPort('sp');checkPort('tp')},
 sources(){
-  $('#main').innerHTML=`<h2>Indexers & subtitles</h2><p class="lead">Pick where to search. They're added to Prowlarr automatically and tested after install - you can add more later in Prowlarr (Apps panel in Scanarr).</p>
-   <div class="f" id="f_idx"><label>Indexers</label><div class="rec">Recommended: <b>YTS, The Pirate Bay, Knaben</b> - reliable public sources covering movies, TV and everything else.</div>
+  $('#main').innerHTML=`<h2>Indexers & subtitles</h2><p class="lead">Added to Prowlarr. More can be added later.</p>
+   <div class="f" id="f_idx"><label>Indexers</label><div class="rec">Recommended: <b>YTS, The Pirate Bay, Knaben</b>.</div>
      ${ENV.indexers.map(i=>`<label class="chk" style="font-weight:400"><input type="checkbox" value="${i.id}" ${A.indexers.includes(i.id)?'checked':''} class="idx"><span>${esc(i.name)}</span><span class="w">${esc(i.what)}</span></label>`).join('')}<div class="msg" id="m_idx"></div></div>
-   <div class="f"><label>Subtitle languages</label><div class="rec">Saved next to each movie/episode as <code>Name.en.srt</code>. Recommended: <b>English</b> plus any you watch in.</div>
+   <div class="f"><label>Subtitle languages</label><div class="rec">Recommended: <b>English</b> plus any you watch in.</div>
      <div class="chips">${ENV.languages.map(([c,n])=>`<span class="chip ${A.languages.includes(c)?'on':''}" data-l="${c}">${n}</span>`).join('')}</div></div>
-   <div class="f" id="f_tmdb"><label>TMDb API key <span class="tag">optional</span></label><div class="rec">Confirms the exact title and year when renaming. Free: <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org → Settings → API</a>. Recommended: <b>add it</b> - fewer items need review.</div>
+   <div class="f" id="f_tmdb"><label>TMDb API key <span class="tag">optional</span></label><div class="rec">Improves title matching. Free: <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org → Settings → API</a>.</div>
      <div class="row"><input type="text" id="i_tmdb" value="${esc(A.tmdb_api_key)}" spellcheck="false"><button class="btn sec sm" id="ctmdb">Test</button></div><div class="msg" id="m_tmdb"></div></div>
-   <div class="f" id="f_os"><label>OpenSubtitles <span class="tag">optional</span></label><div class="rec">Free account at opensubtitles.com, then Profile → API consumers → New consumer for the key. Username/password give you more downloads per day.</div>
+   <div class="f" id="f_os"><label>OpenSubtitles <span class="tag">optional</span></label><div class="rec">opensubtitles.com → Profile → API consumers. Signing in raises the daily limit.</div>
      <div class="row" style="max-width:700px"><input type="text" id="i_osk" placeholder="API key" value="${esc(A.opensubtitles.api_key)}" style="max-width:240px"><input type="text" id="i_osu" placeholder="username" value="${esc(A.opensubtitles.username)}" style="max-width:170px"><input type="password" id="i_osp" placeholder="password" value="${esc(A.opensubtitles.password)}" style="max-width:170px"><button class="btn sec sm" id="cos">Test</button></div><div class="msg" id="m_os"></div></div>`;
   const idxChk=()=>{A.indexers=$$('.idx').filter(c=>c.checked).map(c=>c.value);const r=A.indexers.length?{status:'ok',messages:[`${A.indexers.length} selected.`]}:{status:'error',messages:['Pick at least one.']};msg($('#m_idx'),r);setV('idx',r,$('#f_idx'))};
   $$('.idx').forEach(c=>c.onchange=idxChk);idxChk();
@@ -214,18 +214,18 @@ sources(){
   $('#cos').onclick=async()=>{osIn();msg($('#m_os'),{status:'info',messages:['Testing…']});const r=await api('/api/check/opensubtitles',A.opensubtitles);msg($('#m_os'),r);setV('os',r,$('#f_os'))}},
 extras(){
   $('#main').innerHTML=`<h2>Extras</h2><p class="lead">All optional.</p>
-   <div class="f" id="f_tz"><label>Time zone</label><div class="rec">Detected from your browser: <b>${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}</b>. Used for schedules and log times.</div><input type="text" id="i_tz" value="${esc(A.tz)}" style="max-width:260px"><div class="msg" id="m_tz"></div></div>
-   <div class="f" id="f_ntfy"><label>Phone notifications (ntfy)</label><div class="rec">Install the free <b>ntfy</b> app, then subscribe to the topic below. You'll get: new watchlist releases, items needing review, blocked fakes, disk almost full.</div>
+   <div class="f" id="f_tz"><label>Time zone</label><div class="rec">Detected: <b>${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}</b>.</div><input type="text" id="i_tz" value="${esc(A.tz)}" style="max-width:260px"><div class="msg" id="m_tz"></div></div>
+   <div class="f" id="f_ntfy"><label>Phone notifications (ntfy)</label><div class="rec">Subscribe to this topic in the ntfy app.</div>
      <div class="row"><input type="url" id="i_ntfy" value="${esc(A.ntfy_url)}" placeholder="https://ntfy.sh/your-topic" style="max-width:420px"><button class="btn sec sm" id="gentopic">Generate topic</button><button class="btn sec sm" id="cntfy">Send test</button></div><div class="msg" id="m_ntfy"></div></div>
-   <div class="f"><label><input type="checkbox" id="i_upd" ${A.updater!==false?'checked':''}> Allow updates from inside Scanarr</label><div class="rec">Recommended: <b>on</b>. Adds a tiny helper (no ports, password-protected) so the <b>Update</b> button in Scanarr can install new versions - with a backup first and automatic roll-back if something goes wrong. Off: update by running this wizard again.</div></div>
-   <div class="f" id="f_jf"><label><input type="checkbox" id="i_jf" ${A.jellyfin?'checked':''}> Jellyfin media player</label><div class="rec">Watch your library on TV/phone with a nice interface (instead of browsing folders). Set up with HDD-friendly scanning.</div>
+   <div class="f"><label><input type="checkbox" id="i_upd" ${A.updater!==false?'checked':''}> Allow updates from inside Scanarr</label><div class="rec">Recommended: <b>on</b>. Backs up before updating and rolls back on failure.</div></div>
+   <div class="f" id="f_jf"><label><input type="checkbox" id="i_jf" ${A.jellyfin?'checked':''}> Jellyfin media player</label><div class="rec">Media server for TV and phone.</div>
      <div class="row ${A.jellyfin?'':'hidden'}" id="jfrow">Port <input type="number" id="i_jfp" value="${A.jellyfin_port}" style="width:120px"><button class="btn sec sm" onclick="checkPort('jfp')">Check</button></div><div class="msg" id="m_jfp"></div></div>
-   <div class="f" id="f_ts"><label><input type="checkbox" id="i_ts" ${A.tailscale?'checked':''}> Tailscale - private access from anywhere</label><div class="rec">Open Scanarr from outside home without opening router ports. Needs a free Tailscale account: <a href="https://login.tailscale.com/admin/settings/keys" target="_blank" rel="noopener">Admin → Settings → Keys → Generate auth key</a>.</div>
+   <div class="f" id="f_ts"><label><input type="checkbox" id="i_ts" ${A.tailscale?'checked':''}> Tailscale - private access from anywhere</label><div class="rec">Remote access without port forwarding. Auth key: <a href="https://login.tailscale.com/admin/settings/keys" target="_blank" rel="noopener">Admin → Settings → Keys → Generate auth key</a>.</div>
      <div class="row ${A.tailscale?'':'hidden'}" id="tsrow"><input type="password" id="i_tsk" value="${esc(A.tailscale_authkey)}" placeholder="tskey-auth-…"></div>
      <div class="${A.tailscale?'':'hidden'}" id="tshttps" style="margin-top:8px"><label><input type="checkbox" id="i_tsh" ${A.tailscale_https?'checked':''}> Also open it over HTTPS: <b>https://scanarr.&lt;your-tailnet&gt;.ts.net</b></label>
-       <div class="rec">Lets your phone use <i>Share → Scanarr</i> without the app, and browsers open magnet links with Scanarr. Only devices in your Tailscale network can reach it. Turn on <b>MagicDNS</b> and <b>HTTPS Certificates</b> once in the Tailscale admin console (<a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noopener">DNS page</a>).</div></div>
+       <div class="rec">Requires <b>MagicDNS</b> and <b>HTTPS Certificates</b> in the Tailscale admin console (<a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noopener">DNS page</a>).</div></div>
      <div class="msg" id="m_ts"></div></div>
-   <div class="f" id="f_fs"><label><input type="checkbox" id="i_fs" ${A.flaresolverr?'checked':''}> FlareSolverr - indexers behind Cloudflare</label><div class="rec">Some sites (e.g. 1337x) show Cloudflare's "checking your browser" page, which Prowlarr can't get past alone. FlareSolverr solves it, only when a site asks. Uses ~300-500 MB of memory. Skip it if your indexers work without it.</div></div>`;
+   <div class="f" id="f_fs"><label><input type="checkbox" id="i_fs" ${A.flaresolverr?'checked':''}> FlareSolverr - indexers behind Cloudflare</label><div class="rec">For indexers behind Cloudflare, such as 1337x. Uses about 300–500 MB of memory.</div></div>`;
   $('#i_tz').oninput=()=>{A.tz=$('#i_tz').value.trim();const ok=/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/.test(A.tz);msg($('#m_tz'),ok?{status:'ok',messages:['OK']}:{status:'error',messages:['Use a name like Asia/Dubai']});V.tz=ok?'ok':'error'};$('#i_tz').oninput();
   $('#i_ntfy').oninput=()=>{A.ntfy_url=$('#i_ntfy').value.trim()};
   $('#gentopic').onclick=()=>{$('#i_ntfy').value='https://ntfy.sh/'+A._topic;A.ntfy_url=$('#i_ntfy').value;msg($('#m_ntfy'),{status:'info',messages:['In the ntfy app: + → subscribe to "'+A._topic+'". Then press Send test.']})};
@@ -292,8 +292,8 @@ $('#back').onclick=()=>{if(step>0){step--;render()}};
 /* ---------------- repair / update / uninstall ---------------- */
 function startRepair(){Object.assign(A,ENV.prefill||{});A._pass2=A.password;mode='repair';for(const k of ['temp','completed','config'])delete V[k];step=1;maxStep=6;render()}
 async function startUpdate(){Object.assign(A,ENV.prefill||{});A._pass2=A.password;mode='repair';step=7;maxStep=7;render()}
-function showUninstall(){$('#unbox').innerHTML=`<div class="card" style="margin-top:12px;border-color:#dc2626"><b>Uninstall</b><p class="rec">Removes the containers. Your <b>Collection folder (all your movies, TV, files) is never deleted</b>.</p>
-  <label class="chk" style="font-weight:400"><input type="checkbox" id="u_cfg"><span>Also delete app settings</span><span class="w">qBittorrent, Prowlarr and Scanarr settings + history in the Config folder</span></label>
+function showUninstall(){$('#unbox').innerHTML=`<div class="card" style="margin-top:12px;border-color:#dc2626"><b>Uninstall</b><p class="rec">Removes the containers. The Collection folder is not deleted.</p>
+  <label class="chk" style="font-weight:400"><input type="checkbox" id="u_cfg"><span>Also delete app settings</span><span class="w">Contents of the Config folder</span></label>
   <label class="chk" style="font-weight:400"><input type="checkbox" id="u_tmp"><span>Also empty Temp</span><span class="w">unfinished downloads</span></label>
   <div class="row" style="margin-top:8px">Type <b>UNINSTALL</b>: <input type="text" id="u_conf" style="max-width:160px"><button class="btn danger" id="u_go">Uninstall</button></div><div class="msg" id="u_msg"></div></div>`;
   $('#u_go').onclick=async()=>{try{const r=await api('/api/uninstall',{confirm:$('#u_conf').value,delete_config:$('#u_cfg').checked,delete_temp:$('#u_tmp').checked});
@@ -315,18 +315,18 @@ function finished(j){
    ${Object.entries(rep).filter(([k])=>k!=='done').map(([k,v])=>`<div class="msg ${v.ok?'ok':'warn'}"><div>${esc(k)}: ${esc(v.msg)}</div></div>`).join('')}
    <div class="row" style="margin:14px 0"><a class="btn" href="${scanarrURL()}" target="_blank" rel="noopener" style="text-decoration:none">Open Scanarr</a>
      <button class="btn sec" onclick="downloadSummary()">Save setup summary</button><button class="btn sec" onclick="removeWizard()">Remove this setup wizard</button></div>
-   ${j.auto_stop_at?`<div class="rec" style="margin:-6px 0 12px">This setup page closes itself at <b>${new Date(j.auto_stop_at*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</b> - Scanarr keeps running. Updates install from Scanarr (Apps), so you only need the wizard again for a fresh setup or different folders.</div>`:''}
+   ${j.auto_stop_at?`<div class="rec" style="margin:-6px 0 12px">This setup page closes itself at <b>${new Date(j.auto_stop_at*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</b>. Scanarr keeps running.</div>`:''}
    <div class="row" style="align-items:flex-start;gap:20px"><div id="qr" style="background:#fff;padding:10px;border-radius:6px"></div>
-    <div><b>On your phone</b><br><span class="rec">Scan to open Scanarr (same Wi-Fi), then menu → <i>Add to Home screen</i>.<br>Login: <b>${esc(A.username)}</b> and the password you set.<br><br>Start this wizard again any time to change folders or ports, or to uninstall.</span></div></div></div>`}
+    <div><b>On your phone</b><br><span class="rec">Scan to open Scanarr, then menu → <i>Add to Home screen</i>.<br>Login: <b>${esc(A.username)}</b> and the password you set.</span></div></div></div>`}
 function drawQR(){const el=$('#qr');if(!el||typeof qrcode==='undefined')return;const q=qrcode(0,'M');q.addData(scanarrURL());q.make();el.innerHTML=q.createSvgTag({cellSize:5,margin:0})}
 function downloadSummary(){const s=`# Scanarr setup summary\n\nOpen: ${scanarrURL()}\nLogin: ${A.username} (password not stored here)\n\nTemp: ${A.temp}\nCollection: ${A.completed}\nConfig: ${A.config}\nCompose file: ${A.config}/stack/compose.yml\nFile owner: ${A.puid}:${A.pgid}\n\nScanarr port: ${A.scanarr_port}\nTorrent port: ${A.torrent_port} (TCP+UDP) - forward on your router for best speed\nUpload while downloading: ${A.upload_kbps} KB/s\n\nIndexers: ${A.indexers.join(', ')}\nSubtitles: ${A.languages.join(', ')}\nTime zone: ${A.tz}\nJellyfin: ${A.jellyfin?'port '+A.jellyfin_port:'no'}\nTailscale: ${A.tailscale?(A.tailscale_https?'yes, https://scanarr.<your-tailnet>.ts.net':'yes, http://scanarr:'+A.scanarr_port):'no'}\nFlareSolverr: ${A.flaresolverr?'yes':'no'}\n\nForgot the password? See the log of the "scanarr" container - it's printed at every start.\n`;
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/markdown'}));a.download='scanarr-setup-summary.md';a.click()}
 async function removeWizard(){if(!confirm('Remove the setup wizard container? Scanarr keeps running. You can start the wizard again later.'))return;await api('/api/finish',{});$('#main').innerHTML='<h2>Setup wizard removed</h2><p class="lead">You can close this tab. Open Scanarr at <a href="'+scanarrURL()+'">'+scanarrURL()+'</a>.</p>'}
 async function showCompose(){
   try{const text=await api('/api/compose',payload());
-    $('#inst').innerHTML=`<p class="lead">Paste this into your Docker UI as a new <b>Project / Stack</b> named <b>scanarr</b> and deploy. On UGREEN: Docker → Project → Create → paste → Deploy. It contains your login - keep it private.</p>
+    $('#inst').innerHTML=`<p class="lead">Deploy as a new Project / Stack named <b>scanarr</b>. Contains your login.</p>
      <div class="row" style="margin-bottom:8px"><button class="btn" id="cp">Copy</button><button class="btn sec" id="dl">Download compose.yml</button></div><pre id="ctext">${esc(text)}</pre>
-     <div class="card">After it starts, open <a href="${scanarrURL()}" target="_blank">${scanarrURL()}</a> - Scanarr finishes connecting qBittorrent and Prowlarr by itself (Apps panel shows progress).</div>`;
+     <div class="card">After it starts, open <a href="${scanarrURL()}" target="_blank">${scanarrURL()}</a>.</div>`;
     $('#cp').onclick=()=>navigator.clipboard.writeText(text).then(()=>$('#cp').textContent='Copied ✓');
     $('#dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/yaml'}));a.download='compose.yml';a.click()}}
   catch(e){$('#inst').innerHTML=`<div class="banner warn">✕ ${esc(e.message)}</div><button class="btn sec" onclick="step=6;render()">Back to review</button>`}}
