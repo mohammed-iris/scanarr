@@ -5,6 +5,19 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.7.3] - 2026-12-05
+
+### Subtitles before you organize
+- In *Ask me first* mode, subtitles are now searched while an item is **Fetching**, on the original file. Unsorted shows them (`subs en, ml`), and the panel says which were found and which weren't yet, so you know before pressing Organize. Organize puts the found ones next to the renamed file; missing ones are searched again then, and daily after. If you change an item to NSFW or Other, the found subtitles are dropped.
+
+### Toolbars
+- **Grouped toolbar** on every page (Downloads, Collection, Unsorted, YouTube, History, Log): same height and shape, an icon on each, related actions joined in one block, Recycle/Remove on its own in red, Clear on the right. Set type looks like the other buttons.
+- Buttons stay visible and turn grey only when they can't apply right now (e.g. Rename with two items selected, Pause on a paused torrent). **Wrong match?** appears only with a TMDb key, and **Organize this** only when the item has everything it needs.
+- The Collection's main folders (Movies, TV...) have no checkboxes: they can't be renamed, moved or recycled.
+
+### Tests
+- **Testbench** (`tests/test_endpoints.py`): drives the whole Library through the API the way the web page does: Unsorted → change → Organize, every Collection action, Set type NSFW, Check Collection, the memory file, clear error messages instead of 500s, every page-load request answering, and the page scripts parsing.
+
 ## [1.7.2] - 2026-12-05
 
 ### Fixed

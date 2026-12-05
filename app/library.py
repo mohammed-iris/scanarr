@@ -47,7 +47,8 @@ def unsorted_view(cfg, torrents=None):
     for r in activity.reviews():
         items = []
         for it in r["items"]:
-            items.append({"src": it.get("src"), "src_name": os.path.basename(it.get("src") or ""),
+            items.append({"subs": sorted((it.get("subs") or {}).keys()), "subs_missing": it.get("subs_missing"),
+                          "src": it.get("src"), "src_name": os.path.basename(it.get("src") or ""),
                           "dst_rel": _rel(it.get("dst"), root), "info": it.get("info") or {},
                           "kind": it.get("kind") or r["kind"]})
         info = next((i["info"] for i in items if i["info"]), {})
@@ -125,10 +126,16 @@ def replan(rid, changes, cfg):
         items = e.args[1] if len(e.args) > 1 else []
     if not items:
         raise ValueError(reason or "no video found")
+    old_subs = {it.get("src"): (it.get("subs"), it.get("subs_missing")) for it in r["items"]}
     for it in items:
         it["src"] = os.path.join(base, *it["src_rel"].split("/"))
         if returned:
             it["returned"] = True
+        subs, missing = old_subs.get(it["src"], (None, None))
+        if subs and kind in ("movies", "tv"):
+            it["subs"], it["subs_missing"] = subs, missing or []
+        elif subs:
+            processor.drop_prefetched([{"subs": subs}])
         if kind in ("xxx", "other"):
             it.setdefault("info", {"title": changes.get("title") or naming.tidy(label)})
     activity.update_review(rid, kind, reason, items)

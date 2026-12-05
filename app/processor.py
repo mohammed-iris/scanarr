@@ -286,6 +286,53 @@ def plan_any(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True):
     return plan_videos(label, rel_files, kind, cfg, tmdb, note=note, keep_show_dir=keep_show_dir), kind
 
 
+SUB_PART = ".scanarr-sub"
+
+
+def prefetch_subs(items, cfg, osub, all_files=None, base=""):
+    """Ask me first: look for subtitles while the item is Fetching, so Unsorted shows what was found before
+    you press Organize. Found ones are kept next to the original file as <name>.<lang>.scanarr-sub and moved
+    in place by Organize; missing ones are searched again when you organize (then daily)."""
+    langs = cfg.get("subtitle_languages") or []
+    for it in items:
+        if it.get("kind") in ("xxx", "other") or not langs:
+            continue
+        found, missing = it.setdefault("subs", {}), []
+        bundled = _bundled_subs(it["src_rel"], all_files, langs) if all_files and it.get("src_rel") else {}
+        stem = os.path.splitext(it["src"])[0]
+        for lang in langs:
+            if lang in found and os.path.exists(found[lang].get("path", "")):
+                continue
+            if lang in bundled:
+                found[lang] = {"path": _abs(base, bundled[lang]), "how": "in the download", "temp": False}
+                continue
+            if not getattr(osub, "enabled", False):
+                missing.append(lang)
+                continue
+            dest = f"{stem}.{lang}{SUB_PART}"
+            try:
+                got = osub.fetch(lang, it["src"], dest, **_sub_kw(it.get("meta") or {}))
+            except Exception as e:
+                log.warning("subtitle prefetch %s: %s", lang, e)
+                got = None
+            if got:
+                found[lang] = {"path": dest, "how": got, "temp": True}
+            else:
+                missing.append(lang)
+        it["subs_missing"] = missing
+
+
+def drop_prefetched(items):
+    """Remove subtitles found in advance that won't be used (type changed to NSFW/Other, item re-planned)."""
+    for it in items:
+        for v in (it.get("subs") or {}).values():
+            if v.get("temp") and os.path.exists(v.get("path", "")):
+                try:
+                    os.remove(v["path"])
+                except OSError:
+                    pass
+
+
 def write_nfo(item):
     """Scanarr's .nfo next to a renamed movie, and tvshow.nfo in a show's folder - never over one already there."""
     dst = item.get("dst") or ""
@@ -334,9 +381,15 @@ def execute(items, label, cfg, osub, all_files=None, base=""):
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         # 2) subtitles BEFORE renaming: shipped in the torrent, else OpenSubtitles by file hash + release name
         it_langs = [] if it.get("kind") in ("xxx", "other") else langs
+        if not it_langs:
+            drop_prefetched([it])
         bundled = _bundled_subs(it["src_rel"], all_files, it_langs) if all_files and it.get("src_rel") and it_langs else {}
         staged = {}
+        pre = it.get("subs") or {}
         for lang in it_langs:
+            if lang in pre and os.path.exists(pre[lang].get("path", "")):
+                staged[lang] = (pre[lang]["path"], pre[lang].get("how") or "found earlier", bool(pre[lang].get("temp")))
+                continue
             if lang in bundled:
                 staged[lang] = (_abs(base, bundled[lang]), "bundled", False)
                 continue
@@ -747,6 +800,7 @@ def completed_pass(qb, osub, tmdb, cfg, rev, torrents=None, removed=()):
                 for it in items:
                     it["src"] = _abs(base, it["src_rel"])
                 if cfg.get("approve_moves", True):
+                    prefetch_subs(items, cfg, osub, files, base)
                     raise NeedsReview("", items)       # Ask me first: waits in Library > Unsorted for Organize
                 ready = execute(items, t["name"], cfg, osub, files, base)
                 _notify_done(cfg, t["name"], ready)
@@ -939,6 +993,10 @@ def unsorted_pass(osub, tmdb, cfg):
                 if note.get("returned"):
                     it["returned"] = True
             if cfg.get("approve_moves", True):
+                stem = os.path.splitext(n)[0]
+                shipped = [{"name": (os.path.dirname(rel) + "/" if os.path.dirname(rel) else "") + x, "size": 1}
+                           for x in os.listdir(os.path.dirname(p)) if x.lower().endswith(".srt") and x.startswith(stem + ".")]
+                prefetch_subs(items, cfg, osub, [{"name": rel, "size": size}] + shipped, root)
                 raise NeedsReview("", items)
             stem = os.path.splitext(n)[0]
             subs = [x for x in os.listdir(os.path.dirname(p)) if x.lower().endswith(".srt") and x.startswith(stem + ".")]
