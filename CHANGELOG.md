@@ -5,6 +5,10 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-05
+
+Includes everything planned for 1.8.0, which was never published (its release build failed).
+
 ### Added
 - **Smarter name matching.** Films and shows are identified by searching TMDb, Wikidata (no key needed) and TVmaze (TV) with every likely title in the name, then scoring the results by title words, year, original language and popularity. Cast names and marketing words are ignored without word lists.
 - **File hash lookup.** With an OpenSubtitles key, the file's hash identifies the exact film before any name matching.
@@ -12,7 +16,8 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 - Corrections you made before also apply to similar names.
 - **Check Collection** corrects wrong years in filed names, using the language folder as a hint.
 - Settings → Library → *Name lookup* to turn each source on or off.
-
+- `tools/ui_walkthrough.py`: browser check of the main screens with mocked data.
+- [Design principles](docs/DESIGN-PRINCIPLES.md) with a copy checklist.
 
 ### Changed
 - Shorter, clearer text throughout the app, setup wizard and sign-in page.
@@ -23,10 +28,7 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 - Unsorted: **Select all Pending** is always in the toolbar, not only after selecting something.
 - Video-site file names (`Untitled List … | Title | cast | Full Movie`) are reduced to the film title. **Scan Unsorted** re-plans items still waiting with such names.
 - Selection bars stay visible with their buttons greyed out when nothing is selected. **Wrong match?** and **Organize this** are greyed out instead of hidden.
-
-### Added
-- `tools/ui_walkthrough.py`: browser check of the main screens with mocked data.
-- [Design principles](docs/DESIGN-PRINCIPLES.md) with a copy checklist.
+- **The updater now updates itself.** Its helper ran without permission to use Docker, so the updater stayed on the version it was installed with. *After installing 1.8.1, restart the updater once* (wizard → Repair, or `docker compose -f <stack>/compose.yml up -d --no-deps updater`); later updates keep it current on their own.
 
 ## [1.7.3] - 2026-12-05
 
