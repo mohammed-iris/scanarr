@@ -42,7 +42,7 @@ You need one of the three newest macOS versions and at least 4 GB of RAM.
 
 ### UGREEN NAS (UGOS Pro)
 
-Docker runs on the DXP models (for example the DXP2800). Nothing is installed from the command line.
+Docker runs on the DXP models (for example the DXP2800 or DXP4800) and on the ARM-based DH4300 Plus; Scanarr's image works on both (Intel/AMD and ARM). The DH2300 has no Docker. Nothing is installed from the command line.
 
 1. Sign in to the NAS web page (UGOS Pro) as an administrator.
 2. **App Center** → search **Docker** → **Install**. If it asks where to keep Docker's data, choose the **SSD** volume, so containers don't keep the HDD awake.
@@ -148,7 +148,11 @@ Press **Install**. The wizard downloads the apps, starts them and runs a test se
 
 ## 3. Open Scanarr
 
-`http://<that-machine>:9797`. Under **Apps** (the ▦ icon) you'll find buttons that open qBittorrent and Prowlarr without another login, the version, update notices and the setup report.
+`http://<that-machine>:9797`. The left bar has the three blocks, **Search**, **Downloads** and **Library**, with **Logs** and **Settings** at the bottom. Under **Settings → Apps** you'll find buttons that open qBittorrent and Prowlarr without another login, the version, update notices and the setup report.
+
+**Your first download:** search, press **Download**, and watch it under Downloads. When it's done it appears in **Library → Unsorted** as *Pending*, with the name, folder and subtitles worked out. Check it (change anything you like) and press **Organize**. That's the *Ask me first* mode; Settings → Library → *Moving files into the Collection* switches to *Automatic* if you'd rather not approve each one.
+
+**Install it as an app:** in Chrome or Edge, **Install app** in the status bar (or the install icon in the address bar) opens Scanarr in its own window, like a normal program. Browsers offer this on `localhost` and https (for example with Tailscale HTTPS).
 
 For best download speed, forward the torrent port (shown under Apps) on your router to this machine. Scanarr tells you whether it's reachable.
 
@@ -157,6 +161,7 @@ For best download speed, forward the torrent port (shown under Apps) on your rou
 - **Updates:** from inside Scanarr. Apps → **Update now** appears when a new version is out (if you allowed updates in the wizard, which is the default). Your settings are backed up first, and if the new version doesn't start, the old one comes back by itself.
 - **Logs stay small:** each container keeps at most 3 × 10 MB of Docker logs, and Scanarr's own Log keeps a year (Settings → Safety & Cleanup, *Keep the Log*). Installs from before 1.3.2 get the Docker limit with their next update.
 - **Most settings** (API keys, indexers, renaming, subtitles, schedule, login) are in Scanarr → Settings.
+- **Files already in your Collection** (for example from before Scanarr): Library → Unsorted → **Check Collection** suggests better names, language folders and NSFW files to move out of Movies/TV. Or drop files into `Unsorted/` and press **Scan Unsorted**.
 - **Move Temp or Collection to another folder or disk:** Scanarr → Settings → Library → **Your folders**. Type the new folder, press **Check**, then **Use these folders**: Scanarr restarts the apps with it in about a minute (needs *Allow updates from Scanarr*, on by default). Nothing to change in qBittorrent. Files already in the old folder stay there; move them yourself if you want them in the new one.
 - **Move Config, change ports, repair, a fresh setup or uninstall:** start the wizard again (step 1). It finds your installation and offers those options. Uninstall never deletes your Collection folder.
 - **Forgot the password:** it's printed at every start in the log of the `scanarr` container (Docker Desktop on Windows or Mac: Containers → scanarr → Logs; UGREEN: Docker → Container → scanarr → Log). You can also run the wizard → *Change settings* and set a new one.
@@ -166,15 +171,18 @@ For best download speed, forward the torrent port (shown under Apps) on your rou
 ```
 Config/
   stack/compose.yml      the whole setup in one file (contains your login - keep it private)
-  scanarr/               Scanarr's settings, history, library index, backups
+  scanarr/               Scanarr's settings, history, library index, backups,
+                         scanarr-memory.json (what Scanarr learned from your choices)
   qbittorrent/  prowlarr/
-Temp/                    unfinished downloads only: Prowlarr/ and QBit/ (one folder per source)
+Temp/                    unfinished downloads only: Prowlarr/, QBit/ and YouTube/ (one folder per source)
 Collection/
-  Unsorted/              finished movie/TV downloads + files you drop in; Scanarr sorts them from here
+  Unsorted/              finished downloads + files you drop in; they wait in Library -> Unsorted for Organize
   Movies/<Language>/     clean names + subtitles + .nfo for Jellyfin
   TV/<Language>/
-  Extras/<Studio>/
+  Extras/<Studio>/       NSFW (no .nfo, keep it out of Jellyfin's libraries)
+  YouTube/<channel>/  Music/<artist>/<album>/
   Audio/ Books/ Software/ Games/ Other/
+  Recycle/               what you recycle in Library; empty it yourself
 ```
 
 ## Without the wizard

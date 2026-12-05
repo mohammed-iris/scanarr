@@ -467,6 +467,7 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
       <div class="view" id="v-unsorted">
         <div class="gtabs" data-g="library"></div>
         <div class="toolbar"><b id="ucount" style="font-size:14px;color:var(--bright)"></b>
+          <button class="btn sec2 xs" id="uscan" title="Look in the Unsorted folder now: picks up files you dropped in by hand (on Windows and Mac Scanarr can't see new files by itself)">⟳ Scan Unsorted</button>
           <button class="btn sec2 xs" id="ucheck" title="Look through the Collection for better names, language folders and NSFW files in Movies or TV. Suggestions appear here as Fix.">⟳ Check Collection</button>
           <span id="ucheckst" class="dim"></span><span class="grow"></span><input id="ufilter" placeholder="Filter…" style="width:200px"></div>
         <div class="selbar" id="uselbar" hidden><b id="uselcount"></b>
@@ -755,7 +756,7 @@ mq.addEventListener('change',closeOverlays);
 /* ---------- views & sidebar ---------- */
 let view='search';
 const sidebars={
-  search:()=>`<div class="li" style="margin:0 6px 8px" onclick="show('watch')"><svg class="i" style="width:15px;height:15px" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Watchlist<span class="n">${wCount()}</span></div><div class="sh" style="justify-content:space-between">Filters ${CHIPS.length?'<button class="fclear" onclick="resetFilters()">Reset</button>':''}</div>
+  search:()=>`<div class="li" style="margin:4px 6px 10px" onclick="show('watch')"><svg class="i" style="width:15px;height:15px" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Watchlist<span class="n">${wCount()}</span></div><div class="sh" style="justify-content:space-between">Filters ${CHIPS.length?'<button class="fclear" onclick="resetFilters()">Reset</button>':''}</div>
     ${sec('Presets',presetList())}
     ${sec('Category',catCounts())}
     ${sec('Quality',`<div class="chips">${['2160p','1080p','720p','SD'].map(q=>`<button class="chip ${F.q.has(q)?'on':''}" onclick="toggleQ('${q}')" title="Read from the release name">${q==='SD'?'SD / ?':q==='2160p'?'4K':q}</button>`).join('')}</div>`)}
@@ -773,7 +774,7 @@ const sidebars={
   downloads:()=>{const c=dlCounts();return`<div class="sh">Downloads</div>
     <div class="sec"><div class="sb">${[['All','All'],['Downloading','Active'],['Completed','Done'],['Paused','Paused'],['Errored','Errored']].map(([s,l])=>`<div class="li ${D.state===s?'on':''}" onclick="D.folder='';D.state='${s}';renderDl();drawSide()">${l}<span class="n">${c[s]||0}</span></div>`).join('')}</div></div>`},
   review:()=>`<div class="sh">Needs review</div><div class="sidenote">Unclear name, no TMDb match, or the name is taken.</div>`,
-  renamed:()=>`<div class="sh">Renamed</div>${sec('Show',[['all','All'],['active','Current'],['undone','Undone']].map(([s,l])=>`<div class="li ${N.f===s?'on':''}" onclick="N.f='${s}';renderRen();drawSide()">${l}<span class="n">${s==='all'?N.rows.length:N.rows.filter(r=>s==='undone'?r.undone:!r.undone).length}</span></div>`).join(''))}`,
+  renamed:()=>`<div class="sh">History</div>${sec('Show',[['all','All'],['active','Current'],['undone','Undone']].map(([s,l])=>`<div class="li ${N.f===s?'on':''}" onclick="N.f='${s}';renderRen();drawSide()">${l}<span class="n">${s==='all'?N.rows.length:N.rows.filter(r=>s==='undone'?r.undone:!r.undone).length}</span></div>`).join(''))}`,
   watch:()=>`<div class="sh">Watchlist</div><div class="sidenote">Search, set filters, press <b>☆ Watch</b>. Checked every ${S?.watch_hours||12} h.</div>`,
   unsorted:()=>libSide(),
   ytdl:()=>`<div class="sh">YouTube</div><div class="sidenote">Videos, movies and music from YouTube, one at a time with a pause in between. Movies wait in Library → Unsorted when they're done.</div>`,
@@ -1192,7 +1193,10 @@ async function loadUnsorted(quiet){clearTimeout(U.timer);try{U.data=await api('/
   if(view==='unsorted'){renderUnsorted();drawSide();U.timer=setTimeout(()=>loadUnsorted(true),(U.data?.fetching?.length||U.data?.check?.state==='running')?3000:10000)}}
 function uPath(rel){if(!rel)return'';const p=rel.split('/');return p.map((x,i)=>i===1&&p.length>2&&(LANGS_SET.has(x)||/^[A-Z][a-z]+$/.test(x)&&i<p.length-1)?`<i>${esc(x)}</i>`:esc(x)).join('/')}
 const LANGS_SET=new Set(['English','Malayalam','Tamil','Hindi','Telugu','Kannada','Arabic','German','French','Spanish','Japanese','Korean','Chinese','Italian','Russian','Portuguese','Turkish','Swedish','Danish','Norwegian','Dutch','Polish','Thai','Bengali','Marathi','Urdu','Persian']);
-function poster(info,ph){return info&&info.poster?`<span class="post" style="background-image:url('${esc(info.poster)}')"></span>`:`<span class="post">${ph||''}</span>`}
+function poster(info,ph){if(info&&info.poster)return`<span class="post" style="background-image:url('${esc(info.poster)}')"></span>`;
+  const t=(info&&info.title)||'';if(!t||ph==='18+')return`<span class="post">${ph||''}</span>`;
+  let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))%360;const ini=t.replace(/^(the|a|an) /i,'').split(/\s+/).filter((w,i)=>i===0?/^[\p{L}\d]/u.test(w):/^[\p{Lu}\d]/u.test(w)).slice(0,2).map(w=>w[0].toUpperCase()).join('');
+  return`<span class="post" style="background:linear-gradient(160deg,hsl(${h} 32% 34%),hsl(${(h+40)%360} 30% 14%));color:rgba(255,255,255,.75);font-weight:600;font-size:12px">${esc(ini)}</span>`}
 function renderUnsorted(){const rows=uShown(),d=U.data;const keys=new Set(rows.map(r=>r.key));[...U.sel].forEach(k=>{if(!keys.has(k)&&!uRows().some(r=>r.key===k))U.sel.delete(k)});
   const c=uCounts();$('#ucount').textContent=d?(c.all?`${c.all} waiting`:'Nothing waiting'):'';
   const ck=d?.check||{};$('#ucheckst').textContent=ck.state==='running'?`Checking… ${ck.done||0}/${ck.total||'?'}`:'';$('#ucheck').disabled=ck.state==='running';
@@ -1268,6 +1272,7 @@ $('#ufilter').oninput=()=>renderUnsorted();
 $('#utype').onchange=async e=>{const kind=e.target.value;e.target.value='';if(!kind)return;const ids=[...U.sel].map(uItem).filter(r=>r?.type==='item').map(r=>r.r.id);
   let bad=0;for(const id of ids){try{await api(`/api/library/items/${id}/plan`,{method:'POST',body:JSON.stringify({kind})})}catch{bad++}}
   await loadUnsorted(true);toast(bad?`${bad} couldn't be changed`:`Set to ${KLABEL[kind]}`,bad?'bad':'ok')};
+$('#uscan').onclick=async()=>{const b=$('#uscan');b.disabled=true;try{await api('/api/process',{method:'POST'});toast('Looking in Unsorted… new files appear here in a moment')}catch(e){toast(e.message,'bad')}setTimeout(()=>{b.disabled=false;loadUnsorted(true)},4000)};
 $('#ucheck').onclick=async()=>{try{await api('/api/library/check',{method:'POST'});toast('Checking the Collection… suggestions appear here as Fix');setTimeout(()=>loadUnsorted(true),800)}catch(e){toast(e.message,'bad')}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&view==='unsorted'&&U.cur&&innerWidth<=820){U.cur=null;renderUnsorted()}});
 
