@@ -33,7 +33,18 @@ def os_hash(path):
 
 _SESSIONS = {}   # (api key, username) -> {"token", "base", "ts", "quota", "quota_ts", "fail_until"}: log in rarely
 TOKEN_TTL, QUOTA_TTL = 12 * 3600, 600
+LIMIT_PAUSE = 3600      # after "daily download limit reached": no download attempts for this long, then one more try
 LOGIN_PAUSE = 15 * 60   # after a rejected login: no new attempt for this long (OpenSubtitles rate-limits logins)
+
+
+class LimitReached(RuntimeError):
+    """OpenSubtitles' daily download limit is used up. Not an error: the subtitle is retried later."""
+
+
+def limit_until(api_key, username="", password=""):
+    """When downloads may be tried again (epoch seconds), or 0 when there's no limit in the way right now."""
+    t = _SESSIONS.get((api_key, username, password), {}).get("limit_until", 0)
+    return t if t > time.time() else 0
 
 
 def _tokens(s):
@@ -147,6 +158,8 @@ class OpenSubtitles:
         return None
 
     def download(self, file_id):
+        if limit_until(self.key, self.user, self.pw):      # don't ask again while the limit is in the way
+            raise LimitReached("OpenSubtitles daily download limit reached")
         if self.token is None and self.user:
             self.login()
         headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
@@ -156,7 +169,8 @@ class OpenSubtitles:
             r = self.c.post(f"{self.base}/download", json={"file_id": file_id},
                             headers={"Authorization": f"Bearer {self.token}"} if self.token else {})
         if r.status_code == 406:
-            raise RuntimeError("OpenSubtitles daily download limit reached")
+            self._session().update(limit_until=time.time() + LIMIT_PAUSE, quota=0, quota_ts=time.time())
+            raise LimitReached("OpenSubtitles daily download limit reached")
         r.raise_for_status()
         d = r.json()
         if d.get("remaining") is not None:
@@ -182,6 +196,8 @@ class OpenSubtitles:
     def fetch(self, lang, video, dest_srt, moviehash=None, **kw):
         """Find the best subtitle for this exact file (hash + release name) and write it to dest_srt.
         Call it on the ORIGINAL downloaded file, before renaming. Returns description or None."""
+        if limit_until(self.key, self.user, self.pw):      # searching would only find what can't be downloaded
+            raise LimitReached("OpenSubtitles daily download limit reached")
         results = self.search(lang, path=video, moviehash=moviehash, **kw)
         if not results:
             return None

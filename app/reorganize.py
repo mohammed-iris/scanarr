@@ -199,8 +199,17 @@ def move_one(src, dst, cfg, change=None):
     processor._cleanup_empty(os.path.dirname(src), stop_at=stop)
 
 
+def dismiss(index):
+    """A suggested fix you took another way (sent back to Unsorted to edit): it stays in the list so the other
+    fixes keep their numbers, but it isn't shown or applied."""
+    if 0 <= index < len(JOB["changes"]):
+        JOB["changes"][index]["dismissed"] = True
+        return JOB["changes"][index]
+    return None
+
+
 def apply(cfg):
-    todo = list(JOB["changes"])
+    todo = [c for c in JOB["changes"] if not c.get("dismissed")]
     JOB["total"] = len(todo)
     with processor.WORK_LOCK:     # the download worker waits while files are being moved
         for i, c in enumerate(todo):
@@ -249,5 +258,6 @@ def start(phase, cfg, selected=None):
 
 def status():
     out = dict(JOB)
-    out["changes"] = [{"from": c["from"], "to": c["to"], "why": c.get("why") or "Better name"} for c in JOB["changes"]]
+    out["changes"] = [{"from": c["from"], "to": c["to"], "why": c.get("why") or "Better name",
+                       **({"dismissed": True} if c.get("dismissed") else {})} for c in JOB["changes"]]
     return out

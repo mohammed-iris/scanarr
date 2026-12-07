@@ -16,6 +16,7 @@ import time
 
 from . import activity, config, folderguard, folders, fswatch, matcher, memory, naming
 from .qbit import QBit
+from . import subtitles
 from .subtitles import OpenSubtitles, os_hash
 
 log = logging.getLogger("scanarr.processor")
@@ -118,8 +119,9 @@ def _bundled_subs(video_rel, all_files, langs):
 
 
 def _lang_of(match, note, label):
-    """Original language as a folder name: TMDb first, then what a note says, then the release name."""
-    for v in ((match or {}).get("language") if isinstance(match, dict) else None, (note or {}).get("language")):
+    """Language as a folder name: what a note says (you chose it, or your source knows), then the database's
+    original language, then the release name."""
+    for v in ((note or {}).get("language"), (match or {}).get("language") if isinstance(match, dict) else None):
         name = naming.language_name(v) or (naming.LANGUAGES.get(v) if v else None) or \
             (v if v and naming.is_language_folder(v) else None)
         if name:
@@ -390,6 +392,9 @@ def prefetch_subs(items, cfg, osub, all_files=None, base=""):
             dest = f"{stem}.{lang}{SUB_PART}"
             try:
                 got = osub.fetch(lang, it["src"], dest, **_sub_kw(it.get("meta") or {}))
+            except subtitles.LimitReached:
+                it["subs_limit"] = True                    # Unsorted says so; it's looked for again later
+                got = None
             except Exception as e:
                 log.warning("subtitle prefetch %s: %s", lang, e)
                 got = None
@@ -462,7 +467,7 @@ def execute(items, label, cfg, osub, all_files=None, base=""):
         if not it_langs:
             drop_prefetched([it])
         bundled = _bundled_subs(it["src_rel"], all_files, it_langs) if all_files and it.get("src_rel") and it_langs else {}
-        staged = {}
+        staged, limited = {}, False
         pre = it.get("subs") or {}
         for lang in it_langs:
             if lang in pre and os.path.exists(pre[lang].get("path", "")):
@@ -477,6 +482,10 @@ def execute(items, label, cfg, osub, all_files=None, base=""):
             tmp = f"{stem_src}.{lang}.scanarr-part"
             try:
                 got = osub.fetch(lang, src, tmp, **_sub_kw(meta))
+            except subtitles.LimitReached:
+                got = None
+                limited = True
+                notes.append(f"{lang}: daily subtitle limit reached, will retry within the hour")
             except Exception as e:
                 got, err = None, str(e)[:80]
                 notes.append(f"{lang}: error {err}")
@@ -490,7 +499,7 @@ def execute(items, label, cfg, osub, all_files=None, base=""):
                         meta["hash"] = os_hash(src)
                     except (OSError, ValueError):
                         pass
-                activity.queue_sub(dst, lang, meta)
+                activity.queue_sub(dst, lang, meta, delay=subtitles.LIMIT_PAUSE if limited else 86400)
         # 3) rename the video (a move inside the same volume = instant)
         try:
             shutil.move(src, dst)
@@ -1134,6 +1143,8 @@ def unsorted_pass(osub, tmdb, cfg):
             items = e.args[1] if len(e.args) > 1 else []
             for it in items:
                 it["src"] = p
+                if note.get("returned"):          # also when the plan has a problem to fix: it's still a Returned file
+                    it["returned"] = True
             if items:
                 activity.add_review(n, "", kind, e.args[0], items)
                 activity.log(n, "review", "", e.args[0] or "ready to organize")
@@ -1167,6 +1178,9 @@ def subs_search_pass(osub, cfg):
         staged = os.path.join(_staged_dir(), f"{s_['id']}.{lang}.srt")
         try:
             got = osub.fetch(lang, None, staged, moviehash=meta.get("hash"), **kw)
+        except subtitles.LimitReached:
+            activity.sub_retry_later(s_["id"], delay=subtitles.LIMIT_PAUSE)    # not a failed try: check again soon
+            continue
         except Exception as e:
             log.info("subtitle retry failed for %s: %s", s_["video"], e)
             got = None

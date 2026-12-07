@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
-from . import activity, addtorrent, auth, backups, config, folderguard, folders, indexers, library, memory, qbitsearch, youtube, naming, processor, proxy, watch
+from . import activity, addtorrent, auth, backups, config, folderguard, folders, indexers, library, memory, qbitsearch, subtitles, youtube, naming, processor, proxy, watch
 from .qbit import QBit, QBitError
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -877,6 +877,13 @@ def library_plan(rid: int, payload: dict = Body(...)):
     return {"ok": True, "reason": r.get("reason") or "", "kind": r["kind"]}
 
 
+@app.post("/api/library/fixes/{index}/edit")
+def library_fix_edit(index: int):
+    r = _lib_call(library.edit_fix, index, config.load())
+    wake()
+    return {"ok": True, "result": r}
+
+
 @app.post("/api/library/items/{rid}/names")
 def library_names(rid: int, payload: dict = Body(...)):
     _lib_call(library.set_names, rid, payload.get("names") or [], config.load())
@@ -910,7 +917,7 @@ def library_organize_status():
 
 @app.post("/api/library/check")
 def library_check():
-    """Check Collection: look for better names, language folders and NSFW files in Movies/TV."""
+    """Find fixes: look for better names, language folders and NSFW files in Movies/TV."""
     from . import reorganize
     try:
         if not reorganize.start("preview", config.load()):
@@ -1360,8 +1367,12 @@ async def health():
         try:
             if not osub.enabled:
                 return {"ok": None, "msg": "no API key"}
+            until = subtitles.limit_until(osub.key, osub.user, osub.pw)
+            if until:
+                return {"ok": False, "remaining": 0, "limited": True, "retry_at": until,
+                        "msg": "Daily download limit reached. Waiting subtitles are tried again within the hour."}
             q = osub.quota()
-            return {"ok": q is None or q > 0, "remaining": q,
+            return {"ok": q is None or q > 0, "remaining": q, "limited": q == 0,
                     "msg": f"{q} downloads left today" if q is not None else "logged out (add username/password)"}
         except Exception as e:
             return {"ok": False, "msg": str(e)[:120]}

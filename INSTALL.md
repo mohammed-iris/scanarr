@@ -132,7 +132,7 @@ To install Scanarr as a desktop app, select **Install app** in the status bar (C
 | Move Temp or Collection | Settings → Library → **Your folders** |
 | Move Config, change ports, repair, uninstall | Run the setup wizard again |
 | Reset password | Shown in `docker logs scanarr` at startup, or set a new one in the wizard |
-| Organize existing files | Library → Unsorted → **Check Collection**, or copy files into `Unsorted/` and select **Scan Unsorted** |
+| Organize existing files | Library → Unsorted → **Find fixes**, or copy files into `Unsorted/` and select **Refresh** |
 
 Uninstalling never deletes the Collection folder.
 

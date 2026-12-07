@@ -196,3 +196,53 @@ def test_type_change_to_nsfw_drops_found_subtitles(tmp_path):
     r = library.unsorted_view(cfg)["items"][0]
     library.replan(r["id"], {"kind": "xxx"}, cfg)
     assert not (unsorted / "Some.Clip.2020.en.scanarr-sub").exists()
+
+
+def test_edit_a_fix_sends_the_file_to_unsorted_and_drops_the_fix(tmp_path):
+    """Fix rows were read-only. Edit turns one into a Returned item with the full editor, and keeps the other
+    fixes' numbers."""
+    from app import reorganize
+    qb = FakeQB(tmp_path)
+    cfg = cfg_for(qb)
+    mk(tmp_path / "completed" / "Movies" / "MylfLabs" / "MylfLabs.mp4", 200 * MB)
+    mk(tmp_path / "completed" / "Movies" / "Brazzers.Other.Clip.XXX" / "Brazzers.Other.Clip.XXX.mp4", 200 * MB)
+    reorganize.start("preview", cfg)
+    while reorganize.status()["state"] == "running":
+        time.sleep(0.02)
+    before = library.unsorted_view(cfg)["fixes"]
+    assert len(before) == 2
+    first, second = before[0], before[1]
+    library.edit_fix(first["index"], config.load())
+    after = library.unsorted_view(cfg)
+    assert [f["index"] for f in after["fixes"]] == [second["index"]]            # the other fix keeps its number
+    assert not os.path.exists(tmp_path / "completed" / first["from"])           # it left the Collection
+    for root, _d, names in os.walk(tmp_path / "completed" / "Unsorted"):
+        for n in names:
+            os.utime(os.path.join(root, n), (time.time() - 3600,) * 2)
+    cfg = _ask_first(cfg)
+    processor.unsorted_pass(NoSubs(), NoTMDb(), cfg)                            # the next Unsorted pass picks it up
+    got = library.unsorted_view(cfg)
+    assert any(r["status"] == "returned" for r in got["items"])   # editable like any returned file
+    reorganize.start("apply", cfg, selected=[second["index"]])                    # applying the rest still works
+    while reorganize.status()["state"] == "running":
+        time.sleep(0.02)
+    assert reorganize.status()["applied"] == 1
+
+
+def test_language_you_choose_wins_over_the_database(tmp_path):
+    cfg = cfg_for(FakeQB(tmp_path))
+    files = [{"name": "Film.2020.1080p.mkv", "size": 900 * MB}]
+
+    class Match(NoTMDb):
+        pass
+    import app.matcher as matcher
+    mp = __import__("pytest").MonkeyPatch()
+    mp.setattr(matcher, "identify", lambda *a, **k: {"title": "Film", "year": 2020, "language": "en", "id": 1, "score": 2})
+    try:
+        items, kind = processor.plan_any("Film.2020.1080p", files, "movies", cfg, Match(),
+                                         note={"kind": "movies", "title": "Film", "year": 2020, "language": "Malayalam"})
+        assert "/Malayalam/" in items[0]["dst"].replace(os.sep, "/")
+        items, _ = processor.plan_any("Film.2020.1080p", files, "movies", cfg, Match(), note={"kind": "movies"})
+        assert "/English/" in items[0]["dst"].replace(os.sep, "/")              # no choice: the database decides
+    finally:
+        mp.undo()
