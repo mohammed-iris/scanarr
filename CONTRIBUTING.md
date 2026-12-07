@@ -18,7 +18,7 @@ CONFIG_DIR=./config python -m app serve      # Scanarr on http://localhost:9797
 python -m app setup                           # setup wizard on http://localhost:9700 (needs Docker)
 ```
 
-Scanarr's login is printed in the terminal when it starts. Point it at a qBittorrent and Prowlarr in Settings, and use two local folders as Temp and Collection for testing.
+Scanarr's login is printed in the terminal when it starts. Point it at a qBittorrent (with Python, for search plugins) in Settings, and use two local folders as Temp and Collection for testing.
 
 ## Before you open a pull request
 
@@ -29,7 +29,7 @@ python -m pytest -q
 
 Both run automatically on every pull request too.
 
-- **Add a test** for a fix or a new feature (`tests/`); tests use fake qBittorrent / Prowlarr / Docker responses, so they run in seconds without any of them installed.
+- **Add a test** for a fix or a new feature (`tests/`); tests use fake qBittorrent / Docker responses, so they run in seconds without any of them installed.
 - **Follow the [design principles](docs/DESIGN-PRINCIPLES.md)**, including the copy checklist.
 - **Keep the HDD asleep.** Nothing should read Collection unless a download just finished, the user asked for it, or it's housekeeping time.
 - **Think of every device.** Paths can be Windows (`C:\...`), Mac (`/Users/...`) or NAS / Linux (`/volume1/...`).
@@ -46,6 +46,7 @@ app/
   setup_app.py    the setup wizard
   stack.py        the compose file the wizard writes
   static/         the web pages (index.html = Scanarr, setup.html = wizard)
+plugins/          Scanarr's qBittorrent search plugins (Knaben, The Pirate Bay, YTS)
 android/          the Android app (a small web-view wrapper)
 tests/            pytest tests
 docs/             extra documentation

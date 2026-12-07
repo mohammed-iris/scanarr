@@ -1,9 +1,10 @@
-# Builds the Android app (android/). On pull requests that change it, and on demand (Actions -> android -> Run workflow),
+# Builds the Android app (android/). On pull requests that change it or app/version.py (release PRs, so a broken
+# APK build shows up before the tag), and on demand (Actions -> android -> Run workflow),
 # the APK is attached to the run as an artifact. Releases attach it to the GitHub release (see release.yml).
 name: android
 on:
   pull_request:
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "app/version.py", ".github/workflows/android.yml"]
   workflow_dispatch:
   workflow_call:
     inputs:
