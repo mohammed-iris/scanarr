@@ -1717,7 +1717,7 @@ window.addEventListener('appinstalled',()=>{$('#st-install').hidden=true});
 api('/api/settings').then(s=>{S=s;J.cam=s.prefs?.hide_cam!==false;J.small=!!s.prefs?.hide_suspicious;$('#logout').title=`Sign out (${s.auth.username})`;if(!s.prowlarr.api_key&&!s.indexers.length)toast('Start by connecting Prowlarr in Settings')}).catch(()=>{});
 if(mobile())$('#q').placeholder='Search all indexers…';
 pollStatus();pollHealth();liveStart();setInterval(()=>{if(!document.hidden)pollStatus()},10000);setInterval(()=>{if(!document.hidden&&!LIVE)pollHealth()},30000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){liveStop()}else{liveStart();pollStatus();pollHealth()}});drawSide();
+document.addEventListener('visibilitychange',()=>{if(document.hidden){liveStop()}else{liveStart();pollStatus();pollHealth()}});   // the sidebar is drawn by setSrc(SRC) at the end, once YT and YF exist
 
 /* YouTube filters in the sidebar: same parts as the torrent filters (sec, seg, li toggles, checkbox lists) */
 const YF={len:'full',views:0,have:false,live:true,extras:true,dubbed:false,sort:'rel',n:20,hideLang:new Set(),hideCh:new Set()};
