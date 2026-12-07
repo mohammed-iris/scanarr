@@ -5,6 +5,8 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-07
+
 ### Changed
 - **A simpler stack: Scanarr, qBittorrent and the init container (plus the optional updater).** qBittorrent's search plugins do all the torrent searching; Scanarr keeps the library, organizes and finds subtitles.
 - **Search has two tabs: Torrent and YouTube.** The separate Prowlarr and QBit tabs are gone.
