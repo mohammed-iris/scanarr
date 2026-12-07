@@ -13,8 +13,8 @@ Only the latest release gets security fixes. Updating is one click from inside S
 
 ## How Scanarr keeps your setup safe
 
-- **The setup wizard is the only container with the Docker socket** (it needs it to create the containers). It asks for a random login that's new every time it starts, and removes itself 10 minutes after a successful install. The optional updater is the only other container that gets it, and only if you switch it on.
-- **qBittorrent and Prowlarr get no ports of their own.** They're only reachable through Scanarr, behind Scanarr's login.
+- **The setup wizard is the only container with the Docker socket** (it needs it to create the containers). It asks for a random login that's new every time it starts, and removes itself 2 minutes after a successful install, or after 60 minutes without use. The optional updater is the only other container that gets it, and only if you switch it on.
+- **qBittorrent's web page gets no port of its own.** It's only reachable through Scanarr, behind Scanarr's login. qBittorrent opens only the torrent port.
 - **One login for everything**, printed only in the container's own log. Changing the password logs everyone out.
 - **Folders are checked before anything is created.** The wizard never creates a top-level folder, a missing drive or a system folder.
 - **Fake releases are blocked.** Movie and TV torrents that contain programs (`.exe`, `.scr`, `.bat` ...) are deleted before they finish.
@@ -22,5 +22,5 @@ Only the latest release gets security fixes. Updating is one click from inside S
 
 ## Keep in mind
 
-- Scanarr's login protects a web page, so treat it like any other: use a strong password (the wizard can generate one), and don't forward Scanarr's port (9797) to the internet. For access from outside your home, use **Tailscale** (an option in the wizard) or a VPN.
+- Scanarr's login protects a web page, so treat it like any other: use a strong password (the wizard can generate one), and don't forward Scanarr's port (9797) to the internet. For access from outside your home, use a VPN such as Tailscale, installed as a separate app.
 - `Config/stack/compose.yml` contains your login. Keep the Config folder private and out of shared folders.
