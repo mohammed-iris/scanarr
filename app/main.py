@@ -1432,6 +1432,9 @@ def put_settings(new: dict = Body(...)):
         if nd.get(key) == SECRET_MASK or (sect == "auth" and not nd.get(key)):
             nd[key] = od.get(key, "")
     new.setdefault("auth", {})["secret"] = old["auth"]["secret"]
+    nq = new.setdefault("qbit", {})
+    if not str(nq.get("url") or "").strip() and old["qbit"].get("url"):
+        nq["url"] = old["qbit"]["url"]   # a blank address only ever breaks Scanarr: keep the working one
     if not str(new["auth"].get("username") or "").strip():
         new["auth"]["username"] = old["auth"]["username"]  # never allow a blank username (lock-out)
     new["auth"]["username"] = str(new["auth"]["username"]).strip()

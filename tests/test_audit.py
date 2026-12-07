@@ -65,6 +65,24 @@ def test_normal_subfolder_name_still_saves(cfgdir):
     assert config.load()["subfolders"]["movies"] == "Films"
 
 
+def test_a_save_with_a_blank_qbit_address_keeps_the_working_one(cfgdir):
+    """1.9.1: saving a filter preset before Settings was opened sent the empty form, and qBittorrent's
+    address was saved blank (searches then failed with "missing an 'http://' protocol")."""
+    from app import main
+    a = auth.ensure(announce=False)
+    c = TestClient(main.app)
+    c.cookies.set(auth.COOKIE, auth.make_token(a))
+    s = c.get("/api/settings").json()
+    s["qbit"]["url"] = "http://qbittorrent:8080"
+    assert c.post("/api/settings", json=s).status_code == 200
+    s["qbit"]["url"] = ""
+    assert c.post("/api/settings", json=s).status_code == 200
+    assert config.load()["qbit"]["url"] == "http://qbittorrent:8080"
+    s["qbit"]["url"] = "http://other:9090"
+    c.post("/api/settings", json=s)
+    assert config.load()["qbit"]["url"] == "http://other:9090"   # a real change still saves
+
+
 # --- S4: the wizard's folder checks can't be stepped around with ".."
 @pytest.mark.parametrize("path,kind", [("/volume1/a/../../etc", "nas"), ("/Users/iris/../../System/x", "mac"),
                                        ("C:\\Scanarr\\..\\..\\Windows", "windows")])
