@@ -5,6 +5,8 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.9.4] - 2026-12-07
+
 ### Changed
 - **Movie or show is checked against the databases.** A download added as a movie is looked up as both a film and a show, and filed as a show when that matches clearly better (for example a documentary series without S01E01 in its name). A name with `Part 1`, `Season` or several videos always gets the check. Without a TMDb key, Wikidata and TVmaze answer.
 - **Episodes without `S01E01`.** `Part 1`, `Ep 3` and `Show - 02 - Title` give the episode number for a show.
