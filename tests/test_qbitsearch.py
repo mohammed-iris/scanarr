@@ -306,3 +306,15 @@ def test_other_plugins_are_turned_off_once():
     finally:
         qs.install_plugins = orig
     assert qb.installed["jackett"]["enabled"]
+
+
+def test_adult_results_are_extras_and_nothing_is_hidden():
+    from app import qbitsearch
+    base = {"fileSize": 1, "nbSeeders": 5, "nbLeechers": 1, "engineName": "knaben"}
+    marked = qbitsearch.normalize({**base, "fileName": "Some Clip 1080p", "fileUrl": "magnet:?xt=urn:btih:" + "a" * 40,
+                                   "descrLink": "https://knaben.org/x/1#extras"})
+    named = qbitsearch.normalize({**base, "fileName": "Studio.26.11.09.Some.Name.XXX.1080p", "fileUrl": "magnet:?xt=urn:btih:" + "b" * 40})
+    film = qbitsearch.normalize({**base, "fileName": "Some.Film.2021.1080p", "fileUrl": "magnet:?xt=urn:btih:" + "c" * 40})
+    assert (marked["kind"], marked["category"]) == ("xxx", "Extras") and "#extras" not in (marked["comments"] or "")
+    assert (named["kind"], named["category"]) == ("xxx", "Extras")
+    assert film["kind"] == "movies"

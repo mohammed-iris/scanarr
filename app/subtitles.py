@@ -4,11 +4,14 @@ import re
 import time
 import struct
 
+import logging
+
 import httpx
 
 from .version import __version__
 
 API = "https://api.opensubtitles.com/api/v1"
+log = logging.getLogger("scanarr.subtitles")
 UA = f"Scanarr v{__version__}"   # OpenSubtitles asks apps to send their real name and version
 
 
@@ -28,8 +31,9 @@ def os_hash(path):
     return f"{h:016x}"
 
 
-_SESSIONS = {}   # (api key, username) -> {"token", "base", "ts", "quota", "quota_ts"}: log in rarely
+_SESSIONS = {}   # (api key, username) -> {"token", "base", "ts", "quota", "quota_ts", "fail_until"}: log in rarely
 TOKEN_TTL, QUOTA_TTL = 12 * 3600, 600
+LOGIN_PAUSE = 15 * 60   # after a rejected login: no new attempt for this long (OpenSubtitles rate-limits logins)
 
 
 def _tokens(s):
@@ -55,16 +59,36 @@ class OpenSubtitles:
     def _session(self):
         return _SESSIONS.setdefault((self.key, self.user, self.pw), {})
 
-    def login(self, force=False):
-        """Log in at most every 12 h (OpenSubtitles limits logins), sharing the token across requests."""
+    def login(self, force=False, fresh=False):
+        """Log in at most every 12 h (OpenSubtitles limits logins), sharing the token across requests.
+        A rejected login (or 429) pauses logins for LOGIN_PAUSE (or Retry-After): until then this returns
+        without a token and downloads go without login (a smaller daily allowance). force: the Settings
+        test - always tries, and raises if it fails. fresh: the token was refused - get a new one."""
         if not (self.user and self.pw):
             return
         sess = self._session()
-        if not force and sess.get("token") and time.time() - sess["ts"] < TOKEN_TTL:
+        now = time.time()
+        if not force and not fresh and sess.get("token") and now - sess["ts"] < TOKEN_TTL:
             self.token, self.base = sess["token"], sess["base"]
             return
+        if not force and sess.get("fail_until", 0) > now:
+            self.token = None
+            return
         r = self.c.post(f"{API}/login", json={"username": self.user, "password": self.pw})
+        if r.status_code in (400, 401, 403, 429):
+            try:
+                wait = int(r.headers.get("Retry-After") or 0)
+            except ValueError:
+                wait = 0
+            sess.update(token=None, fail_until=now + max(LOGIN_PAUSE, wait))
+            self.token = None
+            if force:
+                r.raise_for_status()
+            log.warning("OpenSubtitles login rejected (HTTP %s): downloading without login for %d min",
+                        r.status_code, max(LOGIN_PAUSE, wait) // 60)
+            return
         r.raise_for_status()
+        sess.pop("fail_until", None)
         d = r.json()
         self.token = d.get("token")
         if d.get("base_url"):
@@ -127,10 +151,10 @@ class OpenSubtitles:
             self.login()
         headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
         r = self.c.post(f"{self.base}/download", json={"file_id": file_id}, headers=headers)
-        if r.status_code == 401 and self.user:  # token expired early: log in again once
-            self.login(force=True)
+        if r.status_code == 401 and self.user and self.token:  # token expired early: log in again once
+            self.login(fresh=True)
             r = self.c.post(f"{self.base}/download", json={"file_id": file_id},
-                            headers={"Authorization": f"Bearer {self.token}"})
+                            headers={"Authorization": f"Bearer {self.token}"} if self.token else {})
         if r.status_code == 406:
             raise RuntimeError("OpenSubtitles daily download limit reached")
         r.raise_for_status()
@@ -188,7 +212,8 @@ def check_opensubtitles(api_key, username="", password=""):
     except httpx.HTTPStatusError as e:
         code = e.response.status_code
         what = "username or password" if "/login" in str(e.request.url) and code in (400, 401) else "API key"
-        return "error", f"OpenSubtitles rejected the {what} (HTTP {code})."
+        hint = " Use your OpenSubtitles username, not your email." if what != "API key" and "@" in (username or "") else ""
+        return "error", f"OpenSubtitles rejected the {what} (HTTP {code}).{hint}"
     except httpx.HTTPError as e:
         return "warn", f"Couldn't reach OpenSubtitles ({e.__class__.__name__}) - check the internet connection."
     except Exception as e:

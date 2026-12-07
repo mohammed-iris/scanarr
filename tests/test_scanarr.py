@@ -13,10 +13,10 @@ def _cfgdir(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "SETTINGS_FILE", str(tmp_path / "config" / "settings.json"))
 
 
-# ---------- Torznab parsing (real Prowlarr output) ----------
+# ---------- Torznab parsing (real feeds, as extra Torznab feeds send them) ----------
 @pytest.mark.parametrize("name,count,indexer", [("yts", 108, "YTS"), ("tpb", 50, "The Pirate Bay"),
                                                 ("knaben", 98, "Knaben")])
-def test_parse_prowlarr_feeds(name, count, indexer):
+def test_parse_torznab_feeds(name, count, indexer):
     from app.indexers import parse_torznab
     res = parse_torznab((FIX / f"{name}.xml").read_text(encoding="utf-8"), name)
     assert len(res) == count
@@ -104,10 +104,10 @@ def test_categories_mapped():
     from collections import Counter
     from app.indexers import parse_torznab
     c = Counter(r["category"] for r in parse_torznab((FIX / "tpb.xml").read_text(encoding="utf-8"), "tpb"))
-    assert c == {"TV": 38, "Audio": 9, "Adult": 3}     # search says Adult; once downloaded it's filed in Extras
+    assert c == {"TV": 38, "Audio": 9, "Extras": 3}    # adult is "Extras" in search too
 
 
-# ---------- Prowlarr discovery, qBit API key, type routing ----------
+# ---------- qBit API key, indexer list, type routing ----------
 def test_qbit_api_key_uses_bearer_and_skips_login():
     from app.qbit import QBit
     qb = QBit.from_cfg({"url": "http://q:9090", "api_key": "qbt_abc", "username": "", "password": ""})

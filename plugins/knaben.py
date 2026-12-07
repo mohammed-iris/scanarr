@@ -1,4 +1,4 @@
-#VERSION: 1.10
+#VERSION: 1.11
 #AUTHORS: Iris
 #
 # qBittorrent search plugin for Knaben (https://knaben.org)
@@ -33,7 +33,7 @@ class knaben(object):
     # Tune these if you like
     max_results = 150   # results per search
     hide_unsafe = True  # let Knaben filter results it flags as unsafe
-    hide_xxx = False    # adult results stay in: Scanarr lists them under Adult and files them in Extras
+    hide_xxx = False    # adult results stay in: Scanarr lists and files them as Extras
 
     def _post(self, payload):
         data = json.dumps(payload).encode('utf-8')
@@ -98,6 +98,8 @@ class knaben(object):
                 'seeds': hit.get('seeders', -1),
                 'leech': hit.get('peers', -1),
                 'engine_url': self.url,
-                'desc_link': hit.get('details') or '{}/search/{}'.format(self.url, quote(query)),
+                # '#extras' marks Knaben's XXX category (5xxxxxx; qBittorrent passes no category): Scanarr files it in Extras
+                'desc_link': (hit.get('details') or '{}/search/{}'.format(self.url, quote(query))).split('#')[0] +
+                             ('#extras' if any(str(c).startswith('5') and len(str(c)) == 7 for c in hit.get('categoryId') or []) else ''),
                 'pub_date': self._to_timestamp(hit.get('date')),
             })

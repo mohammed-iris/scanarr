@@ -1,4 +1,4 @@
-#VERSION: 5.00
+#VERSION: 5.01
 #AUTHORS: Iris
 #
 # qBittorrent search plugin for The Pirate Bay, through its JSON API (apibay.org).
@@ -40,7 +40,7 @@ class thepiratebay(object):
         'software': ('300', None),
         'anime': ('200', None),
     }
-    hide_xxx = False   # sub-categories 5xx; Scanarr files these under Extras (hidden by default) itself
+    hide_xxx = False   # sub-categories 5xx; Scanarr lists and files these as Extras
 
     def _get(self, params):
         for base in self.api_bases:
@@ -82,6 +82,7 @@ class thepiratebay(object):
                 'seeds': r.get('seeders', -1),
                 'leech': r.get('leechers', -1),
                 'engine_url': self.url,
-                'desc_link': '{}/description.php?id={}'.format(self.url, r.get('id')),
+                # '#extras' marks the site's adult category (qBittorrent passes no category): Scanarr files it in Extras
+                'desc_link': '{}/description.php?id={}{}'.format(self.url, r.get('id'), '#extras' if sub.startswith('5') else ''),
                 'pub_date': int(r.get('added') or -1),
             })
