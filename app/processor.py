@@ -223,6 +223,11 @@ def plan_videos(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True
             show = note.get("title") or finfo.get("title") or tinfo.get("title")
             season = finfo.get("season") or tinfo.get("season") or 1
             eps = finfo.get("episodes") or (tinfo.get("episodes") if len(videos) == 1 else [])
+            if not eps:                                      # "Part 1", "Ep 3", "Show - 02 - Title": no SxxExx
+                m = EPISODE_NO.search(os.path.splitext(os.path.basename(f["name"]))[0]) or \
+                    (EPISODE_NO.search(str(label)) if len(videos) == 1 else None)
+                if m:
+                    eps = [int(m.group(1) or m.group(2))]
             match = None
             if note.get("title") and tmdb.key:
                 try:
@@ -308,6 +313,33 @@ def plan_other(label, rel_files, cfg):
             for f in rel_files if is_video(f["name"], f.get("size"))]
 
 
+EPISODE_MARK = re.compile(r"\bS\d{1,2}[ ._-]?E\d{1,3}\b|\b\d{1,2}x\d{2}\b", re.I)
+SHOW_HINT = re.compile(r"\b(?:part|pt|episode|ep|chapter)[ ._-]?\d{1,2}\b|\bseason\b|\bcomplete[ ._-]series\b|"
+                       r"\bmini[ ._-]?series\b|\bdocu[ ._-]?series\b", re.I)
+EPISODE_NO = re.compile(r"\b(?:part|pt|episode|ep|e|chapter)[ ._-]?(\d{1,3})\b|\s-\s(\d{1,3})(?:\s-\s|\.\w+$|$)", re.I)
+
+
+def movie_or_show(label, rel_files, cfg, tmdb, lang_hint=None):
+    """A download typed Movies: is it really a show? Episode numbers in its files say so outright. Otherwise, when
+    there's a sign (several videos, 'Part 2', 'Season', 'Complete Series') or no film matches, the databases are
+    asked for both a film and a show, and the show wins only when it matches clearly better."""
+    vids = [f for f in rel_files if is_video(f["name"], f.get("size"))]
+    big = [f for f in vids if f.get("size", MIN_VIDEO) >= MIN_VIDEO] or vids
+    names = [os.path.basename(f["name"]) for f in big]
+    if any(EPISODE_MARK.search(n) for n in names):
+        return "tv"
+    sign = len(big) > 1 or bool(SHOW_HINT.search(str(label))) or any(SHOW_HINT.search(n) for n in names)
+    film = _lookup("movie", label, cfg, tmdb, lang=lang_hint)
+    if film and not sign:
+        return "movies"
+    show = _lookup("tv", label, cfg, tmdb, lang=lang_hint)
+    if show and (film is None or show.get("score", 0) >= film.get("score", 0) + matcher.MARGIN):
+        log.info("%s: a show (%s %.2f) rather than a film (%s)", label, show.get("title"), show.get("score", 0),
+                 f"{film.get('title')} {film.get('score', 0):.2f}" if film else "none")
+        return "tv"
+    return "movies"
+
+
 def plan_any(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True, base=None, lang_hint=None):
     """The plan for one download, whatever its type. NSFW names go to Extras even when the indexer said Movies."""
     user_set = bool((note or {}).get("kind"))
@@ -322,6 +354,8 @@ def plan_any(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True, b
             if m and m.get("title"):
                 note = {**(note or {}), **{k: m[k] for k in ("title", "year", "language", "tmdb_id") if m.get(k)}}
                 kind = m.get("kind") or kind
+        if kind == "movies" and not rule and not (note or {}).get("title") and cfg.get("show_check", True):
+            kind = movie_or_show(label, rel_files, cfg, tmdb, lang_hint)
     if kind == "xxx":
         return plan_extras(label, rel_files, cfg), "xxx"
     if kind == "other":
