@@ -60,7 +60,7 @@ Unsorted statuses:
 | Pending | Ready to organize |
 | Fetching | Details and subtitles are being retrieved |
 | Returned | Sent back from the Collection |
-| Fix | Suggested correction from **Check Collection** |
+| Fix | Suggested correction from **Find fixes** |
 
 To file downloads without review, set Settings → Library → *Moving files into the Collection* to **Automatic**.
 
@@ -87,7 +87,7 @@ Config/                        settings, history, backups (SSD)
 | Library and duplicate checks | No (SSD index) |
 | Download finishes | Once |
 | Housekeeping | Only while the HDD is awake (default) |
-| Organize, Send back, Check Collection, Scan Unsorted | Yes |
+| Organize, Send back, Find fixes, Refresh | Yes |
 
 For Jellyfin, disable real-time monitoring and use scheduled scans.
 

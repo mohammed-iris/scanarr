@@ -36,7 +36,7 @@ def _status(r):
 
 def unsorted_view(cfg, torrents=None):
     """What Library > Unsorted shows: pending items (with their plan), items still being fetched, and the
-    fixes from Check Collection."""
+    fixes from Find fixes."""
     try:
         folders.attach(cfg)
         root = config.completed_dir(cfg)
@@ -222,7 +222,7 @@ def ready(r):
 
 
 def organize(ids, fixes, cfg):
-    """Move the ticked Unsorted items (review ids) and Check Collection fixes (indexes) into the Collection."""
+    """Move the ticked Unsorted items (review ids) and Find fixes fixes (indexes) into the Collection."""
     folders.attach(cfg)                  # before the thread starts: a folder problem is reported, not swallowed
     if not _lock.acquire(blocking=False):
         raise ValueError("Organize is already running")
@@ -265,7 +265,7 @@ def organize(ids, fixes, cfg):
                     JOB["moved"] += st.get("applied", 0)
                     JOB["failed"] += [{"label": f.get("path"), "why": f.get("why")} for f in st.get("failed", [])]
                 except Exception as e:
-                    JOB["failed"].append({"label": "Check Collection", "why": str(e)[:160]})
+                    JOB["failed"].append({"label": "Find fixes", "why": str(e)[:160]})
                 JOB["done"] += len(fixes)
             processor.refresh_index(cfg)
         finally:

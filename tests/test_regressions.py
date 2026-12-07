@@ -509,3 +509,50 @@ def test_opensubtitles_login_pause_honours_retry_after(monkeypatch):
     o.close()
     assert o.token is None
     assert subtitles._SESSIONS[("key", "user", "pw")]["fail_until"] - time.time() > 3500
+
+
+# the daily download limit: say so, stop asking, retry within the hour
+def test_opensubtitles_daily_limit_is_remembered_and_not_asked_again(monkeypatch):
+    from app import subtitles
+    subtitles._SESSIONS.clear()
+    calls = {"search": 0, "download": 0}
+
+    def handler(req):
+        if req.url.path.endswith("/subtitles"):
+            calls["search"] += 1
+            return httpx.Response(200, json={"data": [{"attributes": {"release": "x", "files": [{"file_id": 7, "file_name": "x.srt"}]}}]})
+        if req.url.path.endswith("/download"):
+            calls["download"] += 1
+            return httpx.Response(406, json={"message": "You have downloaded your allowed subtitles"})
+        return httpx.Response(404)
+    real = httpx.Client
+    monkeypatch.setattr(subtitles.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    o = subtitles.OpenSubtitles("key")
+    with pytest.raises(subtitles.LimitReached):
+        o.fetch("en", None, "/tmp/never.srt", query="x")
+    assert calls == {"search": 1, "download": 1}
+    assert subtitles.limit_until("key") > time.time() + 3000
+    for _ in range(3):                                    # no more requests while the limit is in the way
+        with pytest.raises(subtitles.LimitReached):
+            o.fetch("en", None, "/tmp/never.srt", query="x")
+    assert calls == {"search": 1, "download": 1}
+    subtitles._SESSIONS[("key", "", "")]["limit_until"] = 0   # the hour is over: it asks again
+    with pytest.raises(subtitles.LimitReached):
+        o.fetch("en", None, "/tmp/never.srt", query="x")
+    assert calls == {"search": 2, "download": 2}
+    o.close()
+
+
+def test_retry_pass_on_the_limit_keeps_the_subtitle_and_checks_again_soon(tmp_path, monkeypatch):
+    from app import subtitles
+    subtitles._SESSIONS.clear()
+    activity.queue_sub(str(tmp_path / "Film (2020).mkv"), "en", {"query": "Film"}, delay=0)
+
+    class Limited:
+        enabled = True
+
+        def fetch(self, *a, **k):
+            raise subtitles.LimitReached("limit")
+    processor.subs_search_pass(Limited(), {"subtitle_retry_days": 0.000001})   # even "gave up after" doesn't apply
+    row = activity._q("SELECT * FROM subs_pending")[0]
+    assert row["next_try"] - time.time() < subtitles.LIMIT_PAUSE + 5 and row["next_try"] > time.time() + 3000

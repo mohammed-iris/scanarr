@@ -119,7 +119,7 @@ def test_set_type_nsfw_and_check_collection_through_the_api(bench):
     assert r.status_code == 200, r.text
     it = c.get("/api/library/unsorted").json()["items"][0]
     assert it["nsfw"] and it["items"][0]["dst_rel"].startswith("Extras/")
-    # Check Collection finds NSFW in Movies; the fix is applied through Organize
+    # Find fixes finds NSFW in Movies; the fix is applied through Organize
     mk(col / "Movies" / "MylfLabs" / "MylfLabs.mp4")
     assert c.post("/api/library/check").status_code == 200
     for _ in range(300):

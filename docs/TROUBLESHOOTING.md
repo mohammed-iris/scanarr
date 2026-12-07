@@ -64,7 +64,7 @@ The disk wasn't mounted when Docker started. Reconnect the disk; Scanarr resumes
 A settings or history file was damaged. Scanarr renamed it to `*.damaged-…` and restored the latest backup. Downloaded files are not affected.
 
 **Files added to Unsorted don't appear**
-Windows, macOS and network folders don't report new files. Select **Scan Unsorted** in Library → Unsorted.
+Windows, macOS and network folders don't report new files. Select **Refresh** in Library → Unsorted.
 
 ## Library
 
@@ -75,10 +75,10 @@ Add a TMDb key (Settings → Library) for the best results. In Unsorted, correct
 Folders use the original language from TMDb. Change the language in Library → Unsorted before organizing, or use **Move to** in Library → Collection.
 
 **Files added directly to Movies or TV aren't processed**
-Scanarr doesn't scan Movies or TV. Copy files into `Unsorted/` and select **Scan Unsorted**, or select **Check Collection**.
+Scanarr doesn't scan Movies or TV. Copy files into `Unsorted/` and select **Refresh**, or select **Find fixes**.
 
 **Adult release in Movies or TV**
-Select **Check Collection** in Library → Unsorted, then organize the *NSFW in Movies* items. To correct one manually, set its type to **NSFW**; the studio is remembered.
+Select **Find fixes** in Library → Unsorted, then organize the *Extras in Movies* items. To correct one manually, set its type to **Extras**; the studio is remembered.
 
 **Where did a sent-back or undone file go?**
 Send back and Undo move movies and episodes to `Collection/Unsorted` with status *Returned*. Other undone renames return to their original location.
