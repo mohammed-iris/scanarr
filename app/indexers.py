@@ -1,6 +1,5 @@
 """Parallel search across Torznab indexers."""
 import asyncio
-import json
 import time
 import re
 import xml.etree.ElementTree as ET

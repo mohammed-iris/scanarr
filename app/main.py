@@ -321,7 +321,6 @@ async def indexer_health():
         tot = h.get("ok", 0) + h.get("fail", 0)
         status = ("skipped" if indexers.skipped(n) else "failing" if h.get("streak") else
                   "slow" if (h.get("last_ms") or 0) > 500 * float(config.load().get("indexer_timeout") or 40) else "ok" if tot else "unknown")
-        err = h.get("last_error") or ""
         out.append({"name": n, "status": status, "last_ms": h.get("last_ms"), "success": round(100 * h.get("ok", 0) / tot) if tot else None,
                     "searches": tot, "last_error": h.get("last_error"), "test": indexers.TESTS.get(n),
                     "skip_mins": max(0, int((h.get("skip_until", 0) - _t.time()) / 60)) if indexers.skipped(n) else 0})
