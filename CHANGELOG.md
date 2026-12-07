@@ -5,6 +5,8 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-07
+
 ### Fixed
 - **A new search no longer shows the previous search's results first.** Starting a search stops the one still running, and the list clears straight away instead of keeping the old rows until the new ones arrive.
 
