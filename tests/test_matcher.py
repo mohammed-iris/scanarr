@@ -123,3 +123,76 @@ def test_check_collection_corrects_a_wrong_year(tmp_path, monkeypatch):
     mk(old, 300 * MB)
     what, dst = reorganize.plan_one(str(old), 300 * MB, str(tmp_path / "completed/Movies"), "movies", cfg, NoTMDb(), {})
     assert what == "move" and dst.endswith("Movies/Malayalam/Kilukkam (1991)/Kilukkam (1991).webm"), dst
+
+
+# ---- movie or show? ----------------------------------------------------------------------------------
+class Both:
+    """Films and shows from fixed lists; a source that answers both kinds."""
+    name, rank = "fake", 0
+
+    def __init__(self, films=(), shows=()):
+        self.by = {"movie": list(films), "tv": list(shows)}
+
+    def handles(self, kind):
+        return True
+
+    def search(self, kind, q, year=None):
+        qw = set(matcher.toks(q))
+        return [f for f in self.by[kind] if qw & set(matcher.toks(f["title"]))]
+
+
+def _plan(label, files, films=(), shows=()):
+    from app import processor
+    src = Both(films, shows)
+    import pytest
+    mp = pytest.MonkeyPatch()
+    mp.setattr(matcher, "sources", lambda cfg, tmdb: [src])
+    try:
+        from app import config
+        return processor.movie_or_show(label, files, config.load(), NoTMDb())
+    finally:
+        mp.undo()
+
+
+V = [{"name": "x.mkv", "size": 900 * MB}]
+PE2 = {"title": "Planet Earth II", "year": 2016, "id": 1, "popularity": 50}
+
+
+def test_a_docuseries_typed_movie_is_a_show_when_only_a_show_matches():
+    assert _plan("Planet.Earth.II.2016.2160p.UHD.BluRay", V, shows=[PE2]) == "tv"
+
+
+def test_miniseries_part_in_the_name_asks_for_a_show():
+    cosmos_show = {"title": "Cosmos A Spacetime Odyssey", "year": 2014, "id": 2}
+    assert _plan("Cosmos.A.Spacetime.Odyssey.Part.1.720p", V, shows=[cosmos_show]) == "tv"
+
+
+def test_a_real_film_stays_a_film_even_with_a_same_named_show():
+    film = {"title": "Dune", "year": 2021, "id": 3, "popularity": 90}
+    show = {"title": "Dune", "year": 2000, "id": 4, "popularity": 5}
+    assert _plan("Dune.2021.1080p.WEB-DL", V, films=[film], shows=[show]) == "movies"
+
+
+def test_part_two_film_with_a_better_film_match_stays_a_film():
+    film = {"title": "Dune Part Two", "year": 2024, "id": 5, "popularity": 90}
+    show = {"title": "Dune", "year": 2000, "id": 6}
+    assert _plan("Dune.Part.Two.2024.2160p.WEB-DL", V, films=[film], shows=[show]) == "movies"
+
+
+def test_episode_numbers_in_files_are_a_show_without_asking():
+    files = [{"name": "Show.S01E01.mkv", "size": 900 * MB}, {"name": "Show.S01E02.mkv", "size": 900 * MB}]
+    assert _plan("Some Show Pack", files) == "tv"
+
+
+def test_nothing_matches_means_a_film_as_before():
+    assert _plan("Obscure.Thing.2019.1080p", V) == "movies"
+
+
+def test_plan_any_files_the_docuseries_as_tv(tmp_path, monkeypatch):
+    from app import config, processor
+    src = Both(shows=[{"title": "Planet Earth II", "year": 2016, "id": 1, "popularity": 50}])
+    monkeypatch.setattr(matcher, "sources", lambda cfg, tmdb: [src])
+    cfg = cfg_for(FakeQB(tmp_path))
+    files = [{"name": "Planet.Earth.II.2016.Part.1.mkv", "size": 900 * MB}]
+    items, kind = processor.plan_any("Planet.Earth.II.2016.Part.1", files, "movies", cfg, NoTMDb())
+    assert kind == "tv" and "Planet Earth II" in items[0]["dst"] and "S01E01" in items[0]["dst"]
