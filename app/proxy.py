@@ -1,7 +1,7 @@
-"""Single sign-on gateway: /qbit/... and /prowlarr/... are passed through to the private apps.
+"""Single sign-on gateway: /qbit/... is passed through to qBittorrent.
 
-qBittorrent and Prowlarr sit on a private Docker network and trust it (set up by the wizard), so the
-only way to reach them is through Scanarr, behind your one Scanarr login. Nothing is stored or
+qBittorrent sits on a private Docker network and trusts it (set up by the wizard), so the only way to
+reach its web page is through Scanarr, behind your one Scanarr login. Nothing is stored or
 rewritten except what's needed for the apps to work under a sub-path.
 """
 import asyncio
@@ -34,9 +34,6 @@ def targets(cfg=None):
     q = urlsplit(cfg["qbit"].get("url") or "")
     if q.scheme and q.netloc:
         out["qbit"] = ("/qbit", f"{q.scheme}://{q.netloc}", False)
-    p = urlsplit(cfg["prowlarr"].get("url") or "")
-    if p.scheme and p.netloc and p.path.rstrip("/") == "/prowlarr":
-        out["prowlarr"] = ("/prowlarr", f"{p.scheme}://{p.netloc}", True)   # Prowlarr runs with UrlBase=/prowlarr
     return out
 
 
@@ -101,7 +98,7 @@ async def http_proxy(name, request: Request, path: str):
 
 
 async def ws_proxy(name, ws: WebSocket, path: str):
-    """WebSockets (Prowlarr's live updates). Starlette's HTTP middleware doesn't see these, so check login here."""
+    """WebSockets through the gateway. Starlette's HTTP middleware doesn't see these, so check login here."""
     if not auth.valid(ws.cookies.get(auth.COOKIE)):
         await ws.close(code=4401)
         return

@@ -4,7 +4,7 @@
 # or set a login of your own below. The wizard removes itself after an install, or after 60 minutes without use.
 #
 # The wizard asks for your folders, login and ports, checks everything, and installs
-# Scanarr + qBittorrent + Prowlarr already connected to each other. You can remove the wizard
+# Scanarr + qBittorrent already connected to each other. You can remove the wizard
 # afterwards (button on its last page; it also removes itself 2 minutes after a successful install).
 # Updates install from inside Scanarr; start the wizard again only for a fresh setup, other folders/ports, or to uninstall.
 #

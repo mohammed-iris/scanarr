@@ -1,14 +1,11 @@
-"""Test all / per-indexer tests through Prowlarr's own test endpoint."""
+"""Test all / per-indexer tests: a real search for a qBittorrent plugin, a caps request for a Torznab feed."""
 import asyncio
-import json
 import time
 
 import httpx
 import pytest
 
-from app import indexers
-
-P = {"url": "http://prowlarr:9696", "api_key": "k"}
+from app import indexers, qbitsearch
 
 
 @pytest.fixture(autouse=True)
@@ -18,50 +15,48 @@ def clean(monkeypatch):
     calls = []
 
     def handler(req):
-        calls.append((req.method, req.url.path))
-        if req.method == "GET" and req.url.path.startswith("/api/v1/indexer/"):
-            iid = int(req.url.path.rsplit("/", 1)[1])
-            return httpx.Response(200, json={"id": iid, "name": f"I{iid}"})
-        if req.url.path == "/api/v1/indexer/test":
-            if json.loads(req.content)["id"] == 2:
-                return httpx.Response(400, json=[{"propertyName": "", "errorMessage": "Unable to connect to indexer"}])
-            return httpx.Response(200, json={})
-        return httpx.Response(404)
+        calls.append((req.method, str(req.url)))
+        if req.url.host == "broken":
+            return httpx.Response(200, text='<error code="100" description="Unable to connect to indexer"/>')
+        return httpx.Response(200, text="<caps><searching/></caps>")
     real = httpx.AsyncClient
     monkeypatch.setattr(indexers.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+
+    def plugin_test(qcfg, name, timeout=45):
+        calls.append(("plugin", name))
+        return None if name == "yts" else "no results: the site may be down or blocked, or the plugin needs an update"
+    monkeypatch.setattr(qbitsearch, "test_plugin", plugin_test)
     yield calls
 
 
-IDX = [{"name": "TPB", "url": "x", "id": 1, "source": "prowlarr"},
-       {"name": "Broken", "url": "y", "id": 2, "source": "prowlarr"}]
+IDX = [{"name": "YTS", "plugin": "yts", "url": "qbit:yts", "source": "qbit"},
+       {"name": "Broken", "url": "http://broken/api", "source": "manual"},
+       {"name": "Knaben", "plugin": "knaben", "url": "qbit:knaben", "source": "qbit"},
+       {"name": "Feed", "url": "http://feed/api", "source": "manual"}]
 
 
-def test_prowlarr_test_results_and_reason():
-    out = asyncio.run(indexers.test_many(IDX, P))
-    assert out["TPB"]["ok"] is True and out["TPB"]["error"] is None
+def test_results_and_reason():
+    out = asyncio.run(indexers.test_many(IDX))
+    assert out["YTS"]["ok"] is True and out["YTS"]["error"] is None
+    assert out["Feed"]["ok"] is True
     assert out["Broken"]["ok"] is False and out["Broken"]["error"] == "Unable to connect to indexer"
+    assert out["Knaben"]["ok"] is False and "no results" in out["Knaben"]["error"]
 
 
 def test_passing_test_unpauses(clean):
-    indexers.HEALTH["TPB"] = {"ok": 0, "fail": 3, "streak": 3, "skip_until": time.time() + 999}
-    assert indexers.skipped("TPB")
-    asyncio.run(indexers.test_many(IDX[:1], P))
-    assert not indexers.skipped("TPB")
+    indexers.HEALTH["YTS"] = {"ok": 0, "fail": 3, "streak": 3, "skip_until": time.time() + 999}
+    assert indexers.skipped("YTS")
+    asyncio.run(indexers.test_many(IDX[:1]))
+    assert not indexers.skipped("YTS")
 
 
 def test_recent_test_reused_unless_fresh(clean):
-    asyncio.run(indexers.test_many(IDX[:1], P))
+    asyncio.run(indexers.test_many(IDX[:1]))
     n = len(clean)
-    asyncio.run(indexers.test_many(IDX[:1], P, fresh=False))
-    assert len(clean) == n                       # reused, no new call to Prowlarr
-    asyncio.run(indexers.test_many(IDX[:1], P, fresh=True))
+    asyncio.run(indexers.test_many(IDX[:1], fresh=False))
+    assert len(clean) == n                       # reused, no new search
+    asyncio.run(indexers.test_many(IDX[:1], fresh=True))
     assert len(clean) > n
-
-
-def test_failures_parsing():
-    assert indexers._failures('[{"errorMessage":"a"},{"errorMessage":"b"}]') == "a; b"
-    assert indexers._failures('{"message":"nope"}') == "nope"
-    assert indexers._failures("not json") is None
 
 
 def test_endpoint_and_health(monkeypatch, tmp_path):
@@ -75,4 +70,4 @@ def test_endpoint_and_health(monkeypatch, tmp_path):
     r = asyncio.run(main.indexers_test({"names": ["Broken"]}))
     assert list(r["results"]) == ["Broken"] and r["results"]["Broken"]["ok"] is False
     h = asyncio.run(main.indexer_health())
-    assert [x["test"]["ok"] if x["test"] else None for x in h["indexers"]] == [None, False]
+    assert [x["test"]["ok"] if x["test"] else None for x in h["indexers"]] == [None, False, None, None]

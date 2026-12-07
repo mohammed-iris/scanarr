@@ -1,11 +1,15 @@
-"""Search with qBittorrent's own search plugins - the "QBit" source, and the fallback when Prowlarr is down.
+"""Torrent search with qBittorrent's own search plugins.
 
-Results come back in the same shape as Prowlarr's, so filters, the Best pick, "In library" and
+These plugins ARE the Torrent tab (since 1.9 there's no Prowlarr): Scanarr installs its own plugins for
+Knaben, The Pirate Bay and YTS into qBittorrent and updates them daily (see PLUGIN_BASE). Any other
+plugin you add in qBittorrent is searched too, and so are Torznab feeds you add in Settings.
+
+Results come back in the same shape as Torznab ones, so filters, the Best pick, "In library" and
 downloading all work the same; each one is marked source "qbit", so it downloads into Temp/QBit.
-Modes (setting qbit_search): off | fallback (default: only when Prowlarr gives nothing because it's
-unreachable or every indexer failed) | always (merged into every Prowlarr search).
 """
+import asyncio
 import logging
+import os
 import re
 import time
 from datetime import datetime, timezone
@@ -19,8 +23,105 @@ log = logging.getLogger("scanarr.qbitsearch")
 QB_CATS = {"movies": "movies", "tv": "tv", "audio": "music", "books": "books", "games": "games",
            "software": "software", "all": "all"}
 LABEL = {"movies": "Movies", "tv": "TV", "audio": "Audio", "books": "Books", "software": "PC", "games": "Console",
-         "xxx": "Extras", "other": "Other"}
+         "xxx": "Adult", "other": "Other"}
 BTIH = re.compile(r"urn:btih:([A-Za-z0-9]{32,40})")
+
+# Scanarr's own plugins (the plugins/ folder of the repo). qBittorrent downloads them from here, so a fix for
+# a site that changed reaches every install the next day, without a Scanarr release.
+PLUGIN_BASE = os.environ.get("SCANARR_PLUGIN_BASE", "https://raw.githubusercontent.com/mohammed-iris/scanarr/main/plugins/")
+CATALOGUE = {"knaben": "Knaben", "thepiratebay": "The Pirate Bay", "yts": "YTS"}   # plugin file name -> site
+ALIASES = {"piratebay": "thepiratebay", "tpb": "thepiratebay"}
+TEST_QUERY = "the"           # every site has results for it
+UPDATE_EVERY = 24 * 3600
+
+
+def plugin_name(indexer):
+    """Wizard indexer id ("Knaben", "thepiratebay", "yts") -> Scanarr plugin name, or None if there's no plugin."""
+    n = (indexer or "").strip().lower()
+    n = ALIASES.get(n, n)
+    return n if n in CATALOGUE else None
+
+
+def wanted_plugins(cfg):
+    """The plugins for the indexers picked in the setup wizard (all of them if none of those has a plugin)."""
+    names = [plugin_name(i) for i in ((cfg.get("stack") or {}).get("indexers") or [])]
+    return list(dict.fromkeys(n for n in names if n)) or list(CATALOGUE)
+
+
+def plugin_url(name, cfg=None):
+    return ((cfg or {}).get("plugin_base") or PLUGIN_BASE).rstrip("/") + f"/{name}.py"
+
+
+def install_plugins(cfg, qb, names, wait=40):
+    """Install Scanarr's plugins, or update them: qBittorrent only replaces a plugin with a newer version.
+    Waits until qBittorrent lists them (it installs in the background). Returns {name: version or None}."""
+    for n in names:
+        qb.plugin_install(plugin_url(n, cfg))
+    end = time.monotonic() + wait
+    while True:
+        have = {p.get("name"): p for p in qb.search_plugins()}
+        if all(n in have for n in names) or time.monotonic() > end:
+            break
+        time.sleep(2)
+    for n in names:
+        if n in have and not have[n].get("enabled"):
+            qb.plugin_enable(n, True)
+    return {n: (have.get(n) or {}).get("version") for n in names}
+
+
+def update_plugins(cfg, qb):
+    """Daily: fetch newer versions of Scanarr's plugins that are installed (never re-adds one you removed),
+    plus qBittorrent's own update check for any other plugins you added."""
+    mine = [p.get("name") for p in qb.search_plugins() if p.get("name") in CATALOGUE]
+    before = {p.get("name"): p.get("version") for p in qb.search_plugins()}
+    for n in mine:
+        qb.plugin_install(plugin_url(n, cfg))
+    try:
+        qb.plugins_update()
+    except QBitError:
+        pass
+    time.sleep(5)
+    after = {p.get("name"): p.get("version") for p in qb.search_plugins()}
+    return {n: after[n] for n in after if n in before and after[n] != before[n]}
+
+
+def plugin_indexers(cfg):
+    """qBittorrent's search plugins as Scanarr indexers."""
+    qb = QBit.from_cfg(cfg["qbit"])
+    try:
+        return [{"name": p.get("fullName") or p.get("name"), "plugin": p.get("name"), "url": f"qbit:{p.get('name')}",
+                 "source": "qbit", "enabled": bool(p.get("enabled")), "version": p.get("version")}
+                for p in qb.search_plugins()]
+    finally:
+        qb.close()
+
+
+def test_plugin(qcfg, name, timeout=45):
+    """Search with one plugin. None if it found something, else why not."""
+    qb = QBit.from_cfg(qcfg)
+    sid = None
+    try:
+        sid = qb.search_start(TEST_QUERY, "all", plugins=name)
+        end = time.monotonic() + timeout
+        status = {}
+        while time.monotonic() < end:
+            status = qb.search_status(sid)
+            if status.get("status") == "Stopped":
+                break
+            time.sleep(1)
+        n = len(qb.search_results(sid, limit=5).get("results") or [])
+        if n:
+            return None
+        if status.get("status") != "Stopped":
+            return f"no answer within {timeout} s"
+        return "no results: the site may be down or blocked, or the plugin needs an update"
+    finally:
+        if sid is not None:
+            try:
+                qb.search_delete(sid)
+            except Exception:
+                pass
+        qb.close()
 
 
 def _hash(link):
@@ -37,8 +138,9 @@ def _hash(link):
         return ""
 
 
-def normalize(r, cat="all"):
-    """One qBittorrent search result -> Scanarr's result shape. None if it can't be downloaded."""
+def normalize(r, cat="all", names=None):
+    """One qBittorrent search result -> Scanarr's result shape. None if it can't be downloaded.
+    names: plugin name -> site name ("thepiratebay" -> "The Pirate Bay"), for the Indexer column."""
     title = (r.get("fileName") or "").strip()
     link = r.get("fileUrl") or ""
     if not title or not link:
@@ -53,6 +155,7 @@ def normalize(r, cat="all"):
         pub_iso = None
     seeders = max(int(r.get("nbSeeders") or 0), 0)
     engine = r.get("engineName") or re.sub(r"^https?://(www\.)?", "", r.get("siteUrl") or "").rstrip("/") or "qBittorrent"
+    engine = (names or {}).get(engine) or engine     # exact matches only: "piratebay" is not "thepiratebay"
     if cat in LABEL and cat != "all":
         kind = cat
     else:
@@ -93,7 +196,9 @@ def search(cfg, query, cat="all", timeout=30.0, qb=None):
                 break
             time.sleep(1)
         data = qb.search_results(sid)
-        out = [x for x in (normalize(r, cat) for r in data.get("results") or []) if x]
+        names = {p.get("name"): p.get("fullName") or p.get("name") for p in plugins}
+        names.update({re.sub(r"^https?://(www\.)?", "", p.get("url") or "").rstrip("/"): p.get("fullName") for p in plugins if p.get("url")})
+        out = [x for x in (normalize(r, cat, names) for r in data.get("results") or []) if x]
         errors = [] if status.get("status") == "Stopped" else \
             [{"indexer": "QBit", "error": f"plugins still searching after {timeout:g} s: showing what came back so far", "timeout": True}]
         return {"results": indexers.merge_duplicates(out), "errors": errors, "plugins": [p.get("name") for p in plugins]}
@@ -107,11 +212,30 @@ def search(cfg, query, cat="all", timeout=30.0, qb=None):
             qb.close()
 
 
-def prowlarr_down(idx, out, errors):
-    """Prowlarr gave nothing because it isn't working (not because nothing matched)."""
-    if not idx:
-        return True
-    if out and out.get("results"):
-        return False
-    failed = {e.get("indexer") for e in (out or {}).get("errors") or []}
-    return bool(failed) and len(failed) >= len(idx)
+async def search_torrents(cfg, q, cat="all", src="torrent"):
+    """The Torrent tab (and the watchlist): qBittorrent's search plugins plus any Torznab feeds you added,
+    merged. src="qbit": only the plugins. Raises RuntimeError when the search can't run at all."""
+    q = q.strip()
+    timeout = float(cfg.get("indexer_timeout") or 40)
+
+    async def plugins():
+        return await asyncio.to_thread(search, cfg, q, cat, min(timeout, 45))
+
+    if src == "qbit":
+        return dict(await plugins(), source="qbit")
+    idx, errors = await indexers.all_indexers(cfg)
+    feeds = [i for i in idx if i.get("source") != "qbit"]
+    jobs = [plugins()] + ([indexers.search_all(feeds, q, cat, timeout=timeout)] if feeds else [])
+    got = await asyncio.gather(*jobs, return_exceptions=True)
+    if isinstance(got[0], Exception) and not feeds:
+        raise RuntimeError(str(got[0])[:300])
+    out = {"results": [], "errors": list(errors), "slow": [], "source": "qbit"}
+    for part in got:
+        if isinstance(part, Exception):
+            out["errors"].append({"indexer": "qBittorrent", "error": str(part)[:200]})
+            continue
+        out["results"] += part.get("results") or []
+        out["errors"] += part.get("errors") or []
+        out["slow"] += part.get("slow") or []
+    out["results"] = indexers.merge_duplicates(out["results"])
+    return out

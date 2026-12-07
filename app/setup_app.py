@@ -162,14 +162,10 @@ button{{background:#7c6cf6;color:#fff;border:0;border-radius:9px;padding:9px 18p
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 PROJECT = "scanarr"
-INDEXERS = [  # popular public indexers available in Prowlarr (definition names)
-    {"id": "yts", "name": "YTS", "what": "Movies, small high-quality encodes", "default": True},
-    {"id": "thepiratebay", "name": "The Pirate Bay", "what": "Everything (movies, TV, music, software)", "default": True},
-    {"id": "Knaben", "name": "Knaben", "what": "Meta-search across many public sites", "default": True},
-    {"id": "eztv", "name": "EZTV", "what": "TV episodes", "default": False},
-    {"id": "1337x", "name": "1337x", "what": "Everything; often behind Cloudflare", "default": False},
-    {"id": "limetorrents", "name": "LimeTorrents", "what": "Everything", "default": False},
-    {"id": "nyaasi", "name": "Nyaa", "what": "Anime", "default": False},
+INDEXERS = [  # torrent sites Scanarr has a qBittorrent search plugin for (qbitsearch.CATALOGUE)
+    {"id": "yts", "name": "YTS", "what": "Movies, small high-quality encodes", "default": True, "plugin": True},
+    {"id": "thepiratebay", "name": "The Pirate Bay", "what": "Everything (movies, TV, music, software, books)", "default": True, "plugin": True},
+    {"id": "Knaben", "name": "Knaben", "what": "Meta-search across many public sites", "default": True, "plugin": True},
 ]
 LANGS = [("en", "English"), ("ml", "Malayalam"), ("ta", "Tamil"), ("hi", "Hindi"), ("ar", "Arabic"),
          ("te", "Telugu"), ("kn", "Kannada"), ("fr", "French"), ("es", "Spanish"), ("de", "German"),
@@ -326,7 +322,6 @@ def answers_from_install():
     a["torrent_port"] = int(env.get("SCANARR_TORRENT_PORT") or 0)
     a["upload_kbps"] = int(env.get("SCANARR_UPLOAD_KBPS") or 50)
     a["puid"], a["pgid"] = int(env.get("PUID") or 1000), int(env.get("PGID") or 1000)
-    a["jellyfin_port"] = int(env.get("SCANARR_JELLYFIN_PORT") or 8096)
     return a
 
 
@@ -519,16 +514,14 @@ def validate_all(a, kind, live=True):
     t, c = paths[0], paths[1]
     if t and c and (c.startswith(t + os.sep) or c.startswith(t + "/") or c.startswith(t + "\\")):
         errs.append("Collection can't be inside Temp.")
-    ports = [int(a.get("scanarr_port") or 0), int(a.get("torrent_port") or 0)] + ([int(a.get("jellyfin_port") or 0)] if a.get("jellyfin") else [])
+    ports = [int(a.get("scanarr_port") or 0), int(a.get("torrent_port") or 0)]
     if len(set(ports)) < len(ports):
         errs.append("Each port must be different.")
     for p in ports:
         if not 1024 <= p <= 65535:
             errs.append(f"Port {p} must be between 1024 and 65535.")
     if not a.get("indexers"):
-        errs.append("Pick at least one indexer.")
-    if a.get("tailscale") and not str(a.get("tailscale_authkey", "")).startswith("tskey-"):
-        errs.append("Tailscale needs an auth key starting with tskey- (or untick Tailscale).")
+        errs.append("Pick at least one torrent site.")
     try:
         if not 1 <= int(a.get("upload_kbps") or 0) <= 100000:
             errs.append("Upload limit must be between 1 and 100000 KB/s.")
@@ -571,7 +564,7 @@ def api_check_port(p: dict = Body(...)):
     ours = set()
     pre = answers_from_install() if has_docker() else None
     if pre:
-        ours = {pre.get("scanarr_port"), pre.get("torrent_port"), pre.get("jellyfin_port")}
+        ours = {pre.get("scanarr_port"), pre.get("torrent_port")}
     return check_port(p.get("port"), p.get("purpose", "web"), ours)
 
 
@@ -693,7 +686,7 @@ def _install(a, kind, mode):
         code, out, err = docker("compose", "-p", PROJECT, "-f", path, "up", "-d", "--remove-orphans", timeout=900)
         if code != 0:
             raise RuntimeError(f"docker compose failed: {(err or out)[-400:]}")
-        _step("Start containers", "ok", "qBittorrent, Prowlarr and Scanarr started")
+        _step("Start containers", "ok", "qBittorrent and Scanarr started")
         _step("Connect apps and test")
         res = _verify(a, b)
         _step("Connect apps and test", "ok" if res["ok"] else "warn", res["summary"])
@@ -738,7 +731,7 @@ def _verify(a, b):
             if rep.get("done"):
                 break
             parts = [f"{k}: {v.get('msg')}" for k, v in (rep.get("report") or {}).items() if isinstance(v, dict)]
-            _step("Connect apps and test", "run", f"Scanarr is connecting qBittorrent and Prowlarr ({int(time.time() - t0)} s) - "
+            _step("Connect apps and test", "run", f"Scanarr is connecting qBittorrent and its search plugins ({int(time.time() - t0)} s) - "
                   + ("; ".join(parts) if parts else "waiting for the apps to finish starting"))
         except (httpx.HTTPError, ValueError):
             pass
@@ -746,7 +739,7 @@ def _verify(a, b):
             c.post(f"{base}/api/process")       # nudge Scanarr's worker now and then, not every poll
         n += 1
         time.sleep(4)
-    _step("Connect apps and test", "run", "Running a test search on your indexers…")
+    _step("Connect apps and test", "run", "Running a test search on your torrent sites…")
     checks["wiring"] = bool(rep.get("done"))
     hits = None
     try:
@@ -759,7 +752,7 @@ def _verify(a, b):
         docker("network", "disconnect", f"{PROJECT}_scanarr", me, timeout=30)
     ok = checks["wiring"]
     summ = ("Everything is connected." if ok else "Apps started, but the first-start wiring hasn't finished - Scanarr keeps retrying.")
-    summ += f" Test search: {hits} results." if hits else " Test search returned no results (indexers may be blocked or still loading)."
+    summ += f" Test search: {hits} results." if hits else " Test search returned no results (the sites may be blocked or the plugins still installing)."
     return {"ok": ok, "summary": summ, "checks": checks, "report": rep.get("report", {})}
 
 
@@ -794,7 +787,7 @@ def api_uninstall(p: dict = Body(...)):
         raise HTTPException(500, (err or out)[-300:])
     removed = ["containers and network"]
     if p.get("delete_config") and pre and pre.get("config"):
-        code, _, err = helper(pre["config"], "sh", "-c", "rm -rf /t/qbittorrent /t/prowlarr /t/scanarr /t/stack /t/jellyfin /t/tailscale")
+        code, _, err = helper(pre["config"], "sh", "-c", "rm -rf /t/qbittorrent /t/scanarr /t/stack /t/prowlarr /t/jellyfin /t/tailscale")   # the last three: stacks before 1.9
         removed.append("app settings (Config folder)" if code == 0 else f"settings NOT removed: {err[-150:]}")
     if p.get("delete_temp") and pre and pre.get("temp"):
         helper(pre["temp"], "sh", "-c", "rm -rf /t/* /t/.[!.]* 2>/dev/null; true")

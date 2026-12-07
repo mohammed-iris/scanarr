@@ -1,4 +1,4 @@
-"""qBittorrent search plugins: results like Prowlarr's, the QBit tab, the fallback when Prowlarr is down."""
+"""qBittorrent search plugins: the Torrent tab, plugin install/update, results in Scanarr's shape."""
 import asyncio
 
 import pytest
@@ -18,7 +18,7 @@ class FakeSearchQB:
     def search_plugins(self):
         return self.plugins
 
-    def search_start(self, q, cat):
+    def search_start(self, q, cat, plugins="enabled"):
         self.started.append((q, cat))
         return 7
 
@@ -44,7 +44,7 @@ R = [{"fileName": "Night.of.the.Living.Dead.1968.1080p.BluRay", "fileUrl": MAG, 
      {"fileName": "", "fileUrl": MAG}]
 
 
-def test_normalize_like_prowlarr():
+def test_normalize():
     a = qbitsearch.normalize(R[0])
     assert (a["kind"], a["category"], a["indexer"], a["source"], a["infohash"]) == ("movies", "Movies", "thepiratebay", "qbit", "a" * 40)
     assert a["comments"] == "https://tpb/1" and a["published"].startswith("2023-11-14")
@@ -71,57 +71,102 @@ def test_search_with_no_plugins_says_so():
     assert out["results"] == [] and "no search plugins" in out["errors"][0]["error"]
 
 
-def test_prowlarr_down():
-    idx = [{"name": "A"}, {"name": "B"}]
-    assert qbitsearch.prowlarr_down([], {}, [])
-    assert qbitsearch.prowlarr_down(idx, {"results": [], "errors": [{"indexer": "A"}, {"indexer": "B"}]}, [])
-    assert not qbitsearch.prowlarr_down(idx, {"results": [], "errors": [{"indexer": "A"}]}, [])    # B answered: nothing matched
-    assert not qbitsearch.prowlarr_down(idx, {"results": [{"title": "x"}], "errors": []}, [])
-
-
 def _fake_search(results):
     def f(cfg, q, cat, timeout):
         return {"results": [qbitsearch.normalize(r) for r in results if qbitsearch.normalize(r)], "errors": [], "plugins": ["p"]}
     return f
 
 
-def test_api_falls_back_when_prowlarr_unreachable(monkeypatch):
-    async def none(cfg):
-        return [], [{"indexer": "Prowlarr", "error": "can't reach Prowlarr"}]
-    monkeypatch.setattr(indexers, "all_indexers", none)
-    monkeypatch.setattr(qbitsearch, "search", _fake_search(R))
-    monkeypatch.setattr(main, "_mark_library", lambda results, cfg: None)
-    out = asyncio.run(main.search("night", "all"))
-    assert out["fallback"] == "qbit" and out["results"] and all(r["source"] == "qbit" for r in out["results"])
-    cfg = config.load()
-    cfg["qbit_search"] = "off"
-    config.save(cfg)
-    with pytest.raises(HTTPException):
-        asyncio.run(main.search("night", "all"))
+def test_the_plugins_are_the_torrent_tab(monkeypatch):
+    """The plugins answer, plus any Torznab feeds you added (merged)."""
+    feeds = []
 
-
-def test_api_always_merges_and_qbit_tab(monkeypatch):
     async def idx(cfg):
-        return [{"name": "YTS", "url": "x"}], []
+        return [{"name": "Knaben", "plugin": "knaben", "source": "qbit", "url": "qbit:knaben"}] + feeds, []
 
-    async def prowl(i, q, cat, timeout=40):
-        return {"results": [{"title": "Night.of.the.Living.Dead.1968.1080p.BluRay", "indexer": "YTS", "size": 7 * 2 ** 30,
-                             "seeders": 200, "leechers": 0, "download": MAG, "infohash": "a" * 40, "category": "Movies",
-                             "kind": "movies"}], "errors": [], "slow": []}
+    async def torznab(i, q, cat, timeout=40):
+        assert [x["name"] for x in i] == ["Feed"]          # plugins are never sent to the Torznab search
+        return {"results": [{"title": "Other.Release.2020", "indexer": "Feed", "size": 5, "seeders": 3, "download": "x",
+                             "infohash": "b" * 40, "category": "Other", "kind": "other"}], "errors": [], "slow": []}
     monkeypatch.setattr(indexers, "all_indexers", idx)
-    monkeypatch.setattr(indexers, "search_all", prowl)
+    monkeypatch.setattr(indexers, "search_all", torznab)
     monkeypatch.setattr(qbitsearch, "search", _fake_search(R))
     monkeypatch.setattr(main, "_mark_library", lambda results, cfg: None)
     out = asyncio.run(main.search("night", "all"))
-    assert "fallback" not in out and len(out["results"]) == 1                     # fallback mode: Prowlarr answered
-    cfg = config.load()
-    cfg["qbit_search"] = "always"
-    config.save(cfg)
-    out = asyncio.run(main.search("night", "all"))
-    night = [r for r in out["results"] if r["title"].startswith("Night")]
-    assert len(night) == 1 and "YTS" in night[0]["sources"] and len(out["results"]) == 2
-    out = asyncio.run(main.search("night", "all", src="qbit"))
+    assert out["source"] == "qbit" and len(out["results"]) == 2 and "fallback" not in out
+    feeds.append({"name": "Feed", "url": "http://feed/api", "source": "manual"})
+    out = asyncio.run(main.search("night", "all", src="prowlarr"))       # 1.8 apps still send src=prowlarr
+    assert {r["title"] for r in out["results"]} == {"Night.of.the.Living.Dead.1968.1080p.BluRay", "Show.S01E02.720p", "Other.Release.2020"}
+    out = asyncio.run(main.search("night", "all", src="qbit"))            # only the plugins
     assert out["source"] == "qbit" and all(r["source"] == "qbit" for r in out["results"])
+
+
+def test_a_qbit_error_is_a_502(monkeypatch):
+    async def idx(cfg):
+        return [], []
+
+    def broken(cfg, q, cat, timeout):
+        raise RuntimeError("qBittorrent's search isn't available: 409")
+    monkeypatch.setattr(indexers, "all_indexers", idx)
+    monkeypatch.setattr(qbitsearch, "search", broken)
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(main.search("night", "all"))
+    assert e.value.status_code == 502
+
+
+def test_merging_twice_keeps_every_site():
+    a = {"title": "X.2010.1080p", "indexer": "YTS", "seeders": 5, "size": 1, "infohash": "c" * 40}
+    b = dict(a, indexer="The Pirate Bay", seeders=9)
+    once = indexers.merge_duplicates([a, b])
+    assert once[0]["sources"] == ["The Pirate Bay", "YTS"]
+    twice = indexers.merge_duplicates(once + [dict(a, indexer="Knaben", seeders=1)])
+    assert twice[0]["sources"] == ["The Pirate Bay", "YTS", "Knaben"]
+
+
+def test_result_names_use_the_site_name():
+    names = {"thepiratebay": "The Pirate Bay", "piratebay": "Old TPB"}
+    assert qbitsearch.normalize(R[0], names=names)["indexer"] == "The Pirate Bay"     # exact match, not "piratebay"
+    assert qbitsearch.normalize(R[1], names=names)["indexer"] == "knaben"              # unknown: as qBittorrent says
+
+
+def test_wanted_plugins_follow_the_wizard():
+    assert qbitsearch.wanted_plugins({"stack": {"indexers": ["yts", "Knaben", "1337x"]}}) == ["yts", "knaben"]
+    assert qbitsearch.wanted_plugins({"stack": {"indexers": ["1337x"]}}) == list(qbitsearch.CATALOGUE)   # none has a plugin: all
+    assert qbitsearch.plugin_url("yts", {}).endswith("/plugins/yts.py")
+    assert qbitsearch.plugin_url("yts", {"plugin_base": "http://x/p/"}) == "http://x/p/yts.py"
+
+
+class FakePluginQB:
+    def __init__(self):
+        self.installed, self.enabled = {"knaben": {"name": "knaben", "version": "1.00", "enabled": False}}, []
+
+    def plugin_install(self, url):
+        name = url.rsplit("/", 1)[1][:-3]
+        self.installed[name] = {"name": name, "version": "2.00", "enabled": True}
+
+    def search_plugins(self):
+        return list(self.installed.values())
+
+    def plugin_enable(self, name, on):
+        self.enabled.append(name)
+        self.installed[name]["enabled"] = on
+
+    def plugins_update(self):
+        pass
+
+
+def test_install_plugins_waits_and_enables(monkeypatch):
+    monkeypatch.setattr(qbitsearch.time, "sleep", lambda s: None)
+    qb = FakePluginQB()
+    got = qbitsearch.install_plugins({}, qb, ["knaben", "yts"])
+    assert got == {"knaben": "2.00", "yts": "2.00"}
+
+
+def test_daily_update_never_re_adds_a_removed_plugin(monkeypatch):
+    monkeypatch.setattr(qbitsearch.time, "sleep", lambda s: None)
+    qb = FakePluginQB()
+    changed = qbitsearch.update_plugins({}, qb)
+    assert changed == {"knaben": "2.00"} and set(qb.installed) == {"knaben"}
 
 
 def test_plugin_install_needs_a_py_link():

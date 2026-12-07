@@ -1,6 +1,6 @@
 # Install
 
-Scanarr is installed with a setup wizard that runs in Docker. The wizard installs Scanarr, qBittorrent and Prowlarr, connects them, and runs a test.
+Scanarr is installed with a setup wizard that runs in Docker. The wizard installs Scanarr and qBittorrent, connects them, and runs a test. Torrent search uses Scanarr's qBittorrent search plugins (Knaben, The Pirate Bay, YTS).
 
 **Requirements**
 
@@ -109,10 +109,10 @@ The wizard removes itself 2 minutes after a successful install, or after 60 minu
 |---|---|
 | Device | Windows, Mac or NAS / Linux (detected) |
 | Folders | **Temp** and **Config** on the SSD, **Collection** on the HDD |
-| Login | Username and password for all three apps |
+| Login | Username and password for Scanarr and qBittorrent |
 | Ports | Scanarr web port (default 9797) and torrent port |
-| Indexers & subtitles | Indexers, subtitle languages, optional TMDb and OpenSubtitles keys |
-| Extras | Time zone, ntfy, in-app updates, Jellyfin, Tailscale, FlareSolverr |
+| Torrent sites & subtitles | Torrent sites, subtitle languages, optional TMDb and OpenSubtitles keys |
+| Extras | Time zone, ntfy, in-app updates |
 
 Select **Install**. When finished, the wizard shows a QR code for your phone.
 
@@ -142,14 +142,14 @@ Uninstalling never deletes the Collection folder.
 Config/
   stack/compose.yml          full stack definition (contains your login)
   scanarr/                   settings, history, index, backups, scanarr-memory.json
-  qbittorrent/  prowlarr/
+  qbittorrent/
 Temp/                        unfinished downloads
 Collection/                  library (see README)
 ```
 
 ## Without the wizard
 
-To use an existing qBittorrent and Prowlarr:
+To use an existing qBittorrent (it needs Python for search plugins):
 
 ```
 docker run -d --name scanarr -p 9797:9797 -v /path/to/config:/config -v /path/to/collection:/path/to/collection ghcr.io/mohammed-iris/scanarr

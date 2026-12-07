@@ -5,6 +5,18 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+### Changed
+- **A simpler stack: Scanarr, qBittorrent and the init container (plus the optional updater).** qBittorrent's search plugins do all the torrent searching; Scanarr keeps the library, organizes and finds subtitles.
+- **Search has two tabs: Torrent and YouTube.** The separate Prowlarr and QBit tabs are gone.
+- **Adult results are shown by default and listed as "Adult" in search.** Once downloaded they're still filed in `Extras/`.
+
+### Removed
+- **Prowlarr, FlareSolverr, Jellyfin and Tailscale are no longer part of the stack.** When you update from Scanarr (Apps → **Update now**), the updater takes their containers out and their settings are dropped from the compose file. Their settings folders (`Config/prowlarr`, `Config/jellyfin`, `Config/tailscale`) stay on your disk until you delete them. To keep using Jellyfin or Tailscale, install them as separate apps; Scanarr still writes `.nfo` files for Jellyfin/Kodi, and the Android app still supports a Tailscale address.
+- Settings → Prowlarr and the **With Prowlarr, also use them** option. Extra Torznab feeds (for example from Jackett) still work.
+### Added
+- **Scanarr's own search plugins** for Knaben, The Pirate Bay and YTS (`plugins/` in the repo). Scanarr installs them into qBittorrent and checks for newer versions every day, so a fix for a site that changed arrives without a Scanarr update. The Pirate Bay plugin gives magnet links with the torrent hash (duplicates merge, "In library" works) and covers all movie and TV categories; the YTS plugin tries YTS's current addresses in turn.
+- The search plugins appear in **Indexer health**: **Test all** runs a real search on each one. Apps → **Update search plugins**; Settings → **Install Scanarr's plugins**. Stacks set up before 1.9 get the plugins installed automatically after the update.
+
 ## [1.8.2] - 2026-12-07
 
 ### Fixed

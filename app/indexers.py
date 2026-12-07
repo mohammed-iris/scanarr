@@ -13,11 +13,11 @@ TORZNAB_NS = "{http://torznab.com/schemas/2015/feed}"
 CATS = {"all": "", "movies": "2000", "tv": "5000", "audio": "3000", "books": "7000",
         "pc": "4000", "console": "1000", "xxx": "6000", "other": "8000"}
 TOP = {1000: "Console", 2000: "Movies", 3000: "Audio", 4000: "PC", 5000: "TV",
-       6000: "Extras", 7000: "Books", 8000: "Other"}
+       6000: "Adult", 7000: "Books", 8000: "Other"}   # search calls it Adult; once downloaded it's filed in Extras
 
 
 KIND_OF = {"Movies": "movies", "TV": "tv", "Audio": "audio", "Books": "books", "PC": "software",
-           "Console": "games", "Extras": "xxx", "XXX": "xxx", "Other": "other"}
+           "Console": "games", "Adult": "xxx", "Extras": "xxx", "XXX": "xxx", "Other": "other"}
 EPISODE = re.compile(r"\bS\d{1,2}(E\d{1,3})?\b|\bseason\s?\d", re.I)
 
 
@@ -260,55 +260,38 @@ def merge_duplicates(results):
         k = _dup_key(r)
         nk = ("n", re.sub(r"[^a-z0-9]+", "", (r.get("title") or "").lower()), round((r.get("size") or 0) / 2 ** 20))
         g = groups.get(k) or groups.get(by_name.get(nk))
+        mine = r.get("sources") or [r.get("indexer")]    # a row merged before keeps every site it came from
         if g is None:
-            g = dict(r, sources=[r.get("indexer")])
+            g = dict(r, sources=list(dict.fromkeys(mine)))
             groups[k] = g
             by_name.setdefault(nk, k)
             order.append(g)
-        elif r.get("indexer") not in g["sources"]:
-            g["sources"].append(r.get("indexer"))
+        else:
+            g["sources"] += [s for s in mine if s not in g["sources"]]
     return order
 
 
 
-_prowlarr_cache = {"ts": 0, "key": None, "data": []}
-
-
-async def prowlarr_indexers(pcfg, max_age=300):
-    """All enabled torrent indexers configured in Prowlarr, as Torznab endpoints."""
-    import time
-    url, key = (pcfg.get("url") or "").rstrip("/"), pcfg.get("api_key") or ""
-    if not (url and key):
-        return []
-    c = _prowlarr_cache
-    if c["key"] == (url, key) and time.time() - c["ts"] < max_age:
-        return c["data"]
-    async with httpx.AsyncClient(timeout=15) as client:
-        r = await client.get(f"{url}/api/v1/indexer", headers={"X-Api-Key": key})
-        if r.status_code == 401:
-            raise RuntimeError("Prowlarr rejected the API key")
-        r.raise_for_status()
-    data = [{"name": i.get("name") or f"Indexer {i['id']}", "url": f"{url}/{i['id']}/api", "id": i["id"],
-             "apikey": key, "enabled": True, "source": "prowlarr", "privacy": i.get("privacy")}
-            for i in r.json() if i.get("enable") and i.get("protocol", "torrent") == "torrent"]
-    c.update(ts=time.time(), key=(url, key), data=data)
-    return data
-
-
-def clear_prowlarr_cache():
-    _prowlarr_cache.update(ts=0, key=None, data=[])
+_plugin_cache = {"ts": 0.0, "data": []}
 
 
 async def all_indexers(cfg):
-    """Prowlarr indexers + any extra manual Torznab feeds. Returns (indexers, errors)."""
-    errors = []
-    try:
-        found = await prowlarr_indexers(cfg.get("prowlarr") or {})
-    except Exception as e:
-        found = []
-        errors.append({"indexer": "Prowlarr", "error": str(e)[:200]})
+    """qBittorrent's search plugins (source "qbit") + any extra Torznab feeds you added (source "manual").
+    Returns (indexers, errors)."""
+    from . import qbitsearch
+    errors, c = [], _plugin_cache
+    if time.time() - c["ts"] > 60:
+        try:
+            c.update(data=await asyncio.to_thread(qbitsearch.plugin_indexers, cfg), ts=time.time())
+        except Exception as e:
+            errors.append({"indexer": "qBittorrent", "error": f"search plugins unavailable: {str(e)[:150]}"})
+    found = [i for i in c["data"] if i.get("enabled")]
     extra = [dict(i, source="manual") for i in cfg.get("indexers", []) if i.get("url")]
     return found + extra, errors
+
+
+def clear_plugin_cache():
+    _plugin_cache.update(ts=0.0, data=[])
 
 
 async def _caps(client, idx):
@@ -328,34 +311,10 @@ async def test_indexer(idx):
         return await _caps(client, idx)
 
 
-# ---- indexer tests (the same test as Prowlarr's "Test" / "Test All Indexers") ----
+# ---- indexer tests: a real search for a plugin, a caps request for a Torznab feed ----
 TESTS = {}               # name -> {"ok", "ms", "error", "at"}
 RETEST_SECONDS = 600     # a test younger than this is reused when a search asks again
 TEST_TIMEOUT = 60
-
-
-def _failures(body):
-    """Prowlarr's reason for a failed test (it answers with a list of validation failures)."""
-    try:
-        data = json.loads(body)
-    except ValueError:
-        return None
-    if isinstance(data, list):
-        return "; ".join(f["errorMessage"] for f in data if isinstance(f, dict) and f.get("errorMessage")) or None
-    if isinstance(data, dict):
-        return data.get("message") or data.get("errorMessage")
-    return None
-
-
-async def _prowlarr_test(client, pcfg, iid):
-    url, key = (pcfg.get("url") or "").rstrip("/"), pcfg.get("api_key") or ""
-    hdr = {"X-Api-Key": key}
-    r = await client.get(f"{url}/api/v1/indexer/{iid}", headers=hdr)
-    r.raise_for_status()
-    t = await client.post(f"{url}/api/v1/indexer/test", headers=hdr, json=r.json())
-    if t.status_code < 300:
-        return None
-    return _failures(t.text) or f"Prowlarr answered HTTP {t.status_code}"
 
 
 def _store_test(name, ok, ms, err):
@@ -366,12 +325,14 @@ def _store_test(name, ok, ms, err):
     return TESTS[name]
 
 
-async def test_one(client, idx, pcfg):
+async def test_one(client, idx):
     name = idx.get("name") or idx["url"]
     t0 = time.monotonic()
     try:
-        if idx.get("source") == "prowlarr" and idx.get("id") is not None:
-            err = await asyncio.wait_for(_prowlarr_test(client, pcfg, idx["id"]), TEST_TIMEOUT)
+        if idx.get("source") == "qbit":      # a search plugin: a real search with only that plugin
+            from . import config, qbitsearch
+            err = await asyncio.wait_for(asyncio.to_thread(qbitsearch.test_plugin, config.load()["qbit"], idx["plugin"],
+                                                           TEST_TIMEOUT - 10), TEST_TIMEOUT)
         else:
             await asyncio.wait_for(_caps(client, idx), TEST_TIMEOUT)
             err = None
@@ -382,7 +343,7 @@ async def test_one(client, idx, pcfg):
     return _store_test(name, err is None, int((time.monotonic() - t0) * 1000), err and err[:200])
 
 
-async def test_many(idxs, pcfg, fresh=True):
+async def test_many(idxs, fresh=True):
     """Test several indexers, 4 at a time. fresh=False reuses a test from the last 10 minutes."""
     sem, out, todo = asyncio.Semaphore(4), {}, []
     for i in idxs:
@@ -396,6 +357,6 @@ async def test_many(idxs, pcfg, fresh=True):
         async with httpx.AsyncClient(timeout=TEST_TIMEOUT + 5, follow_redirects=True) as client:
             async def one(i):
                 async with sem:
-                    return i.get("name") or i["url"], await test_one(client, i, pcfg)
+                    return i.get("name") or i["url"], await test_one(client, i)
             out.update(dict(await asyncio.gather(*(one(i) for i in todo))))
     return out

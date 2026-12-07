@@ -29,8 +29,8 @@ These principles guide every decision in Scanarr: interface, behaviour, code, do
 **Why.** Every extra word competes with the one that matters. A professional tool assumes a capable user.
 **In practice.**
 - Label: verb or noun (*Organize*, *Send back*, *API key*).
-- Helper text: what to enter or where to find it (*Prowlarr → Settings → General → API Key*).
-- Errors: what happened, then what to do (*Prowlarr unavailable. Check Settings → Apps.*).
+- Helper text: what to enter or where to find it (*qBittorrent → Options → Web UI → API Key*).
+- Errors: what happened, then what to do (*qBittorrent unavailable. Check Settings → Apps.*).
 - Not in UI copy: "simply", "just", "automatically by itself", "don't worry", internal design notes, the word "we".
 
 **Reference.** Microsoft Writing Style Guide, Apple HIG *Writing*, Material *Writing*.

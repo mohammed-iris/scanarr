@@ -4,13 +4,13 @@
 [![latest release](https://img.shields.io/github/v/release/mohammed-iris/scanarr)](https://github.com/mohammed-iris/scanarr/releases/latest)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Search, download and organize torrents and YouTube videos from one app. Scanarr works with Prowlarr and qBittorrent and files finished downloads into a clean, Jellyfin-ready library.
+Search, download and organize torrents and YouTube videos from one app. Scanarr works with qBittorrent and files finished downloads into a clean, Jellyfin-ready library.
 
 ![Search](docs/screenshots/search.png)
 
 ## Features
 
-- **One search** across Prowlarr indexers, qBittorrent search plugins and YouTube.
+- **One search** across torrent sites (Knaben, The Pirate Bay and YTS through Scanarr's own qBittorrent search plugins, updated daily) and YouTube.
 - **Review before filing.** Finished downloads wait in Library → Unsorted with the proposed name, folder and subtitles. Edit anything, then Organize.
 - **Accurate matching.** Identifies films by file hash and by searching TMDb, Wikidata, TVmaze and OMDb.
 - **Clean library.** Proper titles, episode names, language folders, subtitles and `.nfo` files.
@@ -38,7 +38,7 @@ Search, download and organize torrents and YouTube videos from one app. Scanarr 
 Requires Docker. Runs on Windows, macOS, Linux and NAS devices (Intel/AMD and ARM).
 
 1. Download the setup file for your system from the [latest release](https://github.com/mohammed-iris/scanarr/releases/latest), or deploy [`docker-compose.yml`](docker-compose.yml) on a NAS.
-2. Complete the setup wizard. It installs Scanarr, qBittorrent and Prowlarr, already connected.
+2. Complete the setup wizard. It installs Scanarr and qBittorrent, already connected.
 
 See [INSTALL.md](INSTALL.md) for full instructions.
 
@@ -46,7 +46,7 @@ See [INSTALL.md](INSTALL.md) for full instructions.
 
 | Area | Purpose |
 |---|---|
-| **Search** | Prowlarr, QBit and YouTube tabs. Paste a magnet or video link to add it directly. |
+| **Search** | Torrent and YouTube tabs. Paste a magnet or video link to add it directly. |
 | **Downloads** | Torrents and YouTube downloads with live progress. |
 | **Library → Unsorted** | Finished downloads awaiting review. Select items and press **Organize**. |
 | **Library → Collection** | Browse and manage organized files. |
@@ -103,6 +103,6 @@ For Jellyfin, disable real-time monitoring and use scheduled scans.
 
 Scanarr is developed by Mohammed Iris and released under the [MIT License](LICENSE).
 
-It integrates with [qBittorrent](https://www.qbittorrent.org) (GPL-2.0), [Prowlarr](https://prowlarr.com) (GPL-3.0), [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) (MIT), [OpenSubtitles](https://www.opensubtitles.com), [TMDB](https://www.themoviedb.org) and [FastAPI](https://fastapi.tiangolo.com) (MIT).
+It integrates with [qBittorrent](https://www.qbittorrent.org) (GPL-2.0), [OpenSubtitles](https://www.opensubtitles.com), [TMDB](https://www.themoviedb.org) and [FastAPI](https://fastapi.tiangolo.com) (MIT).
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. Scanarr is not affiliated with qBittorrent, Prowlarr or OpenSubtitles.
+This product uses the TMDB API but is not endorsed or certified by TMDB. Scanarr is not affiliated with qBittorrent, the torrent sites or OpenSubtitles.

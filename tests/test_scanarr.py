@@ -104,7 +104,7 @@ def test_categories_mapped():
     from collections import Counter
     from app.indexers import parse_torznab
     c = Counter(r["category"] for r in parse_torznab((FIX / "tpb.xml").read_text(encoding="utf-8"), "tpb"))
-    assert c == {"TV": 38, "Audio": 9, "Extras": 3}
+    assert c == {"TV": 38, "Audio": 9, "Adult": 3}     # search says Adult; once downloaded it's filed in Extras
 
 
 # ---------- Prowlarr discovery, qBit API key, type routing ----------
@@ -115,23 +115,22 @@ def test_qbit_api_key_uses_bearer_and_skips_login():
     qb.close()
 
 
-def test_prowlarr_indexers_discovered(monkeypatch):
+def test_indexers_are_the_plugins_plus_your_feeds(monkeypatch):
     import asyncio
-    import httpx
-    from app import indexers
+    from app import indexers, qbitsearch
+    asked = []
 
-    def handler(req):
-        assert req.headers["X-Api-Key"] == "K"
-        return httpx.Response(200, json=[
-            {"id": 5, "name": "YTS", "enable": True, "protocol": "torrent"},
-            {"id": 9, "name": "Off", "enable": False, "protocol": "torrent"},
-            {"id": 7, "name": "Usenet", "enable": True, "protocol": "usenet"}])
-    real = httpx.AsyncClient
-    monkeypatch.setattr(indexers.httpx, "AsyncClient",
-                        lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
-    indexers.clear_prowlarr_cache()
-    found = asyncio.run(indexers.prowlarr_indexers({"url": "http://prowlarr:9696/", "api_key": "K"}))
-    assert [(i["name"], i["url"], i["apikey"]) for i in found] == [("YTS", "http://prowlarr:9696/5/api", "K")]
+    def plugins(cfg):
+        asked.append(1)
+        return [{"name": "YTS", "plugin": "yts", "source": "qbit", "enabled": True},
+                {"name": "Off", "plugin": "off", "source": "qbit", "enabled": False}]
+    monkeypatch.setattr(qbitsearch, "plugin_indexers", plugins)
+    indexers.clear_plugin_cache()
+    cfg = {"indexers": [{"name": "Feed", "url": "http://j/api"}, {"name": "Empty", "url": ""}], "qbit": {}}
+    found, errors = asyncio.run(indexers.all_indexers(cfg))
+    assert [(i["name"], i["source"]) for i in found] == [("YTS", "qbit"), ("Feed", "manual")] and errors == []
+    asyncio.run(indexers.all_indexers(cfg))
+    assert len(asked) == 1                        # qBittorrent is asked at most once a minute
 
 
 @pytest.mark.parametrize("title,cat,kind", [
@@ -162,7 +161,7 @@ def test_send_routes_non_video_to_type_folder(monkeypatch):
     c = client()
     c.post("/api/send", json={"download": "magnet:x", "kind": "audio", "size": 100})
     assert sent == {"url": "magnet:x", "cat": "audio", "savepath": "/data/torrents/Audio",
-                    "temp": "/data/torrents/incomplete/Prowlarr"}
+                    "temp": "/data/torrents/incomplete/QBit"}
     c.post("/api/send", json={"download": "magnet:y", "kind": "movies"})
     assert sent["cat"] == "movies" and sent["savepath"] == "/data/torrents/Unsorted"   # 1.5: movies/TV land in Unsorted
     c.post("/api/send", json={"download": "magnet:q", "kind": "movies", "source": "qbit"})

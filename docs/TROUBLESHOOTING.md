@@ -95,13 +95,13 @@ Run the wizard and choose *Repair*.
 ## Search
 
 **No results or indexer errors**
-Test the indexer in Prowlarr (Settings → Apps → Open Prowlarr). Cloudflare-protected sites require FlareSolverr.
+Settings → Torrent search → Indexer health → **Test all** runs a real search on each site. If a search plugin fails, Apps → **Update search plugins** fetches the newest versions (Scanarr also does this every day); a site may also be down or blocked where you are.
 
-**"Prowlarr unreachable: showing QBit plugin results"**
-Prowlarr didn't respond. Check its status in Settings → Apps. To disable the fallback, set Settings → Connections → qBittorrent search plugins to **Only in the QBit tab**.
+**Torrent tab returns nothing**
+Settings → qBittorrent search plugins: select **Install Scanarr's plugins**, and check that at least one plugin is enabled.
 
-**QBit tab returns nothing**
-Install and enable at least one search plugin in Settings → Connections. External qBittorrent installs need Python for plugins.
+**Prowlarr is gone after updating to 1.9**
+Scanarr no longer uses Prowlarr, FlareSolverr, Jellyfin or Tailscale; the update removed their containers. Their settings folders in `Config/` are kept until you delete them. External qBittorrent installs need Python for plugins.
 
 ## YouTube
 
