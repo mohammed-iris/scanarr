@@ -5,6 +5,9 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+### Fixed
+- **Saving or deleting a filter preset could blank other settings.** If Settings hadn't been opened since the page loaded, the empty Settings form was saved along with the preset: qBittorrent's address (searches then failed with "Request URL is missing an 'http://' or 'https://' protocol"), its API key and YouTube's quality, pause and retries. The page now saves the form only after Settings has filled it, and Scanarr never replaces a working qBittorrent address with a blank one. If this happened to you, open Settings and enter qBittorrent's address again (default `http://qbittorrent:8080`), or restore the backup Scanarr saved before the update.
+
 ## [1.9.1] - 2026-12-07
 
 ### Fixed

@@ -1390,7 +1390,7 @@ async function loadHealthTable(){try{const d=await api('/api/indexer-health');
     <td>${testCell(x.test)}</td>
     <td><button class="btn sec2 xs" data-n="${esc(x.name)}" onclick="testIdx(this)">${x.status==='skipped'||x.status==='failing'?'Test &amp; retry':'Test'}</button></td></tr>`).join('')
     ||'<tr><td colspan="6" class="dim">No indexers yet.</td></tr>'}catch{}}
-async function loadSettings(){loadQbOpts();reorgPoll();S=await api('/api/settings');renderKinds();loadHealthTable();loadBackups();ytSettings();qbPlugins();api('/api/health').then(h=>showFolders(h.folders,h.qbit?.msg)).catch(()=>{});$$('[data-p]').forEach(el=>{let v=getP(S,el.dataset.p);if(Array.isArray(v))v=v.join(', ');el.value=String(v??'')});renderIdx();pollHealth(true);loadStackFolders()}
+async function loadSettings(){loadQbOpts();reorgPoll();S=await api('/api/settings');renderKinds();loadHealthTable();loadBackups();ytSettings();qbPlugins();api('/api/health').then(h=>showFolders(h.folders,h.qbit?.msg)).catch(()=>{});$$('[data-p]').forEach(el=>{let v=getP(S,el.dataset.p);if(Array.isArray(v))v=v.join(', ');el.value=String(v??'')});SET_FORM=true;renderIdx();pollHealth(true);loadStackFolders()}
 function renderIdx(){$('#idxlist').innerHTML=S.indexers.map((x,i)=>`<div class="idxrow">
   <input value="${esc(x.name)}" placeholder="Name" oninput="S.indexers[${i}].name=this.value">
   <input value="${esc(x.url)}" placeholder="http://host:port/api" oninput="S.indexers[${i}].url=this.value">
@@ -1399,7 +1399,11 @@ function renderIdx(){$('#idxlist').innerHTML=S.indexers.map((x,i)=>`<div class="
   <button class="btn sec2 xs" onclick="testIdx(${i},this)">Test</button><button class="btn sec2 xs" title="Remove" onclick="S.indexers.splice(${i},1);renderIdx()">✕</button></div>`).join('')||'<div class="dim" style="margin-bottom:8px">No indexers yet.</div>'}
 $('#addidx').onclick=()=>{S.indexers.push({name:'',url:'',apikey:'',enabled:true});renderIdx()};
 async function testIdx(i,btn){await saveSettings(true);try{await api('/api/test/indexer',{method:'POST',body:JSON.stringify({url:S.indexers[i].url})});btn.textContent='OK';btn.className='btn xs'}catch(e){btn.textContent='Failed';toast(e.message,'bad')}}
-async function saveSettings(quiet){$$('[data-p]').forEach(el=>{let v=el.value;const p=el.dataset.p;
+// The Settings form is filled only when Settings opens. Until then (e.g. saving a filter preset from Search)
+// its empty fields must not be copied into S, or they'd be saved over the real values.
+let SET_FORM=false;
+async function saveSettings(quiet){if(!S)S=await api('/api/settings');
+  if(SET_FORM)$$('[data-p]').forEach(el=>{let v=el.value;const p=el.dataset.p;
   if(p==='subtitle_languages')v=v.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);else if(el.hasAttribute('data-bool'))v=v==='true';else if(el.type==='number')v=parseFloat(v||'0');setP(S,p,v)});
   S=await api('/api/settings',{method:'POST',body:JSON.stringify(S)});pollHealth(true);if(!quiet)toast('Settings saved','ok')}
 $('#save').onclick=()=>saveSettings().catch(e=>toast(e.message,'bad'));
