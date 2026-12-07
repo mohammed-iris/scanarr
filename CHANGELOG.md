@@ -5,6 +5,8 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.9.5] - 2026-12-07
+
 ### Fixed
 - **Collection folders now open from the Unsorted tab.** Clicking Movies, TV, Extras or Other in the sidebar while on Unsorted switches to the Collection tab and opens that folder; before, nothing happened.
 
