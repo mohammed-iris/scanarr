@@ -2,8 +2,9 @@
 
 - Reachable only inside the stack's private network (no ports published) and only with the token
   the setup wizard generated (Scanarr has the same token).
-- Does one thing: move the stack to a newer Scanarr release, using the qBittorrent/Prowlarr versions
-  that release was tested with. Saves the old compose file first and rolls back automatically if
+- Does one thing: move the stack to a newer Scanarr release, using the qBittorrent version that
+  release was tested with. Moving to 1.9 or later also takes out Prowlarr, FlareSolverr, Jellyfin and
+  Tailscale (stack.RETIRED; their config folders stay on your disk). Saves the old compose file first and rolls back automatically if
   Scanarr doesn't come up healthy.
 - Never touches your folders.
 """
@@ -52,12 +53,35 @@ def compose(*args, timeout=900):
     return docker("compose", "-p", PROJECT, "-f", COMPOSE, *args, timeout=timeout)
 
 
-PINNED = ("qbittorrent", "prowlarr", "flaresolverr")   # moved to the versions each release was tested with
+PINNED = ("qbittorrent",)   # moved to the version each release was tested with
+# init settings only the retired services used (SCANARR_TS_KEY was a Tailscale login key)
+RETIRED_ENV = ("SCANARR_JELLYFIN", "SCANARR_JELLYFIN_PORT", "SCANARR_TAILSCALE", "SCANARR_TS_KEY", "SCANARR_TS_HTTPS",
+               "SCANARR_FLARESOLVERR", "SCANARR_PROWLARR", "SCANARR_PROWLARR_KEY")
 
 
 def services(versions):
-    """Services to (re)start: the core ones, plus FlareSolverr when this stack has it."""
-    return ["qbittorrent", "prowlarr", "scanarr"] + (["flaresolverr"] if versions.get("flaresolverr") else [])
+    """Services to (re)start: qBittorrent and Scanarr, plus Prowlarr and FlareSolverr when an older stack
+    has them (a rollback to a version before 1.9 brings them back)."""
+    return ["qbittorrent"] + (["prowlarr"] if versions.get("prowlarr") else []) + ["scanarr"] + \
+        (["flaresolverr"] if versions.get("flaresolverr") else [])
+
+
+def has_service(text, name):
+    return re.search(rf"^  {re.escape(name)}:", text, re.M) is not None
+
+
+def drop_retired(text):
+    """Compose text without the services Scanarr no longer runs (stack.RETIRED) and their init settings."""
+    out, skip = [], False
+    env = re.compile(rf"^\s+({'|'.join(RETIRED_ENV)}):")
+    for line in text.split("\n"):
+        m = re.match(r"^  ([\w-]+):", line)
+        if m or re.match(r"^\S", line):
+            skip = bool(m) and m.group(1) in stack.RETIRED
+        if skip or env.match(line):
+            continue
+        out.append(line)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out))
 
 
 def current_versions(text=None):
@@ -71,12 +95,15 @@ def current_versions(text=None):
 
 
 def rewrite(text, new_tag, pins):
-    """New compose text: Scanarr image -> new tag, qBit/Prowlarr -> the versions that release was tested with."""
+    """New compose text: Scanarr image -> new tag, qBittorrent -> the version that release was tested with.
+    From 1.9 on, the retired services are taken out."""
     text = re.sub(rf"(^\s+image: ){re.escape(stack.IMAGE)}:\S+", rf"\g<1>{stack.IMAGE}:{new_tag}", text, flags=re.M)
     for key in PINNED:
         img = pins.get(key)
         if img and re.fullmatch(r"[\w./:-]+", img):
             text = re.sub(rf"(^\s+image: )\S*{key}\S*", rf"\g<1>{img}", text, flags=re.M)
+    if tuple(int(x) for x in new_tag.split(".")[:2]) >= (1, 9):
+        text = drop_retired(text)
     if "logging:" not in text:          # stacks made before 1.3.2: add the Docker log limit on this update
         text = "\n".join(stack._with_log_limits(text.split("\n")))
     return text
@@ -127,7 +154,7 @@ def run_update(tag):
             pins = json.loads(out.splitlines()[-1])
         except (ValueError, IndexError):
             raise RuntimeError(f"the new version didn't start ({err[-200:]})") from None
-        _step("Check tested versions", "ok", f"qBittorrent {pins.get('qbittorrent')}, Prowlarr {pins.get('prowlarr')}")
+        _step("Check tested versions", "ok", f"qBittorrent {pins.get('qbittorrent')}")
 
         for key in PINNED:
             if pins.get(key) and old.get(key) and pins[key] != old.get(key):   # only apps this stack has
@@ -141,10 +168,15 @@ def run_update(tag):
         with open(COMPOSE, "w", encoding="utf-8") as f:
             f.write(new_text)
         os.chmod(COMPOSE, 0o600)
-        code, out, err = compose("up", "-d", *services(old))   # the updater itself stays as is
+        gone = [s for s in stack.RETIRED if has_service(old_text, s) and not has_service(new_text, s)]
+        # the updater itself stays as is; --remove-orphans takes out the containers of services that are gone
+        code, out, err = compose("up", "-d", *(["--remove-orphans"] if gone else []), *services(current_versions(new_text)))
         if code or not healthy():
             raise RuntimeError("the new version didn't come up healthy" + (f": {(err or out)[-300:]}" if code else ""))
         _step("Switch over", "ok", f"now on {tag}")
+        if gone:
+            _step("Remove " + ", ".join(s.capitalize() for s in gone), "ok",
+                  "no longer part of Scanarr; their settings folders are still on your disk")
         JOB.update(ok=True)
         # last: the updater itself (after a pause, so Scanarr can still read this result)
         if refresh_self(delay=20):
@@ -227,7 +259,7 @@ def run_folders(temp, completed):
         with open(COMPOSE, "w", encoding="utf-8") as f:
             f.write(set_mounts(old_text, engine.get("temp"), engine.get("completed")))
         os.chmod(COMPOSE, 0o600)
-        svc = services(current_versions(old_text)) + (["jellyfin"] if "jellyfin:" in old_text else [])
+        svc = services(current_versions(old_text)) + [s for s in ("jellyfin",) if has_service(old_text, s)]
         code, out, err = compose("up", "-d", *svc)
         if code or not healthy():
             raise RuntimeError("Scanarr didn't come up with the new folders" + (f": {(err or out)[-300:]}" if code else ""))

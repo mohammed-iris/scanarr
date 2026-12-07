@@ -1,12 +1,17 @@
-"""The Scanarr stack: Scanarr + qBittorrent + Prowlarr (+ optional Jellyfin / Tailscale / FlareSolverr).
+"""The Scanarr stack: init + qBittorrent + Scanarr (+ the optional updater). Nothing else.
 
-Used by:
-  - the setup wizard, to turn your answers into ONE compose file;
-  - the `init` container, which writes qBittorrent's and Prowlarr's settings before they first start
-    (shared login, folders, API keys), so nothing needs to be set by hand.
+  init         writes qBittorrent's and Scanarr's settings before they first start (shared login,
+               folders, API key), so nothing needs to be set by hand
+  qBittorrent  downloads, and searches torrent sites with its search plugins (Scanarr installs and
+               updates its own plugins for Knaben, The Pirate Bay and YTS; see qbitsearch.py)
+  Scanarr      library database, matching, organizing, subtitles, YouTube
+  updater      optional: lets Scanarr's Update button install new versions
 
-Design: qBittorrent and Prowlarr live on a private Docker network and trust it. Their web pages are
-not published to your LAN; Scanarr is the only way in (one login).
+Stacks made before 1.9 also had Prowlarr, FlareSolverr, Jellyfin and Tailscale. Run those as separate
+apps if you want them; the updater takes them out of an older stack (see RETIRED and agent.py).
+
+Design: qBittorrent lives on a private Docker network and trusts it. Its web page is not published to
+your LAN; Scanarr is the only way in (one login).
 """
 import base64
 import hashlib
@@ -17,20 +22,14 @@ from .version import __version__
 import re
 import secrets
 import string
-from xml.sax.saxutils import escape
 
 IMAGE = os.environ.get("SCANARR_IMAGE", "ghcr.io/mohammed-iris/scanarr")
 # Versions tested together. A Scanarr release updates these together.
 QBIT_IMAGE = "lscr.io/linuxserver/qbittorrent:5.3.1"
-PROWLARR_IMAGE = "lscr.io/linuxserver/prowlarr:3.1.0"
-JELLYFIN_IMAGE = "lscr.io/linuxserver/jellyfin:latest"
-TAILSCALE_IMAGE = "tailscale/tailscale:stable"
-FLARESOLVERR_IMAGE = "ghcr.io/flaresolverr/flaresolverr:v3.5.2"
-FLARESOLVERR_PORT = 8191   # inside the network only
+RETIRED = ("prowlarr", "flaresolverr", "jellyfin", "tailscale")   # services stacks before 1.9 could have
 
 SUBNET = "172.31.97.0/24"  # private network the apps trust; the wizard picks another if this one is taken
 QBIT_WEBUI_PORT = 8080      # inside the network only
-PROWLARR_PORT = 9696        # inside the network only
 SCANARR_PORT = 9797
 WIZARD_PORT = 9700
 
@@ -51,12 +50,6 @@ DEFAULTS = {
     "tmdb_api_key": "",
     "opensubtitles": {"api_key": "", "username": "", "password": ""},
     "ntfy_url": "",
-    "jellyfin": False,
-    "jellyfin_port": 8096,
-    "tailscale": False,
-    "tailscale_authkey": "",
-    "tailscale_https": False,        # https://scanarr.<tailnet>.ts.net via Tailscale Serve
-    "flaresolverr": False,           # for indexers behind Cloudflare
     "subnet": SUBNET,
     "updater": True,                 # allow "Update" from inside Scanarr (small helper with Docker access)
     "version": __version__,          # the stack uses the same version as the wizard that made it
@@ -132,39 +125,12 @@ ServerDomains=*
 """
 
 
-def prowlarr_xml(api_key):
-    return f"""<Config>
-  <BindAddress>*</BindAddress>
-  <Port>{PROWLARR_PORT}</Port>
-  <UrlBase>/prowlarr</UrlBase>
-  <EnableSsl>False</EnableSsl>
-  <ApiKey>{escape(api_key)}</ApiKey>
-  <AuthenticationMethod>External</AuthenticationMethod>
-  <AuthenticationRequired>Enabled</AuthenticationRequired>
-  <Branch>master</Branch>
-  <LogLevel>info</LogLevel>
-  <UpdateMechanism>Docker</UpdateMechanism>
-  <InstanceName>Prowlarr</InstanceName>
-</Config>
-"""
-
-
 # settings the wizard sets on every Repair (only if you entered them there)
 WIZARD_OWNED = ("subtitle_languages", "tmdb_api_key", "opensubtitles", "ntfy_url")
 
 
-def tailscale_serve_config():
-    """Tailscale Serve: HTTPS on the tailnet only (never Funnel/public). ${TS_CERT_DOMAIN} is filled in by the
-    Tailscale container. It shares Scanarr's network, so Scanarr is 127.0.0.1:9797 for it."""
-    dom = "${TS_CERT_DOMAIN}:443"
-    return {"TCP": {"443": {"HTTPS": True}},
-            "Web": {dom: {"Handlers": {"/": {"Proxy": "http://127.0.0.1:9797"}}}},
-            "AllowFunnel": {dom: False}}
-
-
-def scanarr_settings(a, qbit_key, prowlarr_key):
+def scanarr_settings(a, qbit_key):
     return {
-        "prowlarr": {"url": f"http://prowlarr:{PROWLARR_PORT}/prowlarr", "api_key": prowlarr_key},
         "qbit": {"url": f"http://qbittorrent:{QBIT_WEBUI_PORT}", "api_key": qbit_key, "username": "", "password": ""},
         "auth": {"username": a["username"], "password": a["password"], "secret": ""},
         "subtitle_languages": a.get("languages") or ["en"],
@@ -173,9 +139,6 @@ def scanarr_settings(a, qbit_key, prowlarr_key):
         "ntfy_url": a.get("ntfy_url", ""),
         "stack": {"managed": True, "upload_kbps": a.get("upload_kbps", 50),
                   "indexers": a.get("indexers") or [], "bootstrap_done": False,
-                  "jellyfin": bool(a.get("jellyfin")), "jellyfin_port": a.get("jellyfin_port"),
-                  "flaresolverr": bool(a.get("flaresolverr")),
-                  "tailscale": bool(a.get("tailscale")), "tailscale_https": bool(a.get("tailscale") and a.get("tailscale_https")),
                   "scanarr_port": a.get("scanarr_port"), "torrent_port": a.get("torrent_port"),
                   "wizard_values": {"subtitle_languages": a.get("languages") or ["en"], "tmdb_api_key": a.get("tmdb_api_key", ""),
                                     "opensubtitles": a.get("opensubtitles") or {}, "ntfy_url": a.get("ntfy_url", "")}},
@@ -183,17 +146,15 @@ def scanarr_settings(a, qbit_key, prowlarr_key):
 
 
 def init_from_env(root="/config-root", env=None, data="/data"):
-    """Runs once in the `init` container before qBittorrent and Prowlarr start.
-    Writes their settings only if they don't exist yet (never overwrites your changes)."""
+    """Runs once in the `init` container before qBittorrent starts.
+    Writes its settings only if they don't exist yet (never overwrites your changes)."""
     env = env if env is not None else os.environ
     a = answers_from_env(env)
     report = []
     qconf = os.path.join(root, "qbittorrent", "qBittorrent", "qBittorrent.conf")
-    pconf = os.path.join(root, "prowlarr", "config.xml")
     sconf = os.path.join(root, "scanarr", "settings.json")
     qkey = env.get("SCANARR_QBIT_KEY") or ("qbt_" + random_key(28))
-    pkey = env.get("SCANARR_PROWLARR_KEY") or random_key(32, "0123456789abcdef")
-    for d in (os.path.dirname(qconf), os.path.dirname(pconf), os.path.dirname(sconf), os.path.join(data, "temp"), os.path.join(data, "completed")):
+    for d in (os.path.dirname(qconf), os.path.dirname(sconf), os.path.join(data, "temp"), os.path.join(data, "completed")):
         os.makedirs(d, exist_ok=True)
     if not os.path.exists(qconf):
         _write(qconf, qbit_conf(a, qkey))
@@ -201,19 +162,7 @@ def init_from_env(root="/config-root", env=None, data="/data"):
     else:
         qkey = _read_qbit_key(qconf) or qkey
         report.append("qBittorrent settings already exist - kept")
-    if not os.path.exists(pconf):
-        _write(pconf, prowlarr_xml(pkey))
-        report.append("Prowlarr settings written")
-    else:
-        m = re.search(r"<ApiKey>([^<]+)</ApiKey>", open(pconf, encoding="utf-8").read())
-        pkey = m.group(1) if m else pkey
-        report.append("Prowlarr settings already exist - kept")
-    if a.get("tailscale") and a.get("tailscale_https"):
-        tdir = os.path.join(root, "tailscale")
-        os.makedirs(tdir, exist_ok=True)
-        _write(os.path.join(tdir, "serve.json"), json.dumps(tailscale_serve_config(), indent=2))
-        report.append("Tailscale HTTPS set up (https://scanarr.<your-tailnet>.ts.net)")
-    fresh = scanarr_settings(a, qkey, pkey)
+    fresh = scanarr_settings(a, qkey)
     if not os.path.exists(sconf):
         _write(sconf, json.dumps(fresh, indent=2))
         report.append("Scanarr settings written")
@@ -229,15 +178,15 @@ def init_from_env(root="/config-root", env=None, data="/data"):
         for k in WIZARD_OWNED:   # only what you changed in the wizard; changes made in Scanarr stay
             if k in fresh and fresh[k] != before.get(k, cur.get(k)):
                 cur[k] = fresh[k]
-        for k in ("prowlarr", "qbit"):   # keep the connection right (keys may have been regenerated)
-            cur[k] = fresh[k]
+        cur["qbit"] = fresh["qbit"]   # keep the connection right (keys may have been regenerated)
+        cur.pop("prowlarr", None)     # from stacks before 1.9
         cur["stack"] = {**fresh["stack"], "rev": random_key(8)}
-        cur["stack"]["wizard_values"] = {k: fresh[k] for k in WIZARD_OWNED if k in fresh}   # new rev: Scanarr re-applies qBit/Prowlarr setup
+        cur["stack"]["wizard_values"] = {k: fresh[k] for k in WIZARD_OWNED if k in fresh}   # new rev: Scanarr re-applies its qBittorrent setup
         _write(sconf, json.dumps(cur, indent=2))
         report.append("Scanarr settings updated from the wizard (your other settings kept)")
     # make sure every app can write its folders
     uid, gid = int(a["puid"]), int(a["pgid"])
-    for d in (os.path.join(root, "qbittorrent"), os.path.join(root, "prowlarr"), os.path.join(root, "scanarr")):
+    for d in (os.path.join(root, "qbittorrent"), os.path.join(root, "scanarr")):
         _chown_tree(d, uid, gid)
     for d in (os.path.join(data, "temp"), os.path.join(data, "completed")):
         if not _writable_as(d, uid, gid):
@@ -304,7 +253,7 @@ ENV_KEYS = {  # answer key -> environment variable passed to the init container
     "username": "SCANARR_USERNAME", "password": "SCANARR_PASSWORD", "puid": "PUID", "pgid": "PGID",
     "tz": "TZ", "torrent_port": "SCANARR_TORRENT_PORT", "upload_kbps": "SCANARR_UPLOAD_KBPS",
     "subnet": "SCANARR_SUBNET", "tmdb_api_key": "SCANARR_TMDB_KEY", "ntfy_url": "SCANARR_NTFY_URL",
-    "scanarr_port": "SCANARR_PUBLIC_PORT", "jellyfin_port": "SCANARR_JELLYFIN_PORT",
+    "scanarr_port": "SCANARR_PUBLIC_PORT",
 }
 
 
@@ -319,13 +268,8 @@ def answers_from_env(env):
             a[k] = [x.strip() for x in v.split(",") if x.strip()]
     a["opensubtitles"] = {"api_key": env.get("SCANARR_OSUB_KEY", ""), "username": env.get("SCANARR_OSUB_USER", ""),
                           "password": env.get("SCANARR_OSUB_PASS", "")}
-    a["jellyfin"] = env.get("SCANARR_JELLYFIN") == "1"
     a["updater"] = env.get("SCANARR_UPDATER", "1") == "1"
-    a["tailscale"] = env.get("SCANARR_TAILSCALE") == "1"
-    a["tailscale_authkey"] = env.get("SCANARR_TS_KEY", "")
-    a["tailscale_https"] = env.get("SCANARR_TS_HTTPS") == "1"
-    a["flaresolverr"] = env.get("SCANARR_FLARESOLVERR") == "1"
-    for k in ("puid", "pgid", "torrent_port", "scanarr_port", "jellyfin_port", "upload_kbps"):
+    for k in ("puid", "pgid", "torrent_port", "scanarr_port", "upload_kbps"):
         try:
             a[k] = int(a[k])
         except (TypeError, ValueError, KeyError):
@@ -355,12 +299,8 @@ def compose(a):
         "SCANARR_LANGUAGES": ",".join(a["languages"]), "SCANARR_TMDB_KEY": a.get("tmdb_api_key", ""),
         "SCANARR_OSUB_KEY": a["opensubtitles"].get("api_key", ""), "SCANARR_OSUB_USER": a["opensubtitles"].get("username", ""),
         "SCANARR_OSUB_PASS": a["opensubtitles"].get("password", ""), "SCANARR_NTFY_URL": a.get("ntfy_url", ""),
-        "SCANARR_PUBLIC_PORT": a["scanarr_port"], "SCANARR_JELLYFIN": "1" if a.get("jellyfin") else "0",
-        "SCANARR_JELLYFIN_PORT": a.get("jellyfin_port", 8096),
+        "SCANARR_PUBLIC_PORT": a["scanarr_port"],
         "SCANARR_UPDATER": "1" if a.get("updater") else "0",
-        "SCANARR_TAILSCALE": "1" if a.get("tailscale") else "0", "SCANARR_TS_KEY": a.get("tailscale_authkey", ""),
-        "SCANARR_TS_HTTPS": "1" if a.get("tailscale") and a.get("tailscale_https") else "0",
-        "SCANARR_FLARESOLVERR": "1" if a.get("flaresolverr") else "0",
     }
     data_vols = [f"      - {_q(temp + ':/data/temp')}", f"      - {_q(done + ':/data/completed')}"]
     lines = [
@@ -376,7 +316,7 @@ def compose(a):
         f"        - subnet: {a['subnet']}",
         "",
         "services:",
-        "  init:   # runs once: writes qBittorrent/Prowlarr/Scanarr settings if they don't exist yet",
+        "  init:   # runs once: writes qBittorrent's and Scanarr's settings if they don't exist yet",
         f"    image: {img}",
         "    command: [\"init\"]",
         "    user: \"0:0\"",
@@ -405,20 +345,6 @@ def compose(a):
         f"      - {_q(j('qbittorrent') + ':/config')}",
     ] + data_vols + [
         "    networks: {scanarr: {aliases: [qbittorrent]}}",
-        "    restart: unless-stopped",
-        "",
-        "  prowlarr:",
-        f"    image: {PROWLARR_IMAGE}",
-        "    container_name: scanarr-prowlarr",
-        "    hostname: prowlarr",
-        "    depends_on: {init: {condition: service_completed_successfully}}",
-        "    environment:",
-        f"      PUID: {_q(a['puid'])}",
-        f"      PGID: {_q(a['pgid'])}",
-        f"      TZ: {_q(a['tz'])}",
-        "    volumes:",
-        f"      - {_q(j('prowlarr') + ':/config')}",
-        "    networks: {scanarr: {aliases: [prowlarr]}}",
         "    restart: unless-stopped",
         "",
         "  scanarr:",
@@ -458,55 +384,6 @@ def compose(a):
             "    networks: [scanarr]",
             "    restart: unless-stopped",
         ]
-    if a.get("jellyfin"):
-        lines += [
-            "",
-            "  jellyfin:   # optional media player - library scans scheduled so the HDD can sleep",
-            f"    image: {JELLYFIN_IMAGE}",
-            "    container_name: scanarr-jellyfin",
-            "    environment:",
-            f"      PUID: {_q(a['puid'])}",
-            f"      PGID: {_q(a['pgid'])}",
-            f"      TZ: {_q(a['tz'])}",
-            "    ports:",
-            f"      - \"{a['jellyfin_port']}:8096\"",
-            "    volumes:",
-            f"      - {_q(j('jellyfin') + ':/config')}",
-            f"      - {_q(done + ':/media:ro')}",
-            "    networks: [scanarr]",
-            "    restart: unless-stopped",
-        ]
-    if a.get("tailscale"):
-        lines += [
-            "",
-            "  tailscale:   # optional: open Scanarr from anywhere at http://scanarr:9797 on your Tailscale network",
-            f"    image: {TAILSCALE_IMAGE}",
-            "    container_name: scanarr-tailscale",
-            "    network_mode: \"service:scanarr\"   # shares Scanarr's network, so no router ports are opened",
-            "    environment:",
-            f"      TS_AUTHKEY: {_q(a.get('tailscale_authkey', ''))}",
-            "      TS_HOSTNAME: \"scanarr\"",
-            "      TS_STATE_DIR: \"/var/lib/tailscale\"",
-            "      TS_USERSPACE: \"true\"",
-        ] + (["      TS_SERVE_CONFIG: \"/var/lib/tailscale/serve.json\"   # https://scanarr.<your-tailnet>.ts.net (written by init)"]
-             if a.get("tailscale_https") else []) + [
-            "    volumes:",
-            f"      - {_q(j('tailscale') + ':/var/lib/tailscale')}",
-            "    restart: unless-stopped",
-        ]
-    if a.get("flaresolverr"):
-        lines += [
-            "",
-            "  flaresolverr:   # optional: lets Prowlarr reach indexers behind Cloudflare (no ports, used only when needed)",
-            f"    image: {FLARESOLVERR_IMAGE}",
-            "    container_name: scanarr-flaresolverr",
-            "    hostname: flaresolverr",
-            "    environment:",
-            f"      TZ: {_q(a['tz'])}",
-            "      LOG_LEVEL: \"info\"",
-            "    networks: {scanarr: {aliases: [flaresolverr]}}",
-            "    restart: unless-stopped",
-        ]
     return "\n".join(_with_log_limits(lines)) + "\n"
 
 
@@ -514,7 +391,7 @@ LOG_MAX_SIZE, LOG_MAX_FILES = "10m", "3"   # per container: at most ~30 MB of Do
 
 
 def _with_log_limits(lines):
-    """Give every service the same Docker log limit, so months of qBittorrent/Prowlarr logs can't fill a disk."""
+    """Give every service the same Docker log limit, so months of qBittorrent logs can't fill a disk."""
     out, in_services = [], False
     for line in lines:
         if line == "services:":

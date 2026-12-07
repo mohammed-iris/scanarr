@@ -12,9 +12,7 @@ KINDS = ["movies", "tv", "audio", "books", "software", "games", "xxx", "other"]
 VIDEO_KINDS = ("movies", "tv")
 
 DEFAULTS = {
-    # All indexers you add in Prowlarr show up here automatically
-    "prowlarr": {"url": "http://prowlarr:9696", "api_key": ""},
-    # Optional extra Torznab feeds not in Prowlarr
+    # Torrent search is qBittorrent's search plugins (see qbitsearch.py). Optional extra Torznab feeds:
     "indexers": [],  # [{"name": "", "url": "", "apikey": "", "enabled": True}]
     # api_key (qBittorrent 5.2+, Options > Web UI > API Key) or username/password
     "qbit": {"url": "http://qbittorrent:8080", "api_key": "", "username": "", "password": ""},
@@ -47,9 +45,9 @@ DEFAULTS = {
         "auto_update": True,      # update yt-dlp once a day (YouTube changes often)
     },
     # Unfinished downloads, inside Temp, one folder per source
-    "temp_subfolders": {"prowlarr": "Prowlarr", "qbit": "QBit", "youtube": "YouTube"},
+    "temp_subfolders": {"qbit": "QBit", "youtube": "YouTube"},
     "language_folders": True,  # Movies/<Language>/Title (Year)/ and TV/<Language>/Show/ (original language, from TMDb)
-    "write_nfo": True,         # Scanarr's own .nfo next to each movie (and tvshow.nfo per show) for Jellyfin
+    "write_nfo": True,         # Scanarr's own .nfo next to each movie (and tvshow.nfo per show) for Jellyfin/Kodi
     # If qBit reports paths differently from how Scanarr sees them (rarely needed)
     "path_map": {"from": "", "to": ""},
     "movie_folders": True,  # Movies/Title (Year)/Title (Year).mkv vs flat
@@ -62,7 +60,6 @@ DEFAULTS = {
     # Search result preferences: used for junk flags and the "Best pick" badge
     "prefs": {"quality": "1080p", "max_gb_movie": 4, "max_gb_episode": 1.5,
               "hide_cam": True, "hide_suspicious": False},
-    "qbit_search": "fallback",  # qBittorrent's search plugins: off | fallback (when Prowlarr is down) | always
     "indexer_test_hours": 6,   # test every indexer in the background this often (0 = off)
     "indexer_timeout": 40,     # seconds; an indexer answering after half of this is shown as slow
     "ntfy_url": "",            # optional push notifications, e.g. https://ntfy.sh/your-secret-topic
@@ -118,6 +115,11 @@ def _migrate(d):
         sf["xxx"] = "Extras"
     if d.get("indexer_timeout") == 15:  # old default cut off slow sites like The Pirate Bay
         d["indexer_timeout"] = 40
+    # 1.9: no Prowlarr any more (torrent search is qBittorrent's search plugins)
+    d.pop("prowlarr", None)
+    d.pop("qbit_search", None)
+    (d.get("temp_subfolders") or {}).pop("prowlarr", None)
+    d["indexers"] = [i for i in d.get("indexers") or [] if i.get("source") != "prowlarr"]
     return d
 
 
@@ -173,7 +175,7 @@ def kind_dir(cfg, kind):
 
 
 def temp_dir(cfg, source="qbit"):
-    """Where unfinished downloads from one source go: Temp/Prowlarr, Temp/QBit, Temp/YouTube."""
+    """Where unfinished downloads from one source go: Temp/QBit (torrents), Temp/YouTube."""
     t = (cfg.get("folders") or {}).get("temp")
     if not t:
         return None

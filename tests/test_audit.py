@@ -125,13 +125,10 @@ def test_watch_memory_is_capped(cfgdir, monkeypatch):
     wid = activity.watch_add("dune", "movies", {}, [f"old{i}" for i in range(watch.SEEN_MAX)])
     results = [{"title": f"Dune {i} 1080p", "infohash": f"new{i}", "seeders": 9, "size": 1, "category": "Movies", "kind": "movies"} for i in range(30)]
 
-    async def fake_all(cfg):
-        return [], []
-
-    async def fake_search(idx, q, cat, timeout):
+    async def fake_search(cfg, q, cat="all", src="torrent"):
         return {"results": results}
-    monkeypatch.setattr(indexers, "all_indexers", fake_all)
-    monkeypatch.setattr(indexers, "search_all", fake_search)
+    from app import qbitsearch
+    monkeypatch.setattr(qbitsearch, "search_torrents", fake_search)
     monkeypatch.setattr(watch, "notify", lambda *a, **k: True)
     import asyncio
     asyncio.run(watch.check(activity.watch_get(wid), {}))

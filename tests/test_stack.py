@@ -30,13 +30,59 @@ def init_env(a):
 
 def test_compose_is_valid_yaml_and_private(tmp_path):
     yaml = pytest.importorskip("yaml")
-    text = stack.compose(answers(jellyfin=True, tailscale=True, tailscale_authkey="tskey-x"))
+    text = stack.compose(answers(updater=True))
     d = yaml.safe_load(text)
-    assert {"init", "qbittorrent", "prowlarr", "scanarr", "jellyfin", "tailscale"} <= set(d["services"])
-    assert "ports" not in d["services"]["prowlarr"]
+    assert set(d["services"]) == {"init", "qbittorrent", "scanarr", "updater"}      # nothing else since 1.9
     assert all(":8080" not in p for p in d["services"]["qbittorrent"]["ports"])   # qBit web page not exposed
     assert d["services"]["scanarr"]["image"].endswith(":" + stack.DEFAULTS["version"])
     assert "docker.sock" not in text.split("  scanarr:")[1].split("\n\n")[0]
+    assert not any(k.startswith(("SCANARR_JELLYFIN", "SCANARR_TS", "SCANARR_TAILSCALE", "SCANARR_FLARESOLVERR", "SCANARR_PROWLARR"))
+                   for k in d["services"]["init"]["environment"])
+
+
+def test_old_wizard_options_are_ignored(tmp_path):
+    """Answers or init settings from before 1.9 (Prowlarr, Jellyfin, Tailscale, FlareSolverr) add nothing."""
+    yaml = pytest.importorskip("yaml")
+    d = yaml.safe_load(stack.compose(answers(prowlarr=True, jellyfin=True, tailscale=True, tailscale_authkey="tskey-x",
+                                             flaresolverr=True)))
+    assert not set(d["services"]) & set(stack.RETIRED)
+    a = stack.answers_from_env({"SCANARR_JELLYFIN": "1", "SCANARR_TAILSCALE": "1", "SCANARR_TS_KEY": "tskey-x"})
+    assert not any(k in a for k in ("jellyfin", "tailscale", "tailscale_authkey", "prowlarr", "flaresolverr"))
+
+
+def test_repair_forgets_the_stacks_prowlarr(tmp_path, monkeypatch):
+    root, data = tmp_path / "cfg", tmp_path / "data"
+    monkeypatch.setattr(stack, "_writable_as", lambda d, u, g: True)
+    monkeypatch.setattr(stack, "_chown_tree", lambda *a: None)
+    stack.init_from_env(str(root), init_env(answers()), str(data))
+    assert not (root / "prowlarr").exists()
+    sconf = root / "scanarr" / "settings.json"
+    s = json.loads(sconf.read_text())
+    assert "prowlarr" not in s
+    s["prowlarr"] = {"url": "http://prowlarr:9696/prowlarr", "api_key": "old"}   # as a 1.8 stack has it
+    sconf.write_text(json.dumps(s))
+    stack.init_from_env(str(root), init_env(answers()), str(data))
+    assert "prowlarr" not in json.loads(sconf.read_text())
+
+
+def test_old_settings_lose_prowlarr_on_load():
+    cfg = config.load()
+    cfg.update(prowlarr={"url": "http://prowlarr:9696", "api_key": "k"}, qbit_search="always",
+               temp_subfolders={"prowlarr": "Prowlarr", "qbit": "QBit", "youtube": "YouTube"},
+               indexers=[{"name": "TPB", "url": "x", "source": "prowlarr"}, {"name": "Mine", "url": "http://j/api"}])
+    os.makedirs(config.CONFIG_DIR, exist_ok=True)
+    with open(config.SETTINGS_FILE, "w", encoding="utf-8") as f:
+        json.dump(cfg, f)
+    got = config.load()
+    assert "prowlarr" not in got and "qbit_search" not in got and "prowlarr" not in got["temp_subfolders"]
+    assert [i["name"] for i in got["indexers"]] == ["Mine"]
+
+
+def test_updater_restarts_only_the_apps_the_stack_has():
+    from app import agent
+    assert agent.services({"prowlarr": None}) == ["qbittorrent", "scanarr"]
+    # a rollback to a stack before 1.9 brings its Prowlarr and FlareSolverr back up
+    assert agent.services({"prowlarr": "p", "flaresolverr": "f"}) == ["qbittorrent", "prowlarr", "scanarr", "flaresolverr"]
 
 
 def test_init_first_run_then_repair_keeps_your_changes(tmp_path, monkeypatch):
@@ -60,8 +106,8 @@ def test_init_first_run_then_repair_keeps_your_changes(tmp_path, monkeypatch):
     # Repair after changing the key in the wizard: the wizard's new value wins
     stack.init_from_env(str(root), init_env(answers(tmdb_api_key="new-in-wizard")), str(data))
     assert json.loads(sconf.read_text())["tmdb_api_key"] == "new-in-wizard"
-    # qBit/Prowlarr keys survive a Repair
-    assert s2["qbit"]["api_key"] == s["qbit"]["api_key"] and s2["prowlarr"]["api_key"] == s["prowlarr"]["api_key"]
+    # the qBittorrent key survives a Repair
+    assert s2["qbit"]["api_key"] == s["qbit"]["api_key"]
 
 
 class FakeQ:
@@ -102,40 +148,6 @@ def test_disk_guard_pauses_and_resumes(tmp_path):
     assert q.calls == [("start", ("a",))] and q.tags == {}
 
 
-def test_bootstrap_waits_for_prowlarr_without_blocking(monkeypatch):
-    cfg = config.load()
-    cfg["stack"] = {"managed": True, "indexers": ["yts"], "rev": "r1"}
-    config.save(cfg)
-    cfg = config.load()
-
-    class Q(FakeQ):
-        def version(self):
-            return "v5.3.1"
-
-        def ensure_category(self, c):
-            pass
-
-        def close(self):
-            pass
-
-    q = Q()
-    monkeypatch.setattr(bootstrap.QBit, "from_cfg", staticmethod(lambda c: q))
-    calls = []
-
-    def boom(cfg, wanted):
-        calls.append(1)
-        raise RuntimeError("Prowlarr has no indexer list yet - it needs internet access to download it")
-
-    monkeypatch.setattr(bootstrap, "prowlarr_indexers", boom)
-    bootstrap._next["prowlarr"] = 0
-    assert bootstrap.run(cfg) is False and q.prefs["max_ratio"] == 0
-    assert bootstrap.run(cfg) is False and len(calls) == 1          # retried later, not every cycle
-    assert "internet" in bootstrap.report()["indexers"]["msg"]
-    q.prefs.clear()
-    bootstrap.run(cfg)
-    assert "save_path" not in q.prefs          # qBit setup isn't repeated every cycle (only after a Repair)
-
-
 def test_gateway_passes_app_cookies_cleanly_and_never_scanarrs(monkeypatch):
     import httpx
     from fastapi.testclient import TestClient
@@ -164,111 +176,76 @@ def test_gateway_passes_app_cookies_cleanly_and_never_scanarrs(monkeypatch):
     assert c.get("/qbit/", headers={"cookie": "QBT_SID_8080=abc"}, follow_redirects=False).status_code in (302, 303, 307, 401)
 
 
-def test_prowlarr_still_starting_is_retried_soon(monkeypatch):
-    import httpx
-    import time
+class BootQ(FakeQ):
+    def version(self):
+        return "v5.3.1"
+
+    def ensure_category(self, c):
+        pass
+
+    def close(self):
+        pass
+
+
+def test_bootstrap_installs_the_plugins(monkeypatch):
+    from app import qbitsearch
     cfg = config.load()
-    cfg["stack"] = {"managed": True, "indexers": ["yts"], "rev": "r2"}
+    cfg["stack"] = {"managed": True, "indexers": ["yts", "Knaben", "1337x"], "rev": "r3"}
     config.save(cfg)
+    q = BootQ()
+    monkeypatch.setattr(bootstrap.QBit, "from_cfg", staticmethod(lambda c: q))
+    asked = []
 
-    class Q(FakeQ):
-        def version(self):
-            return "v5.3.1"
-
-        def ensure_category(self, c):
-            pass
-
-        def close(self):
-            pass
-
-    monkeypatch.setattr(bootstrap.QBit, "from_cfg", staticmethod(lambda c: Q()))
-
-    def down(cfg, wanted):
-        raise httpx.ConnectError("connection refused")
-
-    monkeypatch.setattr(bootstrap, "prowlarr_indexers", down)
-    bootstrap._next["prowlarr"] = 0
+    def install(cfg, qb, names, wait=40):
+        asked.append(names)
+        return {n: "1.10" for n in names}
+    monkeypatch.setattr(qbitsearch, "install_plugins", install)
+    assert bootstrap.run(config.load()) is True and q.prefs["max_ratio"] == 0
+    assert asked == [["yts", "knaben"]] and config.load()["stack"]["bootstrap_done"]
+    assert "YTS 1.10" in bootstrap.report()["indexers"]["msg"]
+    q.prefs.clear()
+    # once a day: updates (not every cycle)
+    updated = []
+    monkeypatch.setattr(qbitsearch, "update_plugins", lambda cfg, qb: updated.append(1) or {})
     bootstrap.run(config.load())
-    assert bootstrap._next["prowlarr"] - time.time() <= bootstrap.STARTING_RETRY + 1
-    assert "starting" in bootstrap.report()["indexers"]["msg"]
+    assert updated == [] and asked == [["yts", "knaben"]]      # just installed: not due yet, not installed again
+    assert "save_path" not in q.prefs                          # qBit setup isn't repeated (only after a Repair)
+    activity.kv_set("plugins_updated", "0")
+    bootstrap.run(config.load())
+    bootstrap.run(config.load())
+    assert updated == [1]
+
+
+def test_stack_from_1_8_gets_the_plugins_once(monkeypatch):
+    """Set up before 1.9 (searched with Prowlarr): bootstrap is done, but the plugins were never installed."""
+    from app import qbitsearch
+    cfg = config.load()
+    cfg["stack"] = {"managed": True, "indexers": ["thepiratebay", "Knaben", "1337x"], "rev": "r1", "bootstrap_done": True}
+    config.save(cfg)
+    monkeypatch.setattr(bootstrap.QBit, "from_cfg", staticmethod(lambda c: BootQ()))
+    asked, fail = [], [True]
+
+    def install(cfg, qb, names, wait=40):
+        asked.append(names)
+        if fail[0]:
+            raise RuntimeError("qBittorrent couldn't download the plugin")
+        return {n: "5.00" for n in names}
+    monkeypatch.setattr(qbitsearch, "install_plugins", install)
+    monkeypatch.setattr(qbitsearch, "update_plugins", lambda cfg, qb: pytest.fail("not the daily update"))
+    bootstrap._next["plugins"] = 0
+    assert bootstrap.run(config.load()) is True                 # Scanarr keeps working meanwhile
+    assert bootstrap.run(config.load()) is True and len(asked) == 1     # retried in 2 minutes, not every cycle
+    assert "retrying" in bootstrap.report()["indexers"]["msg"]
+    fail[0], bootstrap._next["plugins"] = False, 0
+    bootstrap.run(config.load())
+    bootstrap.run(config.load())
+    assert asked[1:] == [["thepiratebay", "knaben"]]
 
 
 def test_api_keys_not_logged():
     import logging
     from app import main  # noqa: F401  (sets the levels)
     assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
-
-
-def test_flaresolverr_wired_into_prowlarr(monkeypatch):
-    import json as _json
-    import httpx
-    cfg = config.load()
-    cfg["stack"] = {"managed": True, "flaresolverr": True}
-    cfg["prowlarr"] = {"url": "http://prowlarr:9696/prowlarr", "api_key": "K"}
-    st = {"tags": [{"id": 1, "label": "other"}], "proxies": [], "puts": [],
-          "indexers": [{"id": 5, "name": "1337x", "tags": [1]}, {"id": 6, "name": "YTS", "tags": []}]}
-
-    def handler(req):
-        assert req.headers["X-Api-Key"] == "K"
-        path, m = req.url.path.replace("/prowlarr/api/v1", ""), req.method
-        if path == "/tag" and m == "GET":
-            return httpx.Response(200, json=st["tags"])
-        if path == "/tag" and m == "POST":
-            st["tags"].append({"id": 2, "label": _json.loads(req.content)["label"]})
-            return httpx.Response(201, json=st["tags"][-1])
-        if path == "/indexerproxy" and m == "GET":
-            return httpx.Response(200, json=st["proxies"])
-        if path == "/indexerproxy/schema":
-            return httpx.Response(200, json=[{"implementation": "Http", "fields": []}, {"implementation": "FlareSolverr",
-                                  "fields": [{"name": "host", "value": "http://localhost:8191/"}, {"name": "requestTimeout", "value": 60}]}])
-        if path == "/indexerproxy" and m == "POST":
-            st["proxies"].append(_json.loads(req.content))
-            return httpx.Response(201, json=st["proxies"][-1])
-        if path == "/indexer" and m == "GET":
-            return httpx.Response(200, json=st["indexers"])
-        if path.startswith("/indexer/") and m == "PUT":
-            body = _json.loads(req.content)
-            st["puts"].append(body)
-            next(i for i in st["indexers"] if i["id"] == body["id"])["tags"] = body["tags"]
-            return httpx.Response(202, json=body)
-        return httpx.Response(404)
-    real = httpx.Client
-    monkeypatch.setattr(bootstrap.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
-    assert bootstrap.flaresolverr_sync(cfg, force=True) == 2
-    px = st["proxies"][0]
-    assert px["name"] == "FlareSolverr" and px["tags"] == [2]
-    assert {f["name"]: f["value"] for f in px["fields"]}["host"] == "http://flaresolverr:8191/"
-    assert [i["tags"] for i in st["indexers"]] == [[1, 2], [2]]
-    # again: nothing to do (no duplicate proxy, no extra updates); throttled unless forced
-    assert bootstrap.flaresolverr_sync(cfg) is None
-    assert bootstrap.flaresolverr_sync(cfg, force=True) == 0 and len(st["proxies"]) == 1 and len(st["puts"]) == 2
-    # not chosen in the wizard: never touches Prowlarr
-    cfg["stack"]["flaresolverr"] = False
-    assert bootstrap.flaresolverr_sync(cfg, force=True) is None
-
-
-def test_compose_optional_flaresolverr_and_tailscale_https(tmp_path):
-    import yaml
-    a = {"username": "admin", "password": "x" * 12, "temp": "/t", "completed": "/c", "config": "/cfg"}
-    y = yaml.safe_load(stack.compose(a))
-    assert "flaresolverr" not in y["services"] and "tailscale" not in y["services"]
-    y = yaml.safe_load(stack.compose({**a, "flaresolverr": True, "tailscale": True, "tailscale_authkey": "tskey-x",
-                                      "tailscale_https": True}))
-    fs = y["services"]["flaresolverr"]
-    assert fs["image"] == stack.FLARESOLVERR_IMAGE and "ports" not in fs
-    assert y["services"]["tailscale"]["environment"]["TS_SERVE_CONFIG"] == "/var/lib/tailscale/serve.json"
-    env = y["services"]["init"]["environment"]
-    back = stack.answers_from_env({k: str(v) for k, v in env.items()})
-    assert back["flaresolverr"] and back["tailscale_https"]
-    # the init container writes the serve config: tailnet-only HTTPS to Scanarr
-    root, data = tmp_path / "root", tmp_path / "data"
-    stack.init_from_env(str(root), {k: str(v) for k, v in env.items()} | {"PUID": str(os.getuid()), "PGID": str(os.getgid())},
-                        str(data))
-    serve = __import__("json").load(open(root / "tailscale" / "serve.json"))
-    assert serve["Web"]["${TS_CERT_DOMAIN}:443"]["Handlers"]["/"]["Proxy"] == "http://127.0.0.1:9797"
-    assert serve["AllowFunnel"] == {"${TS_CERT_DOMAIN}:443": False}
-    s = __import__("json").load(open(root / "scanarr" / "settings.json"))["stack"]
-    assert s["flaresolverr"] and s["tailscale_https"]
 
 
 def test_wizard_suggestions_from_setup_script(monkeypatch):

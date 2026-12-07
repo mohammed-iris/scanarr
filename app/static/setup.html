@@ -85,7 +85,7 @@ let ENV=null, step=0, mode='install', DEV='nas';   // DEV: windows | mac | nas |
 const A={};             // answers
 const V={};             // validation status per field: ok|warn|error
 const INFO={};          // folder check info (dev ids, owners)
-const STEPS=[['welcome','Welcome'],['folders','Folders'],['login','Login'],['ports','Ports'],['sources','Indexers & subtitles'],['extras','Extras'],['review','Review'],['install','Install']];
+const STEPS=[['welcome','Welcome'],['folders','Folders'],['login','Login'],['ports','Ports'],['sources','Torrent sites & subtitles'],['extras','Extras'],['review','Review'],['install','Install']];
 
 function msg(el,res){el.className='msg '+(res.status||'info');el.innerHTML=(res.messages||[]).map(m=>`<div>${esc(m)}</div>`).join('')}
 function setV(k,res,fieldEl){V[k]=res.status;if(fieldEl){fieldEl.classList.remove('ok','warn','error');fieldEl.classList.add(res.status)}}
@@ -135,7 +135,7 @@ function render(){
 const VIEWS={
 welcome(){
   const ex=ENV.existing,p=ENV.platform;
-  $('#main').innerHTML=`<h2>Set up Scanarr</h2><p class="lead">Installs and connects Scanarr, qBittorrent and Prowlarr in Docker.</p>
+  $('#main').innerHTML=`<h2>Set up Scanarr</h2><p class="lead">Installs and connects Scanarr and qBittorrent in Docker. qBittorrent's search plugins do the torrent searching.</p>
   ${ENV.docker?`<div class="banner">✓ Docker connected: <b>${esc(p.os)}</b>.</div>`
    :`<div class="banner warn">No Docker access. The wizard will generate a compose file to deploy manually.</div>`}
   ${ex?`<div class="card"><b>Scanarr is already installed here</b> (${ex.containers.length} containers: ${ex.containers.map(c=>esc(c.service)+' '+esc(c.state)).join(', ')}).<br><br>
@@ -163,7 +163,7 @@ folders(){
   $('#i_puid').oninput=e=>A.puid=+e.target.value||1000;$('#i_pgid').oninput=e=>A.pgid=+e.target.value||1000;
 },
 login(){
-  $('#main').innerHTML=`<h2>Login</h2><p class="lead">Used for Scanarr, qBittorrent and Prowlarr. Shown in the Scanarr container log at startup.</p>
+  $('#main').innerHTML=`<h2>Login</h2><p class="lead">Used for Scanarr and qBittorrent. Shown in the Scanarr container log at startup.</p>
    <div class="f" id="f_user"><label>Username</label><div class="rec">Recommended: something other than <b>admin</b>.</div><input type="text" id="i_user" value="${esc(A.username)}" autocomplete="off" spellcheck="false"><div class="msg" id="m_user"></div></div>
    <div class="f" id="f_pass"><label>Password</label><div class="rec">Recommended: <b>generate one</b>. Minimum 10 characters.</div>
      <div class="pw"><input type="password" id="i_pass" value="${esc(A.password)}" autocomplete="new-password"><button class="btn sec sm" id="showpw">Show</button><button class="btn sec sm" id="genpw">Generate</button></div>
@@ -183,7 +183,7 @@ login(){
   $('#genpw').onclick=async()=>{const s=await api('/api/suggest');$('#i_pass').value=s.password;$('#i_pass2').value=s.password;$('#i_pass').type='text';$('#i_pass2').type='text';$('#showpw').textContent='Hide';chk()};
 },
 ports(){
-  $('#main').innerHTML=`<h2>Ports</h2><p class="lead">qBittorrent and Prowlarr are reached through Scanarr and are not exposed.</p>
+  $('#main').innerHTML=`<h2>Ports</h2><p class="lead">qBittorrent's web page is reached through Scanarr and is not exposed.</p>
    <div class="f" id="f_sp"><label>Scanarr web page</label><div class="rec">Recommended: <b>9797</b>. You'll open <code>http://${esc(location.hostname)}:<span id="spv">${A.scanarr_port}</span></code></div>
      <div class="row"><input type="number" id="i_sp" value="${A.scanarr_port}" style="width:140px"><button class="btn sec sm" onclick="checkPort('sp')">Check</button></div><div class="msg" id="m_sp"></div></div>
    <div class="f" id="f_tp"><label>Torrent traffic (TCP + UDP)</label><div class="rec">Recommended: <b>a random high port</b>. Forward it on your router for faster downloads.</div>
@@ -196,9 +196,12 @@ ports(){
   $('#i_up').oninput=()=>{A.upload_kbps=+$('#i_up').value;const v=A.upload_kbps;msg($('#m_up'),v<1?{status:'error',messages:['At least 1 KB/s.']}:v<10?{status:'warn',messages:['Very low - downloads may be slow.']}:v>2000?{status:'warn',messages:['That\'s a lot of upload for "don\'t upload".']}:{status:'ok',messages:['Good.']});V.up=v<1?'error':'ok'};
   $('#i_up').oninput();checkPort('sp');checkPort('tp')},
 sources(){
-  $('#main').innerHTML=`<h2>Indexers & subtitles</h2><p class="lead">Added to Prowlarr. More can be added later.</p>
-   <div class="f" id="f_idx"><label>Indexers</label><div class="rec">Recommended: <b>YTS, The Pirate Bay, Knaben</b>.</div>
-     ${ENV.indexers.map(i=>`<label class="chk" style="font-weight:400"><input type="checkbox" value="${i.id}" ${A.indexers.includes(i.id)?'checked':''} class="idx"><span>${esc(i.name)}</span><span class="w">${esc(i.what)}</span></label>`).join('')}<div class="msg" id="m_idx"></div></div>
+  const idxs=ENV.indexers;
+  A.indexers=A.indexers.filter(id=>idxs.some(i=>i.id===id));
+  if(!A.indexers.length)A.indexers=idxs.filter(i=>i.default).map(i=>i.id);
+  $('#main').innerHTML=`<h2>Torrent sites & subtitles</h2><p class="lead">Scanarr installs a qBittorrent search plugin for each site you pick and keeps it up to date.</p>
+   <div class="f" id="f_idx"><label>Torrent sites</label><div class="rec">Recommended: <b>YTS, The Pirate Bay, Knaben</b>.</div>
+     ${idxs.map(i=>`<label class="chk" style="font-weight:400"><input type="checkbox" value="${i.id}" ${A.indexers.includes(i.id)?'checked':''} class="idx"><span>${esc(i.name)}</span><span class="w">${esc(i.what)}</span></label>`).join('')}<div class="msg" id="m_idx"></div></div>
    <div class="f"><label>Subtitle languages</label><div class="rec">Recommended: <b>English</b> plus any you watch in.</div>
      <div class="chips">${ENV.languages.map(([c,n])=>`<span class="chip ${A.languages.includes(c)?'on':''}" data-l="${c}">${n}</span>`).join('')}</div></div>
    <div class="f" id="f_tmdb"><label>TMDb API key <span class="tag">optional</span></label><div class="rec">Improves title matching. Free: <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org → Settings → API</a>.</div>
@@ -217,27 +220,12 @@ extras(){
    <div class="f" id="f_tz"><label>Time zone</label><div class="rec">Detected: <b>${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}</b>.</div><input type="text" id="i_tz" value="${esc(A.tz)}" style="max-width:260px"><div class="msg" id="m_tz"></div></div>
    <div class="f" id="f_ntfy"><label>Phone notifications (ntfy)</label><div class="rec">Subscribe to this topic in the ntfy app.</div>
      <div class="row"><input type="url" id="i_ntfy" value="${esc(A.ntfy_url)}" placeholder="https://ntfy.sh/your-topic" style="max-width:420px"><button class="btn sec sm" id="gentopic">Generate topic</button><button class="btn sec sm" id="cntfy">Send test</button></div><div class="msg" id="m_ntfy"></div></div>
-   <div class="f"><label><input type="checkbox" id="i_upd" ${A.updater!==false?'checked':''}> Allow updates from inside Scanarr</label><div class="rec">Recommended: <b>on</b>. Backs up before updating and rolls back on failure.</div></div>
-   <div class="f" id="f_jf"><label><input type="checkbox" id="i_jf" ${A.jellyfin?'checked':''}> Jellyfin media player</label><div class="rec">Media server for TV and phone.</div>
-     <div class="row ${A.jellyfin?'':'hidden'}" id="jfrow">Port <input type="number" id="i_jfp" value="${A.jellyfin_port}" style="width:120px"><button class="btn sec sm" onclick="checkPort('jfp')">Check</button></div><div class="msg" id="m_jfp"></div></div>
-   <div class="f" id="f_ts"><label><input type="checkbox" id="i_ts" ${A.tailscale?'checked':''}> Tailscale - private access from anywhere</label><div class="rec">Remote access without port forwarding. Auth key: <a href="https://login.tailscale.com/admin/settings/keys" target="_blank" rel="noopener">Admin → Settings → Keys → Generate auth key</a>.</div>
-     <div class="row ${A.tailscale?'':'hidden'}" id="tsrow"><input type="password" id="i_tsk" value="${esc(A.tailscale_authkey)}" placeholder="tskey-auth-…"></div>
-     <div class="${A.tailscale?'':'hidden'}" id="tshttps" style="margin-top:8px"><label><input type="checkbox" id="i_tsh" ${A.tailscale_https?'checked':''}> Also open it over HTTPS: <b>https://scanarr.&lt;your-tailnet&gt;.ts.net</b></label>
-       <div class="rec">Requires <b>MagicDNS</b> and <b>HTTPS Certificates</b> in the Tailscale admin console (<a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noopener">DNS page</a>).</div></div>
-     <div class="msg" id="m_ts"></div></div>
-   <div class="f" id="f_fs"><label><input type="checkbox" id="i_fs" ${A.flaresolverr?'checked':''}> FlareSolverr - indexers behind Cloudflare</label><div class="rec">For indexers behind Cloudflare, such as 1337x. Uses about 300–500 MB of memory.</div></div>`;
+   <div class="f"><label><input type="checkbox" id="i_upd" ${A.updater!==false?'checked':''}> Allow updates from inside Scanarr</label><div class="rec">Recommended: <b>on</b>. Backs up before updating and rolls back on failure.</div></div>`;
   $('#i_tz').oninput=()=>{A.tz=$('#i_tz').value.trim();const ok=/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/.test(A.tz);msg($('#m_tz'),ok?{status:'ok',messages:['OK']}:{status:'error',messages:['Use a name like Asia/Dubai']});V.tz=ok?'ok':'error'};$('#i_tz').oninput();
   $('#i_ntfy').oninput=()=>{A.ntfy_url=$('#i_ntfy').value.trim()};
   $('#gentopic').onclick=()=>{$('#i_ntfy').value='https://ntfy.sh/'+A._topic;A.ntfy_url=$('#i_ntfy').value;msg($('#m_ntfy'),{status:'info',messages:['In the ntfy app: + → subscribe to "'+A._topic+'". Then press Send test.']})};
   $('#cntfy').onclick=async()=>{const r=await api('/api/check/ntfy',{url:A.ntfy_url});msg($('#m_ntfy'),r);V.ntfy=r.status};
-  $('#i_upd').onchange=e=>{A.updater=e.target.checked};
-  $('#i_jf').onchange=e=>{A.jellyfin=e.target.checked;$('#jfrow').classList.toggle('hidden',!A.jellyfin);if(A.jellyfin)checkPort('jfp');else V.jfp='ok'};
-  $('#i_jfp').oninput=debounce(()=>{A.jellyfin_port=+$('#i_jfp').value;checkPort('jfp')},700);
-  $('#i_ts').onchange=e=>{A.tailscale=e.target.checked;$('#tsrow').classList.toggle('hidden',!A.tailscale);$('#tshttps').classList.toggle('hidden',!A.tailscale);tsChk()};
-  $('#i_tsh').onchange=e=>{A.tailscale_https=e.target.checked};
-  $('#i_fs').onchange=e=>{A.flaresolverr=e.target.checked};
-  const tsChk=()=>{A.tailscale_authkey=$('#i_tsk').value.trim();const r=!A.tailscale?{status:'ok',messages:[]}:A.tailscale_authkey.startsWith('tskey-')?{status:'ok',messages:['Looks right. After install, open http://scanarr:'+A.scanarr_port+' from any device in your Tailscale network.']}:{status:'error',messages:['Paste an auth key starting with tskey-']};msg($('#m_ts'),r);V.ts=r.status};
-  $('#i_tsk').oninput=tsChk;tsChk()},
+  $('#i_upd').onchange=e=>{A.updater=e.target.checked}},
 review(){
   const errs=Object.entries(V).filter(([k,v])=>v==='error');
   const row=(l,v,s)=>`<tr><td>${l}</td><td class="m">${v}</td><td>${s?`<a href="#" onclick="jump(${s});return false">Edit</a>`:''}</td></tr>`;
@@ -247,10 +235,10 @@ review(){
     ${row('Temp',esc(A.temp),1)}${row('Collection',esc(A.completed),1)}${row('Config',esc(A.config),1)}${row('File owner',`${A.puid}:${A.pgid}`,1)}
     ${row('Login',esc(A.username)+' / '+'•'.repeat(Math.min(A.password.length,12)),2)}
     ${row('Scanarr',`http://${esc(location.hostname)}:${A.scanarr_port}`,3)}${row('Torrent port',A.torrent_port+' (TCP+UDP)',3)}${row('Upload while downloading',A.upload_kbps+' KB/s, none after',3)}
-    ${row('Indexers',esc(A.indexers.join(', ')),4)}${row('Subtitles',esc(A.languages.join(', ')),4)}
+    ${row('Torrent sites',esc(A.indexers.map(id=>(ENV.indexers.find(i=>i.id===id)||{name:id}).name).join(', ')),4)}${row('Subtitles',esc(A.languages.join(', ')),4)}
     ${row('TMDb / OpenSubtitles',(A.tmdb_api_key?'TMDb ✓':'TMDb -')+' · '+(A.opensubtitles.api_key?'OpenSubtitles ✓':'OpenSubtitles -'),4)}
     ${row('Time zone',esc(A.tz),5)}${row('Notifications',A.ntfy_url?esc(A.ntfy_url):'off',5)}
-    ${row('Updates from Scanarr',A.updater!==false?'yes':'no (use this wizard)',5)}${row('Jellyfin',A.jellyfin?'yes, port '+A.jellyfin_port:'no',5)}${row('Tailscale',A.tailscale?(A.tailscale_https?'yes, with HTTPS':'yes'):'no',5)}${row('FlareSolverr',A.flaresolverr?'yes':'no',5)}
+    ${row('Updates from Scanarr',A.updater!==false?'yes':'no (use this wizard)',5)}
    </table><div class="msg" id="m_rev"></div>`;
   $('#next').disabled=!!errs.length},
 install(){
@@ -269,14 +257,14 @@ async function checkFolder(k){
     if(k==='completed'&&r.info&&r.info.uid!=null&&r.info.uid!==0&&!A._ownerSet){A.puid=r.info.uid;A.pgid=r.info.gid;A._ownerSet=1;if($('#i_puid')){$('#i_puid').value=A.puid;$('#i_pgid').value=A.pgid}}
     V[k]=r.status}catch(e){LAST[k]={status:'error',messages:[e.message]};show(k)}}
 async function checkPort(k){
-  const map={sp:['scanarr_port','web'],tp:['torrent_port','torrent'],jfp:['jellyfin_port','web']};const [key,purpose]=map[k];const el=$('#m_'+k);if(!el)return;
-  const used=['scanarr_port','torrent_port',...(A.jellyfin?['jellyfin_port']:[])].filter(x=>x!==key).map(x=>+A[x]);
+  const map={sp:['scanarr_port','web'],tp:['torrent_port','torrent']};const [key,purpose]=map[k];const el=$('#m_'+k);if(!el)return;
+  const used=['scanarr_port','torrent_port'].filter(x=>x!==key).map(x=>+A[x]);
   if(used.includes(+A[key])){const r={status:'error',messages:['Already used by another field.']};msg(el,r);setV(k,r,$('#f_'+k));return}
   msg(el,{status:'info',messages:['Checking…']});const r=await api('/api/check/port',{port:A[key],purpose});msg(el,r);setV(k,r,$('#f_'+k))}
 
 /* ---------------- navigation ---------------- */
 function stepErrors(id){
-  const need={folders:['temp','completed','config'],login:['user','pass','pass2'],ports:['sp','tp','up'],sources:['idx'],extras:['tz','ts',...(A.jellyfin?['jfp']:[])]}[id]||[];
+  const need={folders:['temp','completed','config'],login:['user','pass','pass2'],ports:['sp','tp','up'],sources:['idx'],extras:['tz']}[id]||[];
   return need.filter(k=>V[k]==='error'||(V[k]===undefined&&['temp','completed','config','user','pass','pass2','sp','tp'].includes(k)))}
 $('#next').onclick=async()=>{
   const id=STEPS[step][0];
@@ -319,7 +307,7 @@ function finished(j){
    <div class="row" style="align-items:flex-start;gap:20px"><div id="qr" style="background:#fff;padding:10px;border-radius:6px"></div>
     <div><b>On your phone</b><br><span class="rec">Scan to open Scanarr, then menu → <i>Add to Home screen</i>.<br>Login: <b>${esc(A.username)}</b> and the password you set.</span></div></div></div>`}
 function drawQR(){const el=$('#qr');if(!el||typeof qrcode==='undefined')return;const q=qrcode(0,'M');q.addData(scanarrURL());q.make();el.innerHTML=q.createSvgTag({cellSize:5,margin:0})}
-function downloadSummary(){const s=`# Scanarr setup summary\n\nOpen: ${scanarrURL()}\nLogin: ${A.username} (password not stored here)\n\nTemp: ${A.temp}\nCollection: ${A.completed}\nConfig: ${A.config}\nCompose file: ${A.config}/stack/compose.yml\nFile owner: ${A.puid}:${A.pgid}\n\nScanarr port: ${A.scanarr_port}\nTorrent port: ${A.torrent_port} (TCP+UDP) - forward on your router for best speed\nUpload while downloading: ${A.upload_kbps} KB/s\n\nIndexers: ${A.indexers.join(', ')}\nSubtitles: ${A.languages.join(', ')}\nTime zone: ${A.tz}\nJellyfin: ${A.jellyfin?'port '+A.jellyfin_port:'no'}\nTailscale: ${A.tailscale?(A.tailscale_https?'yes, https://scanarr.<your-tailnet>.ts.net':'yes, http://scanarr:'+A.scanarr_port):'no'}\nFlareSolverr: ${A.flaresolverr?'yes':'no'}\n\nForgot the password? See the log of the "scanarr" container - it's printed at every start.\n`;
+function downloadSummary(){const s=`# Scanarr setup summary\n\nOpen: ${scanarrURL()}\nLogin: ${A.username} (password not stored here)\n\nTemp: ${A.temp}\nCollection: ${A.completed}\nConfig: ${A.config}\nCompose file: ${A.config}/stack/compose.yml\nFile owner: ${A.puid}:${A.pgid}\n\nScanarr port: ${A.scanarr_port}\nTorrent port: ${A.torrent_port} (TCP+UDP) - forward on your router for best speed\nUpload while downloading: ${A.upload_kbps} KB/s\n\nTorrent sites: ${A.indexers.join(', ')}\nSubtitles: ${A.languages.join(', ')}\nTime zone: ${A.tz}\n\nForgot the password? See the log of the "scanarr" container - it's printed at every start.\n`;
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/markdown'}));a.download='scanarr-setup-summary.md';a.click()}
 async function removeWizard(){if(!confirm('Remove the setup wizard container? Scanarr keeps running. You can start the wizard again later.'))return;await api('/api/finish',{});$('#main').innerHTML='<h2>Setup wizard removed</h2><p class="lead">You can close this tab. Open Scanarr at <a href="'+scanarrURL()+'">'+scanarrURL()+'</a>.</p>'}
 async function showCompose(){

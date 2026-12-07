@@ -43,15 +43,15 @@ def matches(r, f):
         return False
     if r.get("seeders", 0) < int(f.get("min_seeds") or 0):
         return False
-    if f.get("hidden_cats") and r.get("category") in [("Extras" if c == "XXX" else c) for c in f["hidden_cats"]]:
+    if f.get("hidden_cats") and r.get("category") in [("Adult" if c in ("XXX", "Extras") else c) for c in f["hidden_cats"]]:
         return False
     words = (f.get("must") or "").lower().split()
     return all(w in r["title"].lower() for w in words)
 
 
 async def check(w, cfg):
-    idx, _errors = await indexers.all_indexers(cfg)
-    out = await indexers.search_all(idx, w["query"], w["cat"] or "all", timeout=float(cfg.get("indexer_timeout") or 40))
+    from .qbitsearch import search_torrents
+    out = await search_torrents(cfg, w["query"], w["cat"] or "all")
     results = indexers.annotate(out["results"], cfg.get("prefs") or {})
     seen = set(w["seen"])
     new = [r for r in results if r.get("infohash") and r["infohash"] not in seen and matches(r, w["filters"])]

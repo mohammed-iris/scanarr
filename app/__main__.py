@@ -2,9 +2,9 @@
 
   serve    the Scanarr app (default)                     port 9797
   setup    the setup wizard                              port 9700
-  init     one-time: write qBittorrent/Prowlarr/Scanarr settings before they start
+  init     one-time: write qBittorrent's and Scanarr's settings before they start
   agent    optional updater (only if you allow it Docker access)
-  versions print the app version and the tested qBittorrent/Prowlarr images (used by updates)
+  versions print the app version and the tested qBittorrent image (used by updates)
 """
 import json
 import os
@@ -35,8 +35,7 @@ def main(argv):
     elif mode == "versions":
         from . import stack
         from .version import __version__
-        print(json.dumps({"scanarr": __version__, "qbittorrent": stack.QBIT_IMAGE, "prowlarr": stack.PROWLARR_IMAGE,
-                          "flaresolverr": stack.FLARESOLVERR_IMAGE}))
+        print(json.dumps({"scanarr": __version__, "qbittorrent": stack.QBIT_IMAGE}))
     elif mode == "health":  # Docker HEALTHCHECK: whichever web server this container runs must answer
         import urllib.request
         for port, path in ((os.environ.get("SCANARR_PORT", "9797"), "/login"), (os.environ.get("SETUP_PORT", "9700"), "/api/ping"), ("9701", "/ping")):

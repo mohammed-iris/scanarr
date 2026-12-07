@@ -402,11 +402,11 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
         <div id="sbar">
           <button id="mfilter" class="monly btn sec2" title="Filters" aria-label="Filters"><svg class="i" style="width:18px;height:18px" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span id="mfcount"></span></button>
           <form id="cmd" autocomplete="off" role="search">
-            <div class="srcseg" role="tablist" aria-label="Search source"><button type="button" data-src="prowlarr" title="Prowlarr indexers">Prowlarr</button><button type="button" data-src="qbit" title="qBittorrent search plugins">QBit</button><button type="button" data-src="yt" title="YouTube and other video sites">YouTube</button></div>
+            <div class="srcseg" role="tablist" aria-label="Search source"><button type="button" data-src="torrent" title="Torrent sites">Torrent</button><button type="button" data-src="yt" title="YouTube and other video sites">YouTube</button></div>
             <svg class="i" style="width:16px;height:16px;color:var(--dim)" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>
             <input id="q" aria-label="Search all indexers" placeholder="Search all indexers…" enterkeyhint="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="qrecent">
             <button type="button" id="qclear" hidden aria-label="Clear the search" title="Clear the search and results (Esc)"><svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" stroke-width="1.6"/></svg></button>
-            <select id="cat" title="Search in category" aria-label="Category"><option value="all">All</option><option value="movies">Movies</option><option value="tv">TV</option><option value="audio">Audio</option><option value="books">Books</option><option value="pc">PC</option><option value="console">Console</option><option value="xxx">Extras</option><option value="other">Other</option></select>
+            <select id="cat" title="Search in category" aria-label="Category"><option value="all">All</option><option value="movies">Movies</option><option value="tv">TV</option><option value="audio">Audio</option><option value="books">Books</option><option value="pc">PC</option><option value="console">Console</option><option value="xxx">Adult</option><option value="other">Other</option></select>
             <kbd class="donly">/</kbd>
             <div id="qrecent" role="listbox" hidden></div>
           </form>
@@ -529,13 +529,11 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
         <div class="gtabs" data-g="system"></div>
         <div class="tabs"><div class="tab">Settings</div></div>
         <div id="settings"><div id="stabs" role="tablist"></div><div class="sg">
-          <h2 id="s-indexers">Prowlarr</h2>
-          <div class="set"><div class="t">Prowlarr URL</div><div class="d">Default in Docker: <code>http://prowlarr:9696</code></div><input data-p="prowlarr.url"></div>
-          <div class="set"><div class="t">Prowlarr API key</div><div class="d">Prowlarr → Settings → General → API Key</div><input data-p="prowlarr.api_key" type="password"></div>
-          <div class="set"><button class="btn sec2 xs" id="testpr">Test &amp; sync indexers</button> <span id="prres"></span><div id="prlist" class="d" style="margin-top:6px"></div></div>
+          <h2 id="s-indexers">Torrent search</h2>
+          <div class="set"><div class="d">Scanarr searches torrent sites with qBittorrent's search plugins (see <b>qBittorrent search plugins</b> below), plus any Torznab feeds you add here.</div></div>
           <div class="set"><div class="t" style="display:flex;align-items:center;gap:8px">Indexer health <button class="btn sec2 xs" id="testall">Test all</button> <span id="testallres" class="dim" style="font-weight:normal;font-size:12px"></span></div>
             <div class="d">Indexers that fail 3 times in a row are paused for 30 minutes.</div>
-            <table class="kinds" id="ihtable"><thead><tr><th>Indexer</th><th>Status</th><th>Last response</th><th>Success</th><th>Last test</th><th></th></tr></thead><tbody></tbody></table><div id="ihcf"></div>
+            <table class="kinds" id="ihtable"><thead><tr><th>Indexer</th><th>Status</th><th>Last response</th><th>Success</th><th>Last test</th><th></th></tr></thead><tbody></tbody></table>
             <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="dim">Give up on an indexer after</span><input data-p="indexer_timeout" type="number" min="3" style="max-width:80px"><span class="dim">seconds · marked slow after half of this</span></div>
             <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="dim">Test every indexer every</span><input data-p="indexer_test_hours" type="number" min="0" style="max-width:80px"><span class="dim">hours · 0 = off</span></div></div>
           <div class="set"><div class="t">Search preferences</div><div class="d">Used for the <span class="best">★ Best</span> badge and junk flags.</div>
@@ -544,7 +542,7 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;max-width:700px"><select data-p="prefs.hide_cam" data-bool style="max-width:260px"><option value="true">Hide CAM / TS by default</option><option value="false">Show CAM / TS</option></select>
               <select data-p="prefs.hide_suspicious" data-bool style="max-width:300px"><option value="false">Show suspiciously small (flagged)</option><option value="true">Hide suspiciously small by default</option></select></div></div>
           <div class="set"><div class="t">Extra Torznab feeds <span>· optional</span></div>
-            <div class="d">For feeds not in Prowlarr, such as Jackett.</div>
+            <div class="d">For example from Jackett.</div>
             <div id="idxlist"></div><button class="btn sec2 xs" id="addidx">Add feed</button></div>
 
           <h2 id="s-qbit">qBittorrent</h2>
@@ -558,9 +556,8 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
           <div id="qbopts"><div class="set dim">Loading from qBittorrent…</div></div>
 
           <h2 id="s-qbplugins">qBittorrent search plugins</h2>
-          <div class="set"><div class="t">Use them</div><div class="d">Plugins are always used in the QBit tab.</div>
-            <select data-p="qbit_search"><option value="fallback">When Prowlarr is down</option><option value="always">Always, with Prowlarr</option><option value="off">Only in the QBit tab</option></select></div>
-          <div class="set"><div class="t">Installed plugins</div><div class="d">Install plugins from trusted sources only, such as the <a href="https://github.com/qbittorrent/search-plugins/wiki/Unofficial-Search-Plugins" target="_blank" rel="noopener" style="color:var(--acc2)">qBittorrent plugin list</a>.</div>
+          <div class="set"><div class="t">Installed plugins</div><div class="d">Scanarr's own plugins for Knaben, The Pirate Bay and YTS are updated every day. Install other plugins from trusted sources only, such as the <a href="https://github.com/qbittorrent/search-plugins/wiki/Unofficial-Search-Plugins" target="_blank" rel="noopener" style="color:var(--acc2)">qBittorrent plugin list</a>.</div>
+            <div style="margin:6px 0"><button class="btn sec2 xs" id="qbpmine">Install Scanarr's plugins</button></div>
             <div id="qbplist" class="d">…</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input id="qbpurl" placeholder="https://…/plugin.py" style="flex:1;min-width:260px"><button class="btn sec2" id="qbpinst">Install</button><button class="btn sec2" id="qbpupd" title="Update every installed plugin">Update all</button></div></div>
           <h2 id="s-library">Organizing</h2>
@@ -583,7 +580,7 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
           <div class="set"><div class="t">Readable names for Extras and Other</div><div class="d"><code>Studio.2023.Title.XXX.1080p-GRP</code> → <code>Studio - Title (2023)</code></div><select data-p="tidy_names" data-bool><option value="true">On</option><option value="false">Off - keep the release name</option></select></div>
           <div class="set"><div class="t">Extras: a folder per studio</div><div class="d"><code>Extras/Studio/Studio - Title (2023)</code></div><select data-p="extras_studio_folders" data-bool><option value="true">On</option><option value="false">Off - everything directly in Extras</option></select></div>
           <div class="set"><div class="t">Language folders</div><div class="d">By original language: <code>Movies/Malayalam/Title (Year)/</code></div><select data-p="language_folders" data-bool><option value="true">On</option><option value="false">Off - Movies/Title (Year)/</option></select></div>
-          <div class="set"><div class="t">.nfo files for Jellyfin</div><div class="d">Writes title, year and TMDb ID so Jellyfin matches correctly. Release .nfo files are removed.</div><select data-p="write_nfo" data-bool><option value="true">On</option><option value="false">Off</option></select></div>
+          <div class="set"><div class="t">.nfo files for Jellyfin / Kodi</div><div class="d">Writes title, year and TMDb ID so Jellyfin matches correctly. Release .nfo files are removed.</div><select data-p="write_nfo" data-bool><option value="true">On</option><option value="false">Off</option></select></div>
           <div class="set"><div class="t">Movie folder layout</div><select data-p="movie_folders" data-bool><option value="true">Movies/Title (Year)/Title (Year).mkv</option><option value="false">Movies/Title (Year).mkv</option></select></div>
           <div class="set"><div class="t">Moving files into the Collection</div><div class="d"><b>Automatic</b> moves confident matches; the rest wait in Unsorted.</div><select data-p="approve_moves" data-bool><option value="true">Ask me first</option><option value="false">Automatic</option></select></div>
           <div class="set"><div class="t">Check the Collection</div><div class="d">Library → Unsorted → <b>Check Collection</b></div>
@@ -683,7 +680,7 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
   </div>
 
   <footer id="status">
-    <div class="s" id="st-pr" title="Prowlarr">○ Prowlarr</div>
+    <div class="s" id="st-pr" title="Torrent sites">○ Torrent sites</div>
     <div class="s" id="st-qb" title="qBittorrent">○ qBittorrent</div>
     <div class="s" id="st-speed"></div>
     <div class="s" id="st-act"></div>
@@ -794,7 +791,7 @@ const sidebars={
   ytdl:()=>`<div class="sh">YouTube</div>`,
   files:()=>libSide(),
   files_old:()=>`<div class="sh" style="justify-content:space-between">Library <span title="${FO.ts?'Updated '+ago(new Date(FO.ts*1000).toISOString())+' ago':'Not indexed yet'}" style="text-transform:none;letter-spacing:0"><span class="dot off"></span>${FO.ts?ago(new Date(FO.ts*1000).toISOString()):'—'}</span></div>${fileTree()}`,
-  apps:()=>`<div class="sh">Apps</div>${sec('Open',`<div class="li" onclick="APPS?.qbit?.open&&window.open(APPS.qbit.open)">qBittorrent</div><div class="li" onclick="APPS?.prowlarr?.open&&window.open(APPS.prowlarr.open)">Prowlarr</div>`)}${sec('Scanarr',`<div class="li" onclick="document.getElementById('about')?.scrollIntoView({behavior:'smooth'})">About</div>`)}`,
+  apps:()=>`<div class="sh">Apps</div>${sec('Open',`<div class="li" onclick="APPS?.qbit?.open&&window.open(APPS.qbit.open)">qBittorrent</div>`)}${sec('Scanarr',`<div class="li" onclick="document.getElementById('about')?.scrollIntoView({behavior:'smooth'})">About</div>`)}`,
   log:()=>`<div class="sh">Log</div>${sec('Show',['all','renamed','completed','review','subtitles','blocked','dead','error','undone'].map(s=>`<div class="li ${A.f===s?'on':''}" onclick="A.f='${s}';renderAct();drawSide()">${s[0].toUpperCase()+s.slice(1)}<span class="n">${s==='all'?A.rows.length:A.rows.filter(r=>r.status===s).length}</span></div>`).join(''))}`,
   settings:()=>`<div class="sh">Settings</div><div class="sec"><div class="sb">${STABS.map(([t,ids])=>`<div class="li ${STAB===t?'on':''}" onclick="setTab('${t}')">${t}</div>${STAB===t?ids.map(id=>`<div class="li" style="padding-left:22px;color:var(--dim)" onclick="document.getElementById('${id}').scrollIntoView({behavior:'smooth'})">${esc(document.getElementById(id)?.firstChild?.textContent||id)}</div>`).join(''):''}`).join('')}</div></div>`,
 };
@@ -825,7 +822,7 @@ $('#moremenu').onclick=e=>{if(e.target.id==='moremenu')e.target.hidden=true};
 /* ---------- search ---------- */
 let rows=[],sortK='seeders',sortDir=-1,selIdx=-1,shown=[];
 let lastQ=null,lastYQ=null;
-let SRC='prowlarr';try{const v=localStorage.getItem('scanarr.src');if(v==='yt'||v==='qbit')SRC=v}catch{}
+let SRC='torrent';try{if(localStorage.getItem('scanarr.src')==='yt')SRC='yt'}catch{}   // 1.8's Prowlarr and QBit tabs are both "torrent" now
 const F={q:new Set(),seeds:0,idx:new Set(),lang:new Set(),minGB:0,maxGB:0,age:0,noSeeds:false,owned:false};
 const G={on:true,open:new Set()};try{G.on=localStorage.getItem('scanarr.group')!=='0'}catch{}
 const saveG=()=>{try{localStorage.setItem('scanarr.group',G.on?'1':'0')}catch{}};
@@ -838,7 +835,7 @@ async function savePreset(){const name=prompt('Name for these filters (e.g. Movi
   S.search_presets=[...(S.search_presets||[]).filter(p=>p.name!==name.trim()),{name:name.trim(),filters:curFilters()}];await saveSettings(true);drawSide();toast('Preset saved','ok')}
 async function delPreset(i){S.search_presets.splice(i,1);await saveSettings(true);drawSide()}
 function applyPreset(i){const f=(S?.search_presets||[])[i]?.filters;if(!f)return;F.q=new Set(f.q||[]);F.minGB=f.minGB||0;F.maxGB=f.maxGB||0;F.age=f.age||0;F.noSeeds=!!f.noSeeds;F.owned=!!f.owned;
-  J.cam=f.cam!==false;J.small=!!f.small;hiddenCats=new Set(f.hiddenCats||[]);sortK=f.sortK||'seeders';sortDir=-1;
+  J.cam=f.cam!==false;J.small=!!f.small;hiddenCats=new Set((f.hiddenCats||[]).map(c=>['XXX','Extras'].includes(c)?'Adult':c));sortK=f.sortK||'seeders';sortDir=-1;
   if(f.cat&&f.cat!==$('#cat').value){$('#cat').value=f.cat;if($('#q').value.trim()){$('#cmd').requestSubmit();return}}
   render();drawSide();if(mobile())closeOverlays()}
 $('#clearlog').onclick=async()=>{
@@ -887,8 +884,11 @@ try{localStorage.removeItem('scanarr.noside')}catch{}   /* the sidebar is always
 function setCat(c){$('#cat').value=c;drawSide();if($('#q').value.trim())$('#cmd').requestSubmit()}
 function toggleQ(q){F.q.has(q)?F.q.delete(q):F.q.add(q);render();drawSide()}
 function toggleIdx(n){F.idx.has(n)?F.idx.delete(n):F.idx.add(n);render();drawSide()}
-const CATLIST=['Movies','TV','Audio','Books','PC','Console','Extras','Other'];
-let hiddenCats=new Set(['Extras']);try{const h=localStorage.getItem('scanarr.hiddenCats');if(h)hiddenCats=new Set(JSON.parse(h).map(c=>c==='XXX'?'Extras':c))}catch{}
+const CATLIST=['Movies','TV','Audio','Books','PC','Console','Adult','Other'];
+/* nothing is hidden by default. Before 1.9 the adult category ("Extras") was hidden by default: that saved choice is dropped once */
+let hiddenCats=new Set();try{const h=JSON.parse(localStorage.getItem('scanarr.hiddenCats')||'[]');
+  hiddenCats=new Set(localStorage.getItem('scanarr.cats19')?h:h.filter(c=>!['XXX','Extras'].includes(c)));
+  localStorage.setItem('scanarr.cats19','1');localStorage.setItem('scanarr.hiddenCats',JSON.stringify([...hiddenCats]))}catch{}
 function toggleCat(c){hiddenCats.has(c)?hiddenCats.delete(c):hiddenCats.add(c);try{localStorage.setItem('scanarr.hiddenCats',JSON.stringify([...hiddenCats]))}catch{};render();drawSide()}
 function catCounts(){const c={};rows.forEach(r=>c[r.category]=(c[r.category]||0)+1);
   return CATLIST.filter(k=>!rows.length||c[k]).map(k=>`<label class="li"><input type="checkbox" ${hiddenCats.has(k)?'':'checked'} onchange="toggleCat('${k}')">${k}${rows.length?`<span class="n">${c[k]||0}</span>`:''}</label>`).join('')}
@@ -899,11 +899,11 @@ $('#cmd').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(
   if(/^https?:\/\/\S+$/i.test(q)&&!/\.torrent(\?\S*)?$/i.test(q)){if(SRC!=='yt')setSrc('yt');$('#q').value=q;qclearShow();return ytSearch(q)}   // a video link: YouTube tab
   if(/^https?:\/\/\S+\.torrent(\?\S*)?$/i.test(q)){$('#q').value='';qclearShow();openAdd({magnet:q});return}
   if(SRC==='yt')return ytSearch(q);
-  show('search');recentAdd(q);$('#qlabel').textContent='— '+q;$('#rcount').textContent=SRC==='qbit'?"Searching with qBittorrent's plugins…":'Searching all indexers…';G.open.clear();$('#rerrs').innerHTML='';
+  show('search');recentAdd(q);$('#qlabel').textContent='— '+q;$('#rcount').textContent='Searching torrent sites…';G.open.clear();$('#rerrs').innerHTML='';
   $('#rhelp').hidden=true;$('#rempty').hidden=true;$('#rtable').hidden=false;$('#rtable tbody').innerHTML=skelRows(7);
-  try{const d=await api(`/api/search?q=${encodeURIComponent(q)}&cat=${$('#cat').value}&src=${SRC==='qbit'?'qbit':'prowlarr'}`);rows=d.results.map(r=>({...r,quality:r.quality||quality(r.title),flags:r.flags||[],langs:langsOf(r.title)}));F.idx.clear();F.lang.clear();selIdx=-1;
+  try{const d=await api(`/api/search?q=${encodeURIComponent(q)}&cat=${$('#cat').value}&src=torrent`);rows=d.results.map(r=>({...r,quality:r.quality||quality(r.title),flags:r.flags||[],langs:langsOf(r.title)}));F.idx.clear();F.lang.clear();selIdx=-1;
     lastQ={q,cat:$('#cat').value};$('#watchbtn').hidden=false;
-    $('#rerrs').innerHTML=(d.fallback==='qbit'?'<span class="pill warn" title="Prowlarr unavailable">Prowlarr unreachable: showing QBit plugin results</span> ':'')+errPills(d);checkPills();render();drawSide();
+    $('#rerrs').innerHTML=errPills(d);checkPills();render();drawSide();
     if(shown.length)select(0)}
   catch(err){rows=[];render();$('#rcount').innerHTML=`<span class="bad">${esc(err.message)}</span>`}};
 function skelRows(cols,n=9){return Array.from({length:n},(_,i)=>`<tr class="skrow">${Array.from({length:cols},(_,c)=>`<td><span class="skel" style="width:${c?40+((i*13+c*7)%40):55+((i*17)%35)}%;margin:0"></span></td>`).join('')}</tr>`).join('')}
@@ -975,7 +975,7 @@ async function previewName(i){const r=shown[i],k=$('#ktype').value;
     (p.exists?`<div class="warn" style="${sys};margin-top:3px">Already in your library: ${esc(p.exists)}</div>`:'')}
 async function send(i,kind,force=false){return sendR(shown[i],kind,force)}
 async function sendR(r,kind,force=false){
-  try{await api('/api/send',{method:'POST',body:JSON.stringify({download:r.download,kind,size:r.size,force,source:r.source==='qbit'?'qbit':'prowlarr'})});toast(`Sent to qBittorrent → ${kindLabel(kind)}`,'ok');if(mobile())closeOverlays();pollStatus()}
+  try{await api('/api/send',{method:'POST',body:JSON.stringify({download:r.download,kind,size:r.size,force})});toast(`Sent to qBittorrent → ${kindLabel(kind)}`,'ok');if(mobile())closeOverlays();pollStatus()}
   catch(e){if(e.status===409&&!force){if(await confirmBox('Not enough free space',e.message,'Download anyway'))sendR(r,kind,true)}else toast(e.message,'bad')}}
 document.addEventListener('keydown',e=>{
   const typing=/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
@@ -998,7 +998,7 @@ async function peek(i){const r=shown[i],kind=$('#ktype').value;const m=$('#pmoda
   m.querySelector('.mt').textContent=r.title;m.querySelector('.pwarn').innerHTML='';m.querySelector('.psum').textContent='';
   m.querySelector('.pbody').innerHTML='<div class="dim" style="padding:16px">Loading file list…</div>';
   m.querySelector('.pgo').disabled=true;m.querySelector('.pgo').style.display='';m.hidden=false;closeOverlays();
-  try{const d=await api('/api/peek',{method:'POST',body:JSON.stringify({download:r.download,infohash:r.infohash,kind,source:r.source==='qbit'?'qbit':'prowlarr'})});P.h=d.hash;P.kind=kind;P.t0=Date.now();pollPeek()}
+  try{const d=await api('/api/peek',{method:'POST',body:JSON.stringify({download:r.download,infohash:r.infohash,kind})});P.h=d.hash;P.kind=kind;P.t0=Date.now();pollPeek()}
   catch(e){m.querySelector('.pbody').innerHTML=`<div class="bad" style="padding:16px">${esc(e.message)}</div>`}}
 async function pollPeek(){clearTimeout(P.timer);if(!P.h||$('#pmodal').hidden)return;
   try{const d=await api(`/api/peek/${P.h}?kind=${P.kind}`);
@@ -1251,7 +1251,7 @@ function uPane(){const row=U.cur&&uItem(U.cur);const el=$('#upane');if(!row){el.
     <div id="pmatches"></div>
     <div class="sec2h">WHAT ORGANIZE WILL DO</div>
     <div class="will">${dir?`<b>Create</b> ${esc(dir)}/<br>`:''}<b>Move</b> ${many?`${r.items.length} files`:'the video'}${k==='movies'||k==='tv'?', renamed':''}<br>
-      ${k==='movies'||k==='tv'?`${S?.write_nfo!==false?'<b>Write</b> an .nfo for Jellyfin<br>':''}${langs.length?subLine(r):''}`:'<b>No</b> .nfo or subtitles (kept discreet)<br>'}
+      ${k==='movies'||k==='tv'?`${S?.write_nfo!==false?'<b>Write</b> an .nfo for Jellyfin/Kodi<br>':''}${langs.length?subLine(r):''}`:'<b>No</b> .nfo or subtitles (kept discreet)<br>'}
       <b>Remove</b> leftovers (samples, torrent .nfo)</div>
     <div class="acts"><button class="btn" id="pgo" ${uOk(r)?'':'disabled title="Complete the highlighted fields, then Update"'}>Organize this</button><button class="btn sec2 ghost" onclick="U.cur=null;renderUnsorted()">Close</button></div>`;
   const upd=async()=>{const body={kind:$('#pk').value,title:$('#pt')?.value.trim(),year:$('#py')?.value.trim(),language:$('#pl')?.value.trim()};
@@ -1370,9 +1370,7 @@ async function loadHealthTable(){try{const d=await api('/api/indexer-health');
     <td class="dim">${x.last_ms!=null?(x.last_ms/1000).toFixed(1)+' s':'—'}</td><td class="dim">${x.success!=null?x.success+'% of '+x.searches:'—'}</td>
     <td>${testCell(x.test)}</td>
     <td><button class="btn sec2 xs" data-n="${esc(x.name)}" onclick="testIdx(this)">${x.status==='skipped'||x.status==='failing'?'Test &amp; retry':'Test'}</button></td></tr>`).join('')
-    ||'<tr><td colspan="6" class="dim">No indexers yet.</td></tr>';
-  const cf=d.indexers.filter(x=>x.cloudflare).map(x=>x.name);
-  $('#ihcf').innerHTML=cf.length?`<div class="warn" style="font-size:12px;margin-top:6px">${esc(cf.join(', '))}: blocked by Cloudflare. ${d.flaresolverr?'FlareSolverr is set up; if this continues, FlareSolverr may need an update (Apps → Check for updates).':d.managed?'Run the setup wizard again and tick <b>FlareSolverr</b> under Extras.':'Add FlareSolverr to Prowlarr (Settings → Indexers → Indexer proxies) and give these indexers its tag.'}</div>`:''}catch{}}
+    ||'<tr><td colspan="6" class="dim">No indexers yet.</td></tr>'}catch{}}
 async function loadSettings(){loadQbOpts();reorgPoll();S=await api('/api/settings');renderKinds();loadHealthTable();loadBackups();ytSettings();qbPlugins();api('/api/health').then(h=>showFolders(h.folders,h.qbit?.msg)).catch(()=>{});$$('[data-p]').forEach(el=>{let v=getP(S,el.dataset.p);if(Array.isArray(v))v=v.join(', ');el.value=String(v??'')});renderIdx();pollHealth(true);loadStackFolders()}
 function renderIdx(){$('#idxlist').innerHTML=S.indexers.map((x,i)=>`<div class="idxrow">
   <input value="${esc(x.name)}" placeholder="Name" oninput="S.indexers[${i}].name=this.value">
@@ -1391,9 +1389,6 @@ $('#testall').onclick=async()=>{const b=$('#testall');b.disabled=true;$('#testal
     $('#testallres').innerHTML=bad?`<span class="bad">${bad} of ${r.length} failed</span>`:`<span class="ok">All ${r.length} passed</span>`}
   catch(e){$('#testallres').innerHTML=`<span class="bad">${esc(e.message)}</span>`}
   b.disabled=false;loadHealthTable();pollHealth(true)};
-$('#testpr').onclick=async()=>{await saveSettings(true);$('#prres').innerHTML='<span class="dim">Connecting…</span>';$('#prlist').textContent='';
-  try{const d=await api('/api/test/prowlarr',{method:'POST'});$('#prres').innerHTML=`<span class="ok">Connected — ${d.indexers.length} indexer${d.indexers.length===1?'':'s'}</span>`;$('#prlist').textContent=d.indexers.join(' · ')||'No enabled torrent indexers in Prowlarr yet.';pollHealth(true)}
-  catch(e){$('#prres').innerHTML=`<span class="bad">${esc(e.message)}</span>`}};
 function showFolders(f,warn){$('#fldinfo').innerHTML=f?`<div class="k">Collection</div><div class="v">${esc(f.completed)}</div><div class="k">Temp</div><div class="v">${esc(f.temp||'Not set')}</div>`
   :`<div class="k">Folders</div><div class="v bad" style="font-family:inherit">${esc(warn||'not available')}</div>`}
 $('#testqb').onclick=async()=>{await saveSettings(true);try{const d=await api('/api/test/qbit',{method:'POST'});$('#qbres').innerHTML=`<span class="ok">Connected — qBittorrent ${esc(d.version)}</span>`+(d.warning?` <span class="warn">${esc(d.warning)}</span>`:'');showFolders(d.folders,d.warning);pollStatus();pollHealth(true)}catch(e){$('#qbres').innerHTML=`<span class="bad">${esc(e.message)}</span>`}};
@@ -1584,7 +1579,7 @@ const CMDS=()=>[
   ['Sort results by seeds','',()=>{sortK='seeders';sortDir=-1;render();drawSide()}],
   ['Downloads: pause all','',()=>api('/api/downloads/stop',{method:'POST',body:JSON.stringify({hashes:D.rows.map(t=>t.hash)})}).then(()=>toast('Paused all','ok'))],
   ['Downloads: resume all','',()=>api('/api/downloads/start',{method:'POST',body:JSON.stringify({hashes:D.rows.map(t=>t.hash)})}).then(()=>toast('Resumed all','ok'))],
-  ['Settings: Prowlarr','',()=>{show('settings');setTimeout(()=>$('#s-indexers').scrollIntoView(),300)}],
+  ['Settings: torrent search, indexer health','',()=>{show('settings');setTimeout(()=>$('#s-indexers').scrollIntoView(),300)}],
   ['Settings: qBittorrent','',()=>{show('settings');setTimeout(()=>$('#s-qbit').scrollIntoView(),300)}],
   ['qBittorrent options: speed limits, schedule, queue, seeding','',()=>{show('settings');setTimeout(()=>$('#s-qbopts').scrollIntoView(),300)}],
   ['Slower speeds: switch on/off now','',()=>altSpeed()],
@@ -1619,13 +1614,12 @@ function aboutCard(a){const repo=`https://github.com/${a.scanarr.repo||'mohammed
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><a class="btn sec2 xs" href="${repo}" target="_blank" rel="noopener" style="text-decoration:none">GitHub ↗</a><a class="btn sec2 xs" href="${repo}/releases" target="_blank" rel="noopener" style="text-decoration:none">Release notes ↗</a><a class="btn sec2 xs" href="${repo}/issues" target="_blank" rel="noopener" style="text-decoration:none">Report a problem ↗</a></div>
     <div style="margin-top:10px"><b style="font-size:12px">Built with</b>
     ${credit('qBittorrent','https://www.qbittorrent.org','downloads (GPL-2.0)')}
-    ${credit('Prowlarr','https://prowlarr.com','indexer search (GPL-3.0)')}
-    ${credit('FlareSolverr','https://github.com/FlareSolverr/FlareSolverr','Cloudflare pages (MIT)')}
     ${credit('OpenSubtitles','https://www.opensubtitles.com','subtitles')}
     ${credit('TMDB','https://www.themoviedb.org','movie and TV details')}
     ${credit('FastAPI','https://fastapi.tiangolo.com','web server (MIT)')}</div>
-    <div class="dim" style="font-size:11px;margin-top:8px">This product uses the TMDB API but is not endorsed or certified by TMDB. Scanarr is not affiliated with qBittorrent, Prowlarr or OpenSubtitles.</div></div>`}
-function renderApps(){const a=APPS,u=a.update,q=a.qbit,p=a.prowlarr;
+    <div class="dim" style="font-size:11px;margin-top:8px">This product uses the TMDB API but is not endorsed or certified by TMDB. Scanarr is not affiliated with qBittorrent, the torrent sites or OpenSubtitles.</div></div>`}
+async function updPlugins(b){b.disabled=true;try{await api('/api/qbit/plugins/update',{method:'POST',body:'{}'});toast('Search plugins are up to date','ok')}catch(e){toast(e.message,'bad')}b.disabled=false}
+function renderApps(){const a=APPS,u=a.update,q=a.qbit;
   const conn={connected:['ok','Reachable from the internet - best speed'],firewalled:['warn',`Not reachable from outside: downloads still work, but slower. Forward port ${q.torrent_port||'(your torrent port)'} (TCP+UDP) on your router to this machine.`],disconnected:['bad','No internet connection']}[q.connection]||null;
   const rep=a.setup?Object.entries(a.setup.report||{}).filter(([k])=>k!=='done').map(([k,v])=>`<div class="${v.ok?'ok':'warn'}" style="font-size:12px">${v.ok?'✓':''} ${esc(k)}: ${esc(v.msg)}</div>`).join(''):'';
   const url=location.origin, local=/^(localhost|127\.|\[::1\])/.test(location.hostname);
@@ -1637,12 +1631,8 @@ function renderApps(){const a=APPS,u=a.update,q=a.qbit,p=a.prowlarr;
   <div class="card"><div class="ct"><b>qBittorrent</b>${pill(q.ok,q.ok?q.version:q.msg)}<span style="flex:1"></span>${q.open?`<a class="btn sec2 xs" href="${q.open}" target="_blank" rel="noopener" style="text-decoration:none">Open qBittorrent ↗</a>`:''}</div>
     ${conn?`<div class="${conn[0]}" style="font-size:12px;margin-top:6px">${conn[0]==='ok'?'✓':''} ${esc(conn[1])}</div>`:''}
     <div class="dim" style="font-size:12px;margin-top:4px">${q.open?'Opens through Scanarr - no separate login.':'Not part of a Scanarr-managed setup - open it at its own address.'}</div></div>
-  <div class="card"><div class="ct"><b>Prowlarr</b>${pill(p.ok,p.ok?p.version:p.msg)}<span style="flex:1"></span>${p.open?`<a class="btn sec2 xs" href="${p.open}" target="_blank" rel="noopener" style="text-decoration:none">Open Prowlarr ↗</a>`:''}</div>
-    <div class="dim" style="font-size:12px;margin-top:4px">Manage indexers in Prowlarr.</div></div>
-  ${a.flaresolverr?`<div class="card"><div class="ct"><b>FlareSolverr</b>${pill(a.flaresolverr.ok,a.flaresolverr.ok?a.flaresolverr.version:a.flaresolverr.msg)}</div>
-    <div class="dim" style="font-size:12px;margin-top:4px">Handles Cloudflare checks for Prowlarr.</div>
-    ${a.flaresolverr.wired?.msg?`<div class="${a.flaresolverr.wired.ok?'ok':'warn'}" style="font-size:12px;margin-top:4px">${a.flaresolverr.wired.ok?'✓':'⏳'} ${esc(a.flaresolverr.wired.msg)}</div>`:''}</div>`:''}
-  ${a.jellyfin?`<div class="card"><div class="ct"><b>Jellyfin</b><span style="flex:1"></span><a class="btn sec2 xs" href="${esc(a.jellyfin.open)}" target="_blank" rel="noopener" style="text-decoration:none">Open Jellyfin ↗</a></div></div>`:''}
+  <div class="card"><div class="ct"><b>Torrent sites</b><span style="flex:1"></span><button class="btn sec2 xs" onclick="updPlugins(this)">Update search plugins</button></div>
+    <div class="dim" style="font-size:12px;margin-top:4px">Searched through qBittorrent's search plugins. Scanarr updates its plugins for Knaben, The Pirate Bay and YTS every day. Settings → Indexer health tests them.</div></div>
   <div class="card"><div class="ct"><b>Scanarr</b><span class="dim">${esc(a.scanarr.version)}</span>${!u.available&&u.latest?'<span class="ok" style="font-size:12px">✓ up to date</span>':''}${u.error?`<span class="dim" style="font-size:12px">· update check: ${esc(u.error)}</span>`:''}<span style="flex:1"></span><button class="btn sec2 xs" onclick="this.textContent='Checking…';loadApps(true)">Check for updates</button></div>
     <div class="dim" style="font-size:12px;margin-top:4px">Library: ${(a.library.files??'–').toLocaleString()} videos indexed · change tracking ${a.events.active?'on':'off ('+esc(a.events.reason)+')'}</div>
     ${a.setup?`<div style="margin-top:8px"><b style="font-size:12px">Setup</b> ${a.setup.done?'<span class="ok" style="font-size:12px">✓ complete</span>':'<span class="warn" style="font-size:12px">⏳ still finishing - retries by itself</span>'}${rep}</div>`:''}</div>
@@ -1668,8 +1658,9 @@ function setQb(ok,d){$('#st-qb').textContent=`${dot(ok)} qBittorrent`;$('#st-qb'
 async function pollHealth(force){try{applyHealth(await api('/api/health'+(force?'?t='+Date.now():'')))}catch{}}
 function applyHealth(h){try{
   if(h.folders?.completed)COMPLETED=h.folders.completed;$('#st-ver').textContent='v'+(h.version||'');$('#st-ver').title='About Scanarr';
-  $('#st-pr').textContent=`${dot(h.prowlarr.ok)} Prowlarr`;$('#st-pr').title=h.prowlarr.msg;$('#st-pr').title=h.prowlarr.names.join(', ')||h.prowlarr.msg;$('#st-pr').className='s'+(h.prowlarr.ok?'':' sbad');
-  const pf=h.prowlarr.failing||[];if(h.prowlarr.ok&&pf.length){$('#st-pr').innerHTML=`${dot(true)} Prowlarr <span class="sbadt">· ${pf.length} failing</span>`;$('#st-pr').title='Last test failed: '+pf.join(', ')+'\nSettings → Indexer health';}
+  const ts=h.torrent||h.prowlarr,prl=esc(ts.label||'Torrent sites');
+  $('#st-pr').textContent=`${dot(ts.ok)} ${ts.label||'Torrent sites'}`;$('#st-pr').title=ts.names.join(', ')||ts.msg;$('#st-pr').className='s'+(ts.ok?'':' sbad');
+  const pf=ts.failing||[];if(ts.ok&&pf.length){$('#st-pr').innerHTML=`${dot(true)} ${prl} <span class="sbadt">· ${pf.length} failing</span>`;$('#st-pr').title='Last test failed: '+pf.join(', ')+'\nSettings → Indexer health';}
   const low=(h.min_free_gb||0)*1024**3;
   if(h.folder_warning&&!window._fw){window._fw=1;toast(''+h.folder_warning,'bad')}
   if(h.folder_lost&&!window._fl){window._fl=1;toast(''+h.folder_lost,'bad')}if(!h.folder_lost)window._fl=0;
@@ -1714,8 +1705,8 @@ let instEvt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefa
 $('#st-install').onclick=async()=>{if(!instEvt)return;instEvt.prompt();const c=await instEvt.userChoice;instEvt=null;$('#st-install').hidden=true;if(c.outcome==='accepted')toast('Installed: find Scanarr in your Start menu','ok')};
 window.addEventListener('appinstalled',()=>{$('#st-install').hidden=true});
 
-api('/api/settings').then(s=>{S=s;J.cam=s.prefs?.hide_cam!==false;J.small=!!s.prefs?.hide_suspicious;$('#logout').title=`Sign out (${s.auth.username})`;if(!s.prowlarr.api_key&&!s.indexers.length)toast('Start by connecting Prowlarr in Settings')}).catch(()=>{});
-if(mobile())$('#q').placeholder='Search all indexers…';
+api('/api/settings').then(s=>{S=s;J.cam=s.prefs?.hide_cam!==false;J.small=!!s.prefs?.hide_suspicious;$('#logout').title=`Sign out (${s.auth.username})`;}).catch(()=>{});
+if(mobile())$('#q').placeholder=SRC==='yt'?'Search YouTube…':'Search torrents…';
 pollStatus();pollHealth();liveStart();setInterval(()=>{if(!document.hidden)pollStatus()},10000);setInterval(()=>{if(!document.hidden&&!LIVE)pollHealth()},30000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){liveStop()}else{liveStart();pollStatus();pollHealth()}});   // the sidebar is drawn by setSrc(SRC) at the end, once YT and YF exist
 
@@ -1759,13 +1750,13 @@ const ytDur=s=>{if(s==null)return'—';s=Math.round(s);const h=Math.floor(s/3600
 const ytViews=n=>n==null?'—':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?Math.round(n/1e3)+'K':String(n);
 const ytDay=d=>d&&/^\d{8}$/.test(d)?`${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6)}`:'—';
 const YLANGS=['Malayalam','Tamil','Hindi','Telugu','Kannada','English','Bengali','Marathi','Korean','Japanese','Chinese','Arabic','French','Spanish','German','Italian'];
-const TABS={prowlarr:{},qbit:{},yt:{}};
+const TABS={torrent:{},yt:{}};
 function saveTab(t){if(t==='yt'){TABS.yt={q:$('#q').value};return}
   TABS[t]={q:$('#q').value,rows,sel:selIdx,errs:$('#rerrs').innerHTML,lastQ,label:$('#qlabel').textContent}}
-function setSrc(s){const was=SRC;if(was!==s)saveTab(was);SRC=['yt','qbit'].includes(s)?s:'prowlarr';try{localStorage.setItem('scanarr.src',SRC)}catch{}
+function setSrc(s){const was=SRC;if(was!==s)saveTab(was);SRC=s==='yt'?'yt':'torrent';try{localStorage.setItem('scanarr.src',SRC)}catch{}
   document.body.classList.toggle('src-yt',SRC==='yt');$$('.srcseg button').forEach(b=>b.classList.toggle('on',b.dataset.src===SRC));
-  const h2=$('#rempty h2');if(h2)h2.textContent=SRC==='yt'?'Search YouTube, or paste a link':SRC==='qbit'?"Search with qBittorrent's plugins":'Search every indexer at once';
-  const ph=SRC==='yt'?'Search YouTube, or paste a video or playlist link…':SRC==='qbit'?"Search with qBittorrent's plugins…":'Search all indexers…';$('#q').placeholder=ph;$('#q').setAttribute('aria-label',ph);
+  const h2=$('#rempty h2');if(h2)h2.textContent=SRC==='yt'?'Search YouTube, or paste a link':'Search every torrent site at once';
+  const ph=SRC==='yt'?'Search YouTube, or paste a video or playlist link…':'Search torrents…';$('#q').placeholder=ph;$('#q').setAttribute('aria-label',ph);
   if(was!==SRC){const t=TABS[SRC]||{};$('#q').value=t.q||'';
     if(SRC!=='yt'){rows=t.rows||[];selIdx=t.sel??-1;$('#rerrs').innerHTML=t.errs||'';lastQ=t.lastQ||null;$('#qlabel').textContent=t.label||'';$('#watchbtn').hidden=!lastQ}
     else $('#qlabel').textContent=lastYQ?'— '+lastYQ:''}
@@ -1863,10 +1854,11 @@ async function qbPlugins(){const box=$('#qbplist');if(!box)return;
     box.innerHTML=d.plugins.length?`<table class="kinds"><thead><tr><th>Plugin</th><th>Version</th><th>On</th><th></th></tr></thead><tbody>${d.plugins.map(p=>`<tr><td title="${esc(p.url||'')}">${esc(p.fullName||p.name)}</td><td class="dim">${esc(p.version||'')}</td><td><input type="checkbox" ${p.enabled?'checked':''} aria-label="Use ${esc(p.fullName||p.name)}" onchange="qbPlugin('enable',{name:'${esc(p.name)}',on:this.checked})"></td><td><button class="btn sec2 xs" onclick="if(confirm('Remove this plugin from qBittorrent?'))qbPlugin('uninstall',{name:'${esc(p.name)}'})">Remove</button></td></tr>`).join('')}</tbody></table>`
       :'<span class="dim">No plugins installed yet. Paste a plugin\'s address below.</span>'}
   catch(e){box.innerHTML=`<span class="bad">${esc(e.message)}</span>`}}
-async function qbPlugin(a,body){try{await api('/api/qbit/plugins/'+a,{method:'POST',body:JSON.stringify(body||{})});if(a!=='enable')toast(a==='install'?'Installing… it shows up in a few seconds':a==='update'?'Updating plugins…':'Removed','ok')}catch(e){toast(e.message,'bad')}
+async function qbPlugin(a,body){try{await api('/api/qbit/plugins/'+a,{method:'POST',body:JSON.stringify(body||{})});if(a!=='enable')toast(a==='install'?'Installing… it shows up in a few seconds':a==='install-scanarr'?"Scanarr's plugins are installed":a==='update'?'Plugins updated':'Removed','ok')}catch(e){toast(e.message,'bad')}
   setTimeout(qbPlugins,a==='enable'?100:2500)}
 $('#qbpinst').onclick=()=>{const u=$('#qbpurl').value.trim();if(u)qbPlugin('install',{url:u}).then(()=>$('#qbpurl').value='')};
 $('#qbpupd').onclick=()=>qbPlugin('update');
+$('#qbpmine').onclick=()=>qbPlugin('install-scanarr');
 
 /* ✕ / Esc: clear the search on this tab */
 function qclearShow(){$('#qclear').hidden=!$('#q').value}
@@ -1881,11 +1873,11 @@ function helpBox(html){const h=$('#rhelp');h.hidden=!html;if(html){h.innerHTML=h
 const hbtn=(label,fn)=>`<button class="btn sec2" onclick="${fn}">${label}</button>`;
 function tryIn(src,q){setSrc(src);$('#q').value=q;qclearShow();$('#cmd').requestSubmit()}
 function helpTorrent(){if(SRC==='yt')return;const q=lastQ&&lastQ.q;if(!q){helpBox('');return}
-  if(!rows.length){helpBox(`<div style="font-size:15px;color:var(--text)">Nothing found for “${esc(q)}”.</div><div class="acts">${SRC==='prowlarr'?hbtn("Try qBittorrent's plugins",`tryIn('qbit',${esc(JSON.stringify(q))})`):hbtn('Try Prowlarr',`tryIn('prowlarr',${esc(JSON.stringify(q))})`)}${hbtn('Search YouTube for this',`tryIn('yt',${esc(JSON.stringify(q))})`)}</div>`);return}
+  if(!rows.length){helpBox(`<div style="font-size:15px;color:var(--text)">Nothing found for “${esc(q)}”.</div><div class="acts">${hbtn('Search YouTube for this',`tryIn('yt',${esc(JSON.stringify(q))})`)}</div>`);return}
   if(!shown.length){helpBox(`<div style="font-size:15px;color:var(--text)">All ${rows.length} results are hidden by your filters.</div><div class="acts">${hbtn('Reset filters','resetFilters()')}</div>`);return}
   helpBox('')}
 function helpYt(){if(SRC!=='yt')return;const q=lastYQ;if(!q||YT.pl){helpBox('');return}
-  if(!YT.rows.length){helpBox(`<div style="font-size:15px;color:var(--text)">Nothing on YouTube for “${esc(q)}”.</div><div class="acts">${/^https?:/i.test(q)?'':hbtn('Search Prowlarr',`tryIn('prowlarr',${esc(JSON.stringify(q))})`)+hbtn("Try qBittorrent's plugins",`tryIn('qbit',${esc(JSON.stringify(q))})`)}</div>`);return}
+  if(!YT.rows.length){helpBox(`<div style="font-size:15px;color:var(--text)">Nothing on YouTube for “${esc(q)}”.</div><div class="acts">${/^https?:/i.test(q)?'':hbtn('Search torrents for this',`tryIn('torrent',${esc(JSON.stringify(q))})`)}</div>`);return}
   if(!YT.shown.length){helpBox(`<div style="font-size:15px;color:var(--text)">All ${YT.rows.length} results are hidden by your filters.</div><div class="acts">${hbtn('Reset filters','ytReset()')}</div>`);return}
   helpBox('')}
 /* recent searches: a dropdown under the search box */

@@ -1,4 +1,4 @@
-"""Scanarr: one search for all your Prowlarr indexers, send to qBittorrent,
+"""Scanarr: one search across torrent sites (qBittorrent's search plugins) and YouTube, send to qBittorrent,
 clean renames + subtitles for movies and TV, per-type folders for everything else."""
 import asyncio
 import copy
@@ -30,7 +30,7 @@ for _n in ("httpx", "httpcore"):
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 _wake = asyncio.Event()
 SECRET_MASK = "••••••••"
-SECRETS = [("qbit", "password"), ("qbit", "api_key"), ("prowlarr", "api_key"),
+SECRETS = [("qbit", "password"), ("qbit", "api_key"),
            ("opensubtitles", "api_key"), ("opensubtitles", "password"), (None, "tmdb_api_key"),
            ("lookup", "omdb_key"), ("auth", "password")]
 _status = {"last_run": None, "last_error": None}
@@ -105,7 +105,7 @@ async def _test_indexers_periodically():
         if hours > 0:
             try:
                 idx, _ = await indexers.all_indexers(cfg)
-                await indexers.test_many([i for i in idx if i.get("enabled", True)], cfg.get("prowlarr") or {})
+                await indexers.test_many([i for i in idx if i.get("enabled", True)])
             except Exception:
                 pass
         await asyncio.sleep(max(hours, 1) * 3600 if hours > 0 else 3600)
@@ -171,7 +171,7 @@ def _cfg_with_folders():
     return cfg
 
 
-# ---------------- single sign-on gateway to qBittorrent / Prowlarr ----------------
+# ---------------- single sign-on gateway to qBittorrent ----------------
 _METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"]
 
 
@@ -179,17 +179,6 @@ _METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"]
 @app.api_route("/qbit/{path:path}", methods=_METHODS, include_in_schema=False)
 async def qbit_gateway(request: Request, path: str = ""):
     return await proxy.http_proxy("qbit", request, path)
-
-
-@app.api_route("/prowlarr", methods=_METHODS, include_in_schema=False)
-@app.api_route("/prowlarr/{path:path}", methods=_METHODS, include_in_schema=False)
-async def prowlarr_gateway(request: Request, path: str = ""):
-    return await proxy.http_proxy("prowlarr", request, path)
-
-
-@app.websocket("/prowlarr/{path:path}")
-async def prowlarr_ws(ws: WebSocket, path: str):
-    await proxy.ws_proxy("prowlarr", ws, path)
 
 
 @app.websocket("/qbit/{path:path}")
@@ -240,51 +229,20 @@ def logout():
 @app.get("/api/indexers")
 async def list_indexers(refresh: bool = False):
     if refresh:
-        indexers.clear_prowlarr_cache()
+        indexers.clear_plugin_cache()
     idx, errors = await indexers.all_indexers(config.load())
     return {"indexers": [{"name": i["name"], "source": i["source"]} for i in idx], "errors": errors}
 
 
 @app.get("/api/search")
-async def search(q: str, cat: str = "all", src: str = "prowlarr"):
-    """src=prowlarr: your Prowlarr indexers - plus qBittorrent's search plugins when Prowlarr is down
-    (qbit_search "fallback") or always ("always"). src=qbit: only qBittorrent's search plugins."""
+async def search(q: str, cat: str = "all", src: str = "torrent"):
+    """The Torrent tab: qBittorrent's search plugins plus any Torznab feeds you added (see
+    qbitsearch.search_torrents). src=qbit: only the plugins. Apps before 1.9 send "prowlarr" = "torrent"."""
     cfg = config.load()
-    q = q.strip()
-    mode = cfg.get("qbit_search", "fallback")
-    timeout = float(cfg.get("indexer_timeout") or 40)
-
-    async def qbit():
-        return await asyncio.to_thread(qbitsearch.search, cfg, q, cat, min(timeout, 45))
-
-    if src == "qbit":
-        try:
-            out = await qbit()
-        except Exception as e:
-            raise HTTPException(502, str(e)[:300])
-        out["source"] = "qbit"
-    else:
-        idx, errors = await indexers.all_indexers(cfg)
-        extra = asyncio.create_task(qbit()) if mode == "always" else None
-        out = await indexers.search_all(idx, q, cat, timeout=timeout) if idx else {"results": [], "errors": [], "slow": []}
-        out["errors"] = errors + out["errors"]
-        if mode == "fallback" and qbitsearch.prowlarr_down(idx, out, errors):
-            try:
-                qb = await qbit()
-                out["results"], out["fallback"] = qb["results"], "qbit"
-                out["errors"] += qb["errors"]
-            except Exception as e:
-                out["errors"].append({"indexer": "QBit", "error": f"fallback failed too: {str(e)[:200]}"})
-        elif extra:
-            try:
-                qb = await extra
-                out["results"] = indexers.merge_duplicates(out["results"] + qb["results"])
-                out["errors"] += qb["errors"]
-            except Exception as e:
-                out["errors"].append({"indexer": "QBit", "error": str(e)[:200]})
-        if not idx and not out["results"]:
-            raise HTTPException(400, errors[0]["error"] if errors else "No indexers yet. Add your Prowlarr URL and API key in Settings.")
-        out["source"] = "prowlarr"
+    try:
+        out = await qbitsearch.search_torrents(cfg, q, cat, "qbit" if src == "qbit" else "torrent")
+    except RuntimeError as e:
+        raise HTTPException(502, str(e)[:300])
     indexers.annotate(out["results"], cfg.get("prefs") or {})
     await asyncio.to_thread(_mark_library, out["results"], cfg)
     return out
@@ -295,7 +253,7 @@ async def search(q: str, cat: str = "all", src: str = "prowlarr"):
 def qbit_plugins():
     qb = _qb()
     try:
-        return {"plugins": qb.search_plugins(), "mode": config.load().get("qbit_search", "fallback")}
+        return {"plugins": qb.search_plugins()}
     except QBitError as e:
         raise HTTPException(502, f"qBittorrent's search isn't available: {e}")
     finally:
@@ -317,13 +275,16 @@ def qbit_plugin_action(action: str, payload: dict = Body(default={})):
         elif action == "enable":
             qb.plugin_enable(payload["name"], bool(payload.get("on")))
         elif action == "update":
-            qb.plugins_update()
+            qbitsearch.update_plugins(config.load(), qb)
+        elif action == "install-scanarr":     # (re)install Scanarr's own plugins: Knaben, The Pirate Bay, YTS
+            qbitsearch.install_plugins(config.load(), qb, list(qbitsearch.CATALOGUE))
         else:
             raise HTTPException(400, "unknown action")
     except QBitError as e:
         raise HTTPException(502, str(e))
     finally:
         qb.close()
+    indexers.clear_plugin_cache()
     return {"ok": True}
 
 
@@ -360,13 +321,10 @@ async def indexer_health():
         tot = h.get("ok", 0) + h.get("fail", 0)
         status = ("skipped" if indexers.skipped(n) else "failing" if h.get("streak") else
                   "slow" if (h.get("last_ms") or 0) > 500 * float(config.load().get("indexer_timeout") or 40) else "ok" if tot else "unknown")
-        err = h.get("last_error") or ""
         out.append({"name": n, "status": status, "last_ms": h.get("last_ms"), "success": round(100 * h.get("ok", 0) / tot) if tot else None,
-                    "cloudflare": bool(re.search(r"cloudflare|flaresolverr|captcha|challenge", err, re.I)) and status in ("failing", "skipped"),
                     "searches": tot, "last_error": h.get("last_error"), "test": indexers.TESTS.get(n),
                     "skip_mins": max(0, int((h.get("skip_until", 0) - _t.time()) / 60)) if indexers.skipped(n) else 0})
-    st = config.load().get("stack") or {}
-    return {"indexers": out, "errors": errors, "flaresolverr": bool(st.get("flaresolverr")), "managed": bool(st.get("managed"))}
+    return {"indexers": out, "errors": errors, "managed": bool((config.load().get("stack") or {}).get("managed"))}
 
 
 @app.post("/api/indexers/test")
@@ -380,7 +338,7 @@ async def indexers_test(payload: dict = Body(default={})):
         idx = [i for i in idx if i["name"] in names]
     if not idx:
         raise HTTPException(400, errors[0]["error"] if errors else "No indexers to test.")
-    res = await indexers.test_many(idx, cfg.get("prowlarr") or {}, fresh=not names or bool(payload.get("fresh")))
+    res = await indexers.test_many(idx, fresh=not names or bool(payload.get("fresh")))
     return {"results": res, "errors": errors}
 
 
@@ -422,9 +380,9 @@ def preview(title: str, kind: str = "movies"):
             "exists": os.path.relpath(found, config.completed_dir(cfg)) if found else None}
 
 
-def _add_to_qbit(kind, size=0, force=False, url=None, torrent=None, source="prowlarr"):
+def _add_to_qbit(kind, size=0, force=False, url=None, torrent=None):
     """Send a magnet/link (url) or a .torrent file (torrent=(filename, bytes)) to qBittorrent, after checking
-    there's room for it. It downloads into Temp/<source> and, once finished, lands in Unsorted (movies/TV)
+    there's room for it. It downloads into Temp/QBit and, once finished, lands in Unsorted (movies/TV)
     or its own folder (other kinds)."""
     cfg = _cfg_with_folders()
     if kind not in config.KINDS:
@@ -442,7 +400,7 @@ def _add_to_qbit(kind, size=0, force=False, url=None, torrent=None, source="prow
     savepath = config.save_dir(cfg, kind)
     qb = _qb()
     try:
-        args = (url, cat, _qpath(cfg, savepath), _qpath(cfg, config.temp_dir(cfg, source if source in ("prowlarr", "qbit") else "qbit")) or None)
+        args = (url, cat, _qpath(cfg, savepath), _qpath(cfg, config.temp_dir(cfg, "qbit")) or None)
         qb.add(*args, torrent=torrent) if torrent else qb.add(*args)
     except QBitError as e:
         raise HTTPException(502, str(e))
@@ -453,8 +411,7 @@ def _add_to_qbit(kind, size=0, force=False, url=None, torrent=None, source="prow
 
 @app.post("/api/send")
 def send(payload: dict = Body(...)):
-    return _add_to_qbit(payload.get("kind"), payload.get("size"), payload.get("force"), url=payload["download"],
-                        source="qbit" if payload.get("source") == "qbit" else "prowlarr")
+    return _add_to_qbit(payload.get("kind"), payload.get("size"), payload.get("force"), url=payload["download"])
 
 
 # ---------------- adding torrents by hand (file, magnet, phone share, magnet handler) ----------------
@@ -495,7 +452,7 @@ def add_inspect(payload: dict = Body(...)):
 def add_torrent(payload: dict = Body(...)):
     info, url, torrent = _torrent_from(payload)
     kind = payload.get("kind") or addtorrent.guess_kind(info["name"], info["files"])
-    r = _add_to_qbit(kind, info["size"], payload.get("force"), url=url, torrent=torrent, source="qbit")
+    r = _add_to_qbit(kind, info["size"], payload.get("force"), url=url, torrent=torrent)
     activity.log(info["name"], "added", r["savepath"], "added by hand" + (" (.torrent file)" if torrent else ""))
     return {**r, "name": info["name"], "kind": kind}
 
@@ -542,9 +499,8 @@ def peek_start(payload: dict = Body(...)):
             raise HTTPException(409, "Already in qBittorrent.")
         if not existing:
             savepath = config.save_dir(cfg, kind)
-            src = "qbit" if payload.get("source") == "qbit" else "prowlarr"
             qb.add(payload["download"], cfg["categories"].get(kind, kind), _qpath(cfg, savepath),
-                   _qpath(cfg, config.temp_dir(cfg, src)) or None, metadata_only=True, tags=processor.PEEK_TAG)
+                   _qpath(cfg, config.temp_dir(cfg, "qbit")) or None, metadata_only=True, tags=processor.PEEK_TAG)
     except QBitError as e:
         raise HTTPException(502, str(e))
     finally:
@@ -1018,12 +974,11 @@ def setup_status():
 
 @app.get("/api/apps")
 async def apps(request: Request, refresh: bool = False):
-    """Apps panel: qBittorrent/Prowlarr (opened through Scanarr), Jellyfin, versions, setup report, updates."""
+    """Apps panel: qBittorrent (opened through Scanarr), versions, setup report, updates."""
     from . import bootstrap, fswatch, updates
     from .version import REPO, __version__
     cfg = config.load()
     st = cfg.get("stack") or {}
-    host = request.url.hostname or "localhost"
     tg = proxy.targets(cfg) if st.get("managed") else {}
 
     def qbit_part():
@@ -1036,38 +991,10 @@ async def apps(request: Request, refresh: bool = False):
         finally:
             qb.close()
 
-    async def prowlarr_part():
-        p = cfg["prowlarr"]
-        if not p.get("api_key"):
-            return {"ok": False, "msg": "not set up"}
-        try:
-            async with httpx.AsyncClient(timeout=8) as c:
-                r = await c.get(p["url"].rstrip("/") + "/api/v1/system/status", headers={"X-Api-Key": p["api_key"]})
-                r.raise_for_status()
-                return {"ok": True, "version": r.json().get("version")}
-        except Exception as e:
-            return {"ok": False, "msg": str(e)[:120]}
-
-    async def flaresolverr_part():
-        if not st.get("flaresolverr"):
-            return None
-        from .stack import FLARESOLVERR_PORT
-        try:
-            async with httpx.AsyncClient(timeout=6) as c:
-                r = await c.get(f"http://flaresolverr:{FLARESOLVERR_PORT}/")
-                r.raise_for_status()
-                d = r.json()
-                return {"ok": True, "version": d.get("version"), "msg": d.get("msg")}
-        except Exception as e:
-            return {"ok": False, "msg": str(e)[:120] or e.__class__.__name__}
-
-    q, pr, fs = await asyncio.gather(asyncio.to_thread(qbit_part), prowlarr_part(), flaresolverr_part())
+    q = await asyncio.to_thread(qbit_part)
     out = {
         "scanarr": {"version": __version__, "repo": REPO, "managed": bool(st.get("managed"))},
         "qbit": {**q, "open": "/qbit/" if "qbit" in tg else None, "torrent_port": st.get("torrent_port")},
-        "prowlarr": {**pr, "open": "/prowlarr/" if "prowlarr" in tg else None},
-        "flaresolverr": ({**fs, "wired": (bootstrap.report().get("flaresolverr") or {})} if fs else None),
-        "jellyfin": ({"open": f"{request.url.scheme}://{host}:{st.get('jellyfin_port') or 8096}/"} if st.get("jellyfin") else None),
         "setup": {"done": bool(st.get("bootstrap_done")), "report": bootstrap.report()} if st.get("managed") else None,
         "update": await asyncio.to_thread(updates.info, refresh),
         "library": activity.kv_json("library_stats") or {},
@@ -1327,15 +1254,19 @@ async def health():
     cfg = config.load()
     out = {"worker": _status, "progress": _progress(), "reviews": len(activity.reviews()), "subs_pending": activity.pending_subs_count(),
            "watch_hits": sum(len(w["hits"]) for w in activity.watches())}
-    # Prowlarr
+    # torrent search: qBittorrent's search plugins
     try:
-        found = await indexers.prowlarr_indexers(cfg["prowlarr"])
-        out["prowlarr"] = {"ok": bool(found) or not cfg["prowlarr"].get("api_key"),
-                           "msg": f"{len(found)} indexers" if cfg["prowlarr"].get("api_key") else "not set up",
-                           "count": len(found), "names": [i["name"] for i in found],
-                           "failing": [i["name"] for i in found if (indexers.TESTS.get(i["name"]) or {}).get("ok") is False]}
+        found, errs = await indexers.all_indexers(cfg)
+        found = [i for i in found if i.get("source") == "qbit"]
+        if errs and not found:
+            raise RuntimeError(errs[0]["error"])
+        out["torrent"] = {"ok": bool(found), "label": "Torrent sites",
+                          "msg": f"{len(found)} sites" if found else "no search plugins yet",
+                          "count": len(found), "names": [i["name"] for i in found],
+                          "failing": [i["name"] for i in found if (indexers.TESTS.get(i["name"]) or {}).get("ok") is False]}
     except Exception as e:
-        out["prowlarr"] = {"ok": False, "msg": str(e)[:120], "count": 0, "names": [], "failing": []}
+        out["torrent"] = {"ok": False, "label": "Torrent sites", "msg": str(e)[:120], "count": 0, "names": [], "failing": []}
+    out["prowlarr"] = out["torrent"]     # the name apps before 1.9 read
 
     # qBit + folders + disk
     def qbit_part():
@@ -1460,7 +1391,7 @@ def put_settings(new: dict = Body(...)):
             raise HTTPException(400, f"Folder name for {k} must be a single folder name, e.g. Movies")
         new["subfolders"][k] = name
     saved = config.save(new)
-    indexers.clear_prowlarr_cache()
+    indexers.clear_plugin_cache()
     folders.clear()
     _health_cache["ts"] = 0
     wake()
@@ -1531,7 +1462,7 @@ async def restore(request: Request):
     if db:
         activity.restore_from_bytes(db)
     folders.clear()
-    indexers.clear_prowlarr_cache()
+    indexers.clear_plugin_cache()
     _health_cache["ts"] = 0
     new_auth = auth.ensure(announce=True)
     relogin = (new_auth["username"], new_auth["password"]) != (old_auth["username"], old_auth["password"])
@@ -1683,16 +1614,6 @@ def test_opensubtitles():
     if status == "error":
         raise HTTPException(400, msg)
     return {"ok": status == "ok", "status": status, "message": msg}
-
-
-@app.post("/api/test/prowlarr")
-async def test_prowlarr():
-    indexers.clear_prowlarr_cache()
-    try:
-        found = await indexers.prowlarr_indexers(config.load()["prowlarr"])
-    except Exception as e:
-        raise HTTPException(502, str(e)[:200])
-    return {"ok": True, "indexers": [i["name"] for i in found]}
 
 
 @app.post("/api/test/indexer")

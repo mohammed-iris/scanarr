@@ -7,7 +7,7 @@ from tests.test_stack import answers
 
 
 def nas_compose(**kw):
-    return stack.compose(answers(jellyfin=True, updater=True, temp="/volume2/scanarr/temp",
+    return stack.compose(answers(updater=True, temp="/volume2/scanarr/temp",
                                  completed="/volume1/media", config="/volume2/docker/scanarr", **kw))
 
 
@@ -23,7 +23,6 @@ def test_changes_collection_everywhere_it_is_used():
     for svc in ("init", "qbittorrent", "scanarr"):
         assert "/volume1/My Collection:/data/completed" in d["services"][svc]["volumes"]
         assert "/volume2/scanarr/temp:/data/temp" in d["services"][svc]["volumes"]       # Temp untouched
-    assert "/volume1/My Collection:/media:ro" in d["services"]["jellyfin"]["volumes"]
     assert agent.mounts(new)["config"] == "/volume2/docker/scanarr"                      # Config untouched
 
 
@@ -55,7 +54,7 @@ def test_switches_over_after_checking(stackdir, monkeypatch):
     monkeypatch.setattr(setup_app, "check_folder", lambda p, role, kind, other=None: {"status": "ok", "messages": ["900 GB free"]})
     agent.run_folders(None, "/volume1/Collection")
     assert agent.JOB["ok"] is True and agent.mounts(path.read_text())["completed"] == "/volume1/Collection"
-    assert calls and calls[0][0] == "up" and "scanarr" in calls[0] and "jellyfin" in calls[0]
+    assert calls and calls[0][0] == "up" and calls[0][-2:] == ("qbittorrent", "scanarr")
     assert (path.parent / "compose.yml.before-folders").exists()
 
 
