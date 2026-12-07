@@ -180,6 +180,12 @@ class BootQ(FakeQ):
     def version(self):
         return "v5.3.1"
 
+    def search_plugins(self):
+        return [{"name": "jackett", "enabled": True}, {"name": "yts", "enabled": True}]
+
+    def plugin_enable(self, name, on):
+        self.calls.append(("enable", name, on))
+
     def ensure_category(self, c):
         pass
 
@@ -202,7 +208,8 @@ def test_bootstrap_installs_the_plugins(monkeypatch):
     monkeypatch.setattr(qbitsearch, "install_plugins", install)
     assert bootstrap.run(config.load()) is True and q.prefs["max_ratio"] == 0
     assert asked == [["yts", "knaben"]] and config.load()["stack"]["bootstrap_done"]
-    assert "YTS 1.10" in bootstrap.report()["indexers"]["msg"]
+    assert "YTS 1.10" in bootstrap.report()["indexers"]["msg"] and "turned off 1 other plugin" in bootstrap.report()["indexers"]["msg"]
+    assert ("enable", "jackett", False) in q.calls
     q.prefs.clear()
     # once a day: updates (not every cycle)
     updated = []

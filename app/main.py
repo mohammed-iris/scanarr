@@ -248,6 +248,61 @@ async def search(q: str, cat: str = "all", src: str = "torrent"):
     return out
 
 
+# A search the page can follow: start it, then ask for its progress (each site: searching / done, how many
+# results so far, how long). Starting a new one cancels the one before, so an older search can never
+# answer after a newer one.
+SEARCHES = {}                 # id -> job
+_search_seq = [0]
+
+
+async def _run_search(job, cfg):
+    try:
+        out = await qbitsearch.search_torrents(cfg, job["q"], job["cat"], progress=job["sites"], cancel=job["cancel"])
+        if job["cancel"].is_set():
+            return
+        indexers.annotate(out["results"], cfg.get("prefs") or {})
+        await asyncio.to_thread(_mark_library, out["results"], cfg)
+        job["result"] = out
+    except Exception as e:
+        job["error"] = str(e)[:300]
+    finally:
+        job["done"], job["seconds"] = True, round(time.monotonic() - job["t0"], 1)
+
+
+@app.post("/api/search/start")
+async def search_start(payload: dict = Body(...)):
+    q = str(payload.get("q") or "").strip()
+    if not q:
+        raise HTTPException(400, "Type something to search for.")
+    for old in SEARCHES.values():
+        old["cancel"].set()
+    _search_seq[0] += 1
+    sid = str(_search_seq[0])
+    job = {"id": sid, "q": q, "cat": payload.get("cat") or "all", "sites": [], "done": False, "result": None,
+           "error": None, "seconds": None, "t0": time.monotonic(), "cancel": threading.Event()}
+    for k in [k for k, v in SEARCHES.items() if v["done"]][:-3]:       # keep a few finished ones
+        SEARCHES.pop(k, None)
+    SEARCHES[sid] = job
+    job["task"] = asyncio.create_task(_run_search(job, config.load()))
+    return {"id": sid}
+
+
+@app.get("/api/search/progress")
+def search_progress(id: str):
+    job = SEARCHES.get(id)
+    if not job:
+        raise HTTPException(404, "That search is gone (a newer one replaced it).")
+    out = {"id": id, "q": job["q"], "done": job["done"], "cancelled": job["cancel"].is_set(),
+           "seconds": job["seconds"] if job["done"] else round(time.monotonic() - job["t0"], 1),
+           "sites": [{k: s.get(k) for k in ("name", "status", "count", "seconds")} for s in job["sites"]]}
+    if job["done"]:
+        if job["error"]:
+            out["error"] = job["error"]
+        elif job["result"] is not None:
+            out["result"] = job["result"]
+    return out
+
+
 # ---------------- qBittorrent search plugins ----------------
 @app.get("/api/qbit/plugins")
 def qbit_plugins():

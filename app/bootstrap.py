@@ -71,6 +71,13 @@ def search_plugins(cfg, qb):
     ok = [f"{qbitsearch.CATALOGUE[n]} {v}" for n, v in got.items() if v]
     missing = [qbitsearch.CATALOGUE[n] for n, v in got.items() if not v]
     msg = f"search plugins ready: {', '.join(ok) or 'none'}" + (f"; couldn't install: {', '.join(missing)}" if missing else "")
+    # once: other plugins (e.g. ones qBittorrent came with) are turned off, so a search waits only for these
+    # sites. They stay installed: turn them on in Settings when you want them. Never again after that.
+    if ok and activity.kv_get("plugins_trimmed") is None:
+        off = qbitsearch.disable_others(qb)
+        activity.kv_set("plugins_trimmed", str(time.time()))
+        if off:
+            msg += f"; turned off {len(off)} other plugin{'s' if len(off) != 1 else ''} (Settings turns them back on)"
     _report("indexers", not missing, msg)
     if missing and not ok:
         raise RuntimeError(msg)
