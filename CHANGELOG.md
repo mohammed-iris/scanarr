@@ -5,6 +5,8 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.9.3] - 2026-12-07
+
 ### Fixed
 - **Adult torrents always go to Extras.** A torrent added as Other (or with no type) that is adult is filed in `Extras/`, like Movies and TV already were. Scanarr's Knaben and The Pirate Bay plugins now pass on the site's adult category, so search knows it too.
 - **The tracker's `.nfo` and `.txt` files are removed** from finished Extras and Other downloads, as they already were for Movies and TV. A single adult video is filed as `Extras/<Studio>/Name.mp4`, without a folder around it.
