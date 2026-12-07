@@ -29,7 +29,7 @@ unsorted={"approve":True,"check":{"state":"idle"},"items":[
 folders={"ts":1764800000,"folders":[{"name":"Movies","kind":"movies","count":412,"path":"/data/completed/Movies"},{"name":"TV","kind":"tv","count":38,"path":"/x"},{"name":"Extras","kind":"xxx","count":39,"path":"/x"},{"name":"Unsorted","kind":"unsorted","count":7,"path":"/x"}]}
 browse={"path":"TV/English","host":"/data/completed/TV/English","items":[{"name":n,"dir":True,"size":0,"mtime":1764000000} for n in ["Breaking Bad","Chernobyl","Cosmos A Spacetime Odyssey","Fargo","Severance"]]+[{"name":"notes.txt","dir":False,"size":1200,"mtime":1764000000}]}
 matches=[{"title":"Kumbalangi Nights","year":2019,"id":572334,"poster":None},{"title":"Kumbalangi","year":2014,"id":1,"poster":None}]
-health={"version":"1.7.0","prowlarr":{"ok":True},"qbit":{"ok":True},"worker":{},"progress":{},"reviews":5,"subs_pending":0,"watch_hits":0,"folders":{}}
+health={"version":"1.9.2","torrent":{"ok":True,"label":"Torrent sites","count":3,"names":["Knaben","The Pirate Bay","YTS"],"failing":[]},"qbit":{"ok":True},"worker":{},"progress":{},"reviews":5,"subs_pending":0,"watch_hits":0,"folders":{}}
 def h(r, req=None):
     u=r.request.url
     J=lambda o:r.fulfill(body=json.dumps(o),content_type='application/json')
@@ -45,7 +45,7 @@ def h(r, req=None):
     if '/api/youtube/jobs' in u: return J({"jobs":[],"counts":{}})
     if '/api/downloads' in u: return J({"torrents":[],"dl_speed":0,"up_speed":0})
     if '/api/memory' in u: return J({"path":"/config/scanarr-memory.json","size":2048,"rules":3,"organized":41})
-    if '/api/settings' in u: return J({"indexers":[],"subtitle_languages":["en","ml"],"qbit":{},"prowlarr":{},"youtube":{},"categories":{},"subfolders":{},"torznab":[]})
+    if '/api/settings' in u: return J({"indexers":[],"subtitle_languages":["en","ml"],"qbit":{},"youtube":{},"categories":{},"subfolders":{},"torznab":[]})
     return J({})
 FAILS=[]
 def check(name, ok):
