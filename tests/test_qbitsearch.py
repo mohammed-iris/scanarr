@@ -72,7 +72,7 @@ def test_search_with_no_plugins_says_so():
 
 
 def _fake_search(results):
-    def f(cfg, q, cat, timeout):
+    def f(cfg, q, cat, timeout, *a, **k):
         return {"results": [qbitsearch.normalize(r) for r in results if qbitsearch.normalize(r)], "errors": [], "plugins": ["p"]}
     return f
 
@@ -105,7 +105,7 @@ def test_a_qbit_error_is_a_502(monkeypatch):
     async def idx(cfg):
         return [], []
 
-    def broken(cfg, q, cat, timeout):
+    def broken(cfg, q, cat, timeout, *a, **k):
         raise RuntimeError("qBittorrent's search isn't available: 409")
     monkeypatch.setattr(indexers, "all_indexers", idx)
     monkeypatch.setattr(qbitsearch, "search", broken)
@@ -178,3 +178,131 @@ def test_plugin_install_needs_a_py_link():
 def test_shared_video_link_reaches_the_add_box():
     assert addtorrent.find_link("Watch this", "https://youtu.be/dhIHm7EvOZ4", "") == "https://youtu.be/dhIHm7EvOZ4"
     assert addtorrent.find_link("x " + MAG, "https://youtu.be/dhIHm7EvOZ4") == MAG
+
+
+class SitesQB:
+    """One qBittorrent search per site: each answers after its own number of polls."""
+    def __init__(self, plugins, polls, results=None):
+        self.plugins = [{"name": n, "fullName": n.upper(), "enabled": True} for n in plugins]
+        self.polls, self.results = dict(polls), results or {}
+        self.started, self.deleted, self.seen = {}, [], {}
+
+    def search_plugins(self):
+        return self.plugins
+
+    def search_start(self, q, cat, plugins="enabled"):
+        sid = len(self.started) + 1
+        self.started[sid] = plugins
+        return sid
+
+    def search_status(self, sid):
+        self.seen[sid] = self.seen.get(sid, 0) + 1
+        name = self.started[sid]
+        done = self.seen[sid] >= self.polls.get(name, 1)
+        return {"id": sid, "status": "Stopped" if done else "Running", "total": self.seen[sid]}
+
+    def search_results(self, sid):
+        return {"results": self.results.get(self.started[sid], [])}
+
+    def search_delete(self, sid):
+        self.deleted.append(sid)
+
+    def close(self):
+        pass
+
+
+def test_each_site_is_its_own_search_with_live_progress(monkeypatch):
+    monkeypatch.setattr(qbitsearch, "POLL", 0)
+    qb = SitesQB(["knaben", "thepiratebay", "yts"], {"knaben": 1, "thepiratebay": 3, "yts": 2},
+                 results={"knaben": [R[1]], "thepiratebay": [R[0]]})
+    prog = []
+    out = qbitsearch.search(config.load(), "night", qb=qb, progress=prog)
+    assert list(qb.started.values()) == ["knaben", "thepiratebay", "yts"] and sorted(qb.deleted) == [1, 2, 3]
+    assert [(s["name"], s["status"]) for s in prog] == [("KNABEN", "done"), ("THEPIRATEBAY", "done"), ("YTS", "done")]
+    assert [s["count"] for s in prog] == [1, 3, 2] and all(s["seconds"] is not None for s in prog)
+    assert len(out["results"]) == 1 and set(out["results"][0]["sources"]) == {"KNABEN", "THEPIRATEBAY"}
+
+
+def test_many_plugins_share_the_last_search(monkeypatch):
+    monkeypatch.setattr(qbitsearch, "POLL", 0)
+    qb = SitesQB(["a", "b", "c", "d", "e", "f"], {})
+    prog = []
+    qbitsearch.search(config.load(), "x", qb=qb, progress=prog)
+    assert list(qb.started.values()) == ["a", "b", "c", "d|e|f"]          # never more than MAX_JOBS at once
+    assert prog[-1]["name"] == "3 other plugins"
+
+
+def test_a_stuck_site_times_out_and_the_others_still_count(monkeypatch):
+    monkeypatch.setattr(qbitsearch, "POLL", 0.01)
+    qb = SitesQB(["knaben", "slow"], {"knaben": 1, "slow": 10 ** 6}, results={"knaben": [R[1]]})
+    prog = []
+    out = qbitsearch.search(config.load(), "x", timeout=0.2, qb=qb, progress=prog)
+    assert [s["status"] for s in prog] == ["done", "timeout"] and len(out["results"]) == 1
+    assert out["errors"][0]["indexer"] == "SLOW" and out["errors"][0]["timeout"]
+
+
+def test_a_cancelled_search_stops_and_cleans_up(monkeypatch):
+    import threading
+    monkeypatch.setattr(qbitsearch, "POLL", 0)
+    qb = SitesQB(["knaben"], {"knaben": 10 ** 6})
+    stop = threading.Event()
+    stop.set()
+    prog = []
+    out = qbitsearch.search(config.load(), "x", qb=qb, progress=prog, cancel=stop)
+    assert prog[0]["status"] == "cancelled" and out["results"] == [] and qb.deleted == [1]
+
+
+def test_a_new_search_replaces_the_old_one(monkeypatch):
+    """The page shows only the newest search: starting one cancels the one before."""
+    import threading
+    gate = threading.Event()
+    seen = []
+
+    async def slow(cfg, q, cat="all", src="torrent", progress=None, cancel=None):
+        seen.append(q)
+        progress.append({"name": "Knaben", "status": "running", "count": 4, "seconds": None})
+        while not gate.is_set() and not cancel.is_set():
+            await asyncio.sleep(0.01)
+        progress[0].update(status="done", seconds=0.1)
+        return {"results": [{"title": f"{q}.2020.1080p", "indexer": "Knaben", "size": 1, "seeders": 1, "kind": "movies",
+                             "category": "Movies"}], "errors": []}
+    monkeypatch.setattr(qbitsearch, "search_torrents", slow)
+    monkeypatch.setattr(main, "_mark_library", lambda results, cfg: None)
+
+    async def run():
+        a = (await main.search_start({"q": "old"}))["id"]
+        await asyncio.sleep(0.05)
+        p = main.search_progress(a)
+        assert not p["done"] and p["sites"][0] == {"name": "Knaben", "status": "running", "count": 4, "seconds": None}
+        b = (await main.search_start({"q": "new"}))["id"]
+        await asyncio.sleep(0.05)
+        assert main.search_progress(a)["cancelled"] and "result" not in main.search_progress(a)
+        gate.set()
+        for _ in range(100):
+            if main.search_progress(b)["done"]:
+                break
+            await asyncio.sleep(0.01)
+        return main.search_progress(b)
+    out = asyncio.run(run())
+    assert "error" not in out, out.get("error")
+    assert seen == ["old", "new"] and [r["title"] for r in out["result"]["results"]] == ["new.2020.1080p"]
+    with pytest.raises(HTTPException):
+        main.search_progress("nope")
+
+
+def test_other_plugins_are_turned_off_once():
+    from app import activity, bootstrap
+    qb = FakePluginQB()
+    qb.installed.update(jackett={"name": "jackett", "version": "4", "enabled": True},
+                        eztv={"name": "eztv", "version": "1", "enabled": False})
+    assert qbitsearch.disable_others(qb) == ["jackett"] and not qb.installed["jackett"]["enabled"]
+    qb.installed["jackett"]["enabled"] = True          # you turned it back on in Settings
+    import app.qbitsearch as qs
+    orig = qs.install_plugins
+    qs.install_plugins = lambda cfg, qb, names, wait=40: {n: "1.0" for n in names}
+    try:
+        activity.kv_set("plugins_trimmed", "1")        # trimmed before: a Repair leaves your choice alone
+        bootstrap.search_plugins({"stack": {"indexers": ["yts"]}}, qb)
+    finally:
+        qs.install_plugins = orig
+    assert qb.installed["jackett"]["enabled"]

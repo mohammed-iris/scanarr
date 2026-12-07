@@ -102,6 +102,8 @@ body.noside #work{grid-template-columns:48px 0 1fr}body.noside #side{display:non
 .btn.sec2{background:var(--l2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line2)}.btn.sec2:hover{background:var(--hover2)}
 .btn.xs{padding:1px 8px;font-size:12px}
 .pill{font-size:11px;border-radius:9px;padding:0 8px;background:var(--l3);color:var(--dim)}
+.sitechip{display:inline-flex;align-items:center;gap:4px;font-size:12px;border-radius:9px;padding:1px 8px;margin:2px 2px 0 0;background:var(--l3);color:var(--dim)}.sitechip b{color:var(--fg,inherit);font-weight:600}.sitechip.ok{color:var(--ok)}.sitechip.warn{color:var(--warn)}.sitechip.bad{color:var(--bad)}
+.spin{display:inline-block;width:9px;height:9px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .pill.bad{background:var(--badbg);color:var(--bad)}
 .pill.warn{background:var(--warnbg);color:var(--warn)}
 .srcseg{display:flex;gap:2px;background:var(--input);border:1px solid var(--line);border-radius:8px;padding:2px;flex:none}
@@ -899,13 +901,30 @@ $('#cmd').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(
   if(/^https?:\/\/\S+$/i.test(q)&&!/\.torrent(\?\S*)?$/i.test(q)){if(SRC!=='yt')setSrc('yt');$('#q').value=q;qclearShow();return ytSearch(q)}   // a video link: YouTube tab
   if(/^https?:\/\/\S+\.torrent(\?\S*)?$/i.test(q)){$('#q').value='';qclearShow();openAdd({magnet:q});return}
   if(SRC==='yt')return ytSearch(q);
-  show('search');recentAdd(q);$('#qlabel').textContent='— '+q;$('#rcount').textContent='Searching torrent sites…';G.open.clear();$('#rerrs').innerHTML='';
+  const my=++SEARCH_SEQ,cat=$('#cat').value;
+  show('search');recentAdd(q);$('#qlabel').textContent='— '+q;G.open.clear();$('#rerrs').innerHTML='';
+  rows=[];F.idx.clear();F.lang.clear();selIdx=-1;drawSide();          // nothing from the previous search stays on screen
   $('#rhelp').hidden=true;$('#rempty').hidden=true;$('#rtable').hidden=false;$('#rtable tbody').innerHTML=skelRows(7);
-  try{const d=await api(`/api/search?q=${encodeURIComponent(q)}&cat=${$('#cat').value}&src=torrent`);rows=d.results.map(r=>({...r,quality:r.quality||quality(r.title),flags:r.flags||[],langs:langsOf(r.title)}));F.idx.clear();F.lang.clear();selIdx=-1;
-    lastQ={q,cat:$('#cat').value};$('#watchbtn').hidden=false;
-    $('#rerrs').innerHTML=errPills(d);checkPills();render();drawSide();
+  $('#rcount').innerHTML=searchLine({sites:[],seconds:0});
+  try{const s=await api('/api/search/start',{method:'POST',body:JSON.stringify({q,cat})});let d;
+    for(;;){await new Promise(r=>setTimeout(r,450));if(my!==SEARCH_SEQ)return;          // a newer search took over
+      d=await api('/api/search/progress?id='+s.id);if(my!==SEARCH_SEQ)return;
+      if(d.done)break;$('#rcount').innerHTML=searchLine(d)}
+    if(d.error)throw new Error(d.error);if(!d.result)return;
+    const res=d.result;rows=res.results.map(r=>({...r,quality:r.quality||quality(r.title),flags:r.flags||[],langs:langsOf(r.title)}));
+    lastQ={q,cat};$('#watchbtn').hidden=false;LASTSITES=d;
+    $('#rerrs').innerHTML=siteSummary(d)+' '+errPills(res);checkPills();render();drawSide();
     if(shown.length)select(0)}
-  catch(err){rows=[];render();$('#rcount').innerHTML=`<span class="bad">${esc(err.message)}</span>`}};
+  catch(err){if(my!==SEARCH_SEQ)return;rows=[];render();$('#rcount').innerHTML=`<span class="bad">${esc(err.message)}</span>`}};
+/* live search progress: each site's state, results found so far and time, straight from qBittorrent */
+let SEARCH_SEQ=0,LASTSITES=null;
+const SITE_ICON={running:'<span class="spin"></span>',done:'✓',timeout:'⏱',failed:'✕',cancelled:'–'};
+function siteChip(s){const cls=s.status==='done'?'ok':s.status==='running'?'':s.status==='timeout'?'warn':'bad';
+  return `<span class="sitechip ${cls}" title="${esc(s.name)}: ${s.status}${s.seconds!=null?' after '+s.seconds+' s':''}">${SITE_ICON[s.status]||''} ${esc(s.name)} <b>${s.count||0}</b></span>`}
+function searchLine(d){const n=d.sites?.length||0,run=(d.sites||[]).filter(s=>s.status==='running').length,
+    what=!n?'Searching torrent sites':run?`Searching ${run} of ${n} site${n>1?'s':''}`:'All sites answered, sorting results';
+  return `<span class="dim">${what}… ${Math.round(d.seconds||0)} s</span> ${(d.sites||[]).map(siteChip).join(' ')}`}
+function siteSummary(d){return (d.sites||[]).map(siteChip).join(' ')+` <span class="dim" style="font-size:12px">${d.seconds} s</span>`}
 function skelRows(cols,n=9){return Array.from({length:n},(_,i)=>`<tr class="skrow">${Array.from({length:cols},(_,c)=>`<td><span class="skel" style="width:${c?40+((i*13+c*7)%40):55+((i*17)%35)}%;margin:0"></span></td>`).join('')}</tr>`).join('')}
 function errPills(d){return [...(d.slow||[]).map(x=>`<span class="pill warn" data-n="${esc(x.indexer)}" title="Answered, but took ${x.seconds} s">${esc(x.indexer)} slow (${x.seconds}s)</span>`),
   ...(d.errors||[]).map(x=>x.timeout||x.skipped?`<span class="pill warn" data-n="${esc(x.indexer)}" title="${esc(x.error)}">${esc(x.indexer)} skipped${x.timeout?' (no answer)':''}</span>`

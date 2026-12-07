@@ -5,6 +5,16 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+### Fixed
+- **A new search no longer shows the previous search's results first.** Starting a search stops the one still running, and the list clears straight away instead of keeping the old rows until the new ones arrive.
+
+### Added
+- **Live search progress.** While a torrent search runs, each site shows how many results it has found so far, which sites have answered and how many seconds have passed. A site that doesn't answer within the time limit is marked as skipped, so you can tell a slow site from a stuck search. The finished search keeps a per-site summary.
+
+### Changed
+- **Each site is searched on its own,** so a slow site no longer holds up the others.
+- **Other search plugins are turned off once.** After the update, qBittorrent plugins other than Scanarr's (Knaben, The Pirate Bay, YTS) are turned off one time, so a search waits only for these three. They stay installed: turn any of them back on in qBittorrent's search plugins or Settings, and Scanarr won't turn them off again.
+
 ## [1.9.0] - 2026-12-07
 
 ### Changed

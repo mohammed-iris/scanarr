@@ -69,6 +69,14 @@ def install_plugins(cfg, qb, names, wait=40):
     return {n: (have.get(n) or {}).get("version") for n in names}
 
 
+def disable_others(qb):
+    """Turn off every enabled plugin that isn't one of Scanarr's (they stay installed). Returns their names."""
+    off = [p.get("name") for p in qb.search_plugins() if p.get("enabled") and p.get("name") not in CATALOGUE]
+    for n in off:
+        qb.plugin_enable(n, False)
+    return off
+
+
 def update_plugins(cfg, qb):
     """Daily: fetch newer versions of Scanarr's plugins that are installed (never re-adds one you removed),
     plus qBittorrent's own update check for any other plugins you added."""
@@ -167,12 +175,25 @@ def normalize(r, cat="all", names=None):
             "infohash": h, "comments": indexers._web_link(r.get("descrLink")), "kind": kind, "source": "qbit"}
 
 
-def search(cfg, query, cat="all", timeout=30.0, qb=None):
-    """Run a search with every enabled plugin, wait for it (at most `timeout` s), return
-    {"results": [...], "errors": [...], "plugins": [names]}."""
+MAX_JOBS = 4      # qBittorrent runs at most 5 searches at once; one is left for the watchlist
+POLL = 0.5
+
+
+def _site(names):
+    return {"name": names, "status": "running", "count": 0, "seconds": None}
+
+
+def search(cfg, query, cat="all", timeout=30.0, qb=None, progress=None, cancel=None):
+    """Search with every enabled plugin: one qBittorrent search per site (at most MAX_JOBS; extra plugins
+    share the last one), so each site's progress is known. Waits at most `timeout` s.
+    progress: a list that gets one live entry per site {"name", "status": running|done|timeout|failed|cancelled,
+    "count", "seconds"}. cancel: a threading.Event; set it to stop early (qBittorrent's searches are removed).
+    Returns {"results": [...], "errors": [...], "plugins": [names]}."""
     own = qb is None
     qb = qb or QBit.from_cfg(cfg["qbit"])
-    sid = None
+    progress = progress if progress is not None else []
+    jobs = []                       # (sid or None, progress entry)
+    t0 = time.monotonic()
     try:
         try:
             plugins = [p for p in qb.search_plugins() if p.get("enabled")]
@@ -181,51 +202,109 @@ def search(cfg, query, cat="all", timeout=30.0, qb=None):
         if not plugins:
             return {"results": [], "errors": [{"indexer": "QBit", "error": "no search plugins enabled in qBittorrent (Settings -> qBittorrent search plugins)"}],
                     "plugins": []}
-        try:
-            sid = qb.search_start(query, QB_CATS.get(cat, "all"))
-        except QBitError as e:
-            msg = str(e)
-            if "409" in msg:
-                msg = "qBittorrent can't search right now (too many searches running, or Python is missing in its container)"
-            raise RuntimeError(msg) from e
-        end = time.monotonic() + timeout
-        status = {}
-        while time.monotonic() < end:
-            status = qb.search_status(sid)
-            if status.get("status") == "Stopped":
+        label = {p.get("name"): p.get("fullName") or p.get("name") for p in plugins}
+        groups = [[p.get("name")] for p in plugins[:MAX_JOBS - 1]]
+        rest = [p.get("name") for p in plugins[MAX_JOBS - 1:]]
+        if rest:
+            groups.append(rest)
+        for g in groups:
+            entry = _site(label[g[0]] if len(g) == 1 else f"{len(g)} other plugins")
+            progress.append(entry)
+            try:
+                sid = qb.search_start(query, QB_CATS.get(cat, "all"), plugins="|".join(g))
+            except QBitError as e:
+                msg = str(e)
+                if "409" in msg:
+                    msg = "qBittorrent can't start another search right now (too many running, or Python is missing in its container)"
+                entry.update(status="failed", error=msg[:200])
+                jobs.append((None, entry))
+                continue
+            jobs.append((sid, entry))
+        if not any(sid is not None for sid, _ in jobs):
+            raise RuntimeError(jobs[0][1].get("error") or "qBittorrent didn't start the search")
+        end = t0 + timeout
+        while any(e["status"] == "running" for _, e in jobs):
+            if cancel is not None and cancel.is_set():
+                for _, e in jobs:
+                    if e["status"] == "running":
+                        e["status"] = "cancelled"
                 break
-            time.sleep(1)
-        data = qb.search_results(sid)
-        names = {p.get("name"): p.get("fullName") or p.get("name") for p in plugins}
+            for sid, e in jobs:
+                if sid is None or e["status"] != "running":
+                    continue
+                try:
+                    st = qb.search_status(sid)
+                except QBitError:
+                    continue
+                e["count"] = int(st.get("total") or 0)
+                if st.get("status") == "Stopped":
+                    e.update(status="done", seconds=round(time.monotonic() - t0, 1))
+            if time.monotonic() >= end:
+                for _, e in jobs:
+                    if e["status"] == "running":
+                        e.update(status="timeout", seconds=round(time.monotonic() - t0, 1))
+                break
+            if any(e["status"] == "running" for _, e in jobs):
+                time.sleep(POLL)
+        names = dict(label)
         names.update({re.sub(r"^https?://(www\.)?", "", p.get("url") or "").rstrip("/"): p.get("fullName") for p in plugins if p.get("url")})
-        out = [x for x in (normalize(r, cat, names) for r in data.get("results") or []) if x]
-        errors = [] if status.get("status") == "Stopped" else \
-            [{"indexer": "QBit", "error": f"plugins still searching after {timeout:g} s: showing what came back so far", "timeout": True}]
+        out, errors = [], []
+        for sid, e in jobs:
+            if e["status"] == "failed":
+                errors.append({"indexer": e["name"], "error": e.get("error") or "failed"})
+                continue
+            if sid is None or e["status"] == "cancelled":
+                continue
+            data = qb.search_results(sid)
+            out += [x for x in (normalize(r, cat, names) for r in data.get("results") or []) if x]
+            if e["status"] == "timeout":
+                errors.append({"indexer": e["name"], "error": f"still searching after {timeout:g} s: showing what came back so far",
+                               "timeout": True})
         return {"results": indexers.merge_duplicates(out), "errors": errors, "plugins": [p.get("name") for p in plugins]}
     finally:
-        if sid is not None:
-            try:
-                qb.search_delete(sid)
-            except Exception:
-                pass
+        for sid, _ in jobs:
+            if sid is not None:
+                try:
+                    qb.search_delete(sid)
+                except Exception:
+                    pass
         if own:
             qb.close()
 
 
-async def search_torrents(cfg, q, cat="all", src="torrent"):
+async def search_torrents(cfg, q, cat="all", src="torrent", progress=None, cancel=None):
     """The Torrent tab (and the watchlist): qBittorrent's search plugins plus any Torznab feeds you added,
-    merged. src="qbit": only the plugins. Raises RuntimeError when the search can't run at all."""
+    merged. src="qbit": only the plugins. progress / cancel: see search(); feeds get one entry each.
+    Raises RuntimeError when the search can't run at all."""
     q = q.strip()
     timeout = float(cfg.get("indexer_timeout") or 40)
+    progress = progress if progress is not None else []
 
     async def plugins():
-        return await asyncio.to_thread(search, cfg, q, cat, min(timeout, 45))
+        return await asyncio.to_thread(search, cfg, q, cat, min(timeout, 45), None, progress, cancel)
 
     if src == "qbit":
         return dict(await plugins(), source="qbit")
     idx, errors = await indexers.all_indexers(cfg)
     feeds = [i for i in idx if i.get("source") != "qbit"]
-    jobs = [plugins()] + ([indexers.search_all(feeds, q, cat, timeout=timeout)] if feeds else [])
+    fp = [_site(i.get("name") or i["url"]) for i in feeds if i.get("enabled", True)]
+
+    async def torznab():
+        t0 = time.monotonic()
+        progress.extend(fp)
+        try:
+            res = await indexers.search_all(feeds, q, cat, timeout=timeout)
+        except Exception:
+            for e in fp:
+                e.update(status="failed", seconds=round(time.monotonic() - t0, 1))
+            raise
+        bad = {x.get("indexer") for x in res.get("errors") or []}
+        for e in fp:
+            e.update(status="failed" if e["name"] in bad else "done", seconds=round(time.monotonic() - t0, 1),
+                     count=sum(1 for r in res.get("results") or [] if e["name"] in (r.get("sources") or [r.get("indexer")])))
+        return res
+
+    jobs = [plugins()] + ([torznab()] if feeds else [])
     got = await asyncio.gather(*jobs, return_exceptions=True)
     if isinstance(got[0], Exception) and not feeds:
         raise RuntimeError(str(got[0])[:300])
