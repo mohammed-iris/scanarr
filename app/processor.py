@@ -119,8 +119,9 @@ def _bundled_subs(video_rel, all_files, langs):
 
 
 def _lang_of(match, note, label):
-    """Original language as a folder name: TMDb first, then what a note says, then the release name."""
-    for v in ((match or {}).get("language") if isinstance(match, dict) else None, (note or {}).get("language")):
+    """Language as a folder name: what a note says (you chose it, or your source knows), then the database's
+    original language, then the release name."""
+    for v in ((note or {}).get("language"), (match or {}).get("language") if isinstance(match, dict) else None):
         name = naming.language_name(v) or (naming.LANGUAGES.get(v) if v else None) or \
             (v if v and naming.is_language_folder(v) else None)
         if name:
@@ -1142,6 +1143,8 @@ def unsorted_pass(osub, tmdb, cfg):
             items = e.args[1] if len(e.args) > 1 else []
             for it in items:
                 it["src"] = p
+                if note.get("returned"):          # also when the plan has a problem to fix: it's still a Returned file
+                    it["returned"] = True
             if items:
                 activity.add_review(n, "", kind, e.args[0], items)
                 activity.log(n, "review", "", e.args[0] or "ready to organize")

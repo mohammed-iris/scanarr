@@ -877,6 +877,13 @@ def library_plan(rid: int, payload: dict = Body(...)):
     return {"ok": True, "reason": r.get("reason") or "", "kind": r["kind"]}
 
 
+@app.post("/api/library/fixes/{index}/edit")
+def library_fix_edit(index: int):
+    r = _lib_call(library.edit_fix, index, config.load())
+    wake()
+    return {"ok": True, "result": r}
+
+
 @app.post("/api/library/items/{rid}/names")
 def library_names(rid: int, payload: dict = Body(...)):
     _lib_call(library.set_names, rid, payload.get("names") or [], config.load())

@@ -8,6 +8,13 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 ### Fixed
 - **Collection folders now open from the Unsorted tab.** Clicking Movies, TV, Extras or Other in the sidebar while on Unsorted switches to the Collection tab and opens that folder; before, nothing happened.
 
+### Added
+- **Set language for several files at once.** Tick movies or shows in Unsorted and pick **Set language** next to Set type. The language you choose now wins over the database's original language, for one file or many.
+- **Edit a suggested fix.** A *Fix* row has an **Edit** button: the file moves to Unsorted (status Returned), where its name, title, type and language can all be changed before Organize.
+
+### Fixed
+- A returned file with a problem to fix (for example no year) showed as *Pending* instead of *Returned*.
+
 ### Changed
 - **Unsorted toolbar:** *Scan Unsorted* is now the same **⟳ Refresh** icon as in the Collection tab, *Check Collection* is **Find fixes**, and the *Select all Pending* button is gone (the checkbox in the header selects all; Organize counts only what's ready).
 - **Subtitle limit is shown.** When OpenSubtitles' daily download limit is reached, the status bar says "Subtitles · limit reached", Scanarr stops asking while the limit is in the way, and subtitles that are still missing are looked for again within the hour instead of the next day.

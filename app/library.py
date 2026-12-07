@@ -75,6 +75,8 @@ def unsorted_view(cfg, torrents=None):
     job = reorganize.status()
     if job.get("phase") == "preview" and job.get("state") == "done":
         for i, c in enumerate(job.get("changes") or []):
+            if c.get("dismissed"):
+                continue
             fixes.append({"index": i, "from": c.get("from"), "to": c.get("to"), "why": c.get("why") or "Better name"})
     return {"items": out, "fetching": fetching[:200], "fixes": fixes, "check": {k: job.get(k) for k in ("state", "phase", "done", "total", "error")},
             "approve": bool(cfg.get("approve_moves", True))}
@@ -412,6 +414,21 @@ def _kind_from_path(cfg, full):
         if first == ((cfg.get("subfolders") or {}).get(k) or k).lower():
             return k
     return None
+
+
+def edit_fix(index, cfg):
+    """Edit a suggested fix: the file goes back to Unsorted (status Returned) where every field can be changed,
+    and the fix leaves the list."""
+    job = reorganize.status()
+    changes = job.get("changes") or []
+    if job.get("phase") != "preview" or not 0 <= index < len(changes):
+        raise ValueError("fix not found - run Find fixes again")
+    rel = changes[index].get("from")
+    if not rel:
+        raise ValueError("fix not found")
+    done = send_back(cfg, [rel])
+    reorganize.dismiss(index)
+    return done
 
 
 def send_back(cfg, rels, kind=None):

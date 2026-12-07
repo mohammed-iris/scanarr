@@ -481,7 +481,8 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
           <span class="tgroup"><button class="tb" id="ucheck" title="Find misplaced or badly named items in the Collection">⌕ Find fixes</button></span>
           <span id="ucheckst" class="dim"></span><span class="grow"></span><input id="ufilter" placeholder="Filter…" style="width:200px"></div>
         <div class="selbar" id="uselbar"><b id="uselcount"></b>
-          <span class="tgroup"><select id="utype" class="tb" title="Set type for the ticked items"><option value="">Set type</option><option value="movies">Movie</option><option value="tv">TV</option><option value="xxx">Extras</option><option value="other">Other</option></select></span>
+          <span class="tgroup"><select id="utype" class="tb" title="Set type for the ticked items"><option value="">Set type</option><option value="movies">Movie</option><option value="tv">TV</option><option value="xxx">Extras</option><option value="other">Other</option></select>
+            <select id="ulang" class="tb" title="Set language for the ticked movies and shows"><option value="">Set language</option></select></span>
           <span class="grow"></span><button class="tb txt" onclick="uselClear()">Clear <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
           <span id="uneed" class="dim" hidden style="font-size:12px">Complete the highlighted fields</span><button class="btn" id="ugo">Organize</button></div>
         <div class="ubody"><div class="ulist" id="ulist" tabindex="0"></div><aside class="upane" id="upane"></aside></div>
@@ -1255,7 +1256,8 @@ function uReason(t){return/^no (TMDb )?match/.test(t)?t.replace(/^no (TMDb )?mat
 function uItem(k){return uRows().find(r=>r.key===k)}
 function uPane(){const row=U.cur&&uItem(U.cur);const el=$('#upane');if(!row){el.innerHTML='';return}
   if(row.type==='wait'){el.innerHTML=`<div class="t">${esc(row.x.label)}</div><div class="s">Fetching details and subtitles…</div>`;return}
-  if(row.type==='fix'){const f=row.f;el.innerHTML=`<div class="t">Suggested fix</div><div class="s">${esc(f.why)}</div><div class="sec2h">NOW</div><div class="will">${esc(f.from)}</div><div class="sec2h">WILL BECOME</div><div class="will">${esc(f.to)}</div>${f.why.startsWith('Extras')?'<div class="s" style="margin-top:8px">Its .nfo will be removed.</div>':''}<div class="acts"><button class="btn sec2" onclick="U.cur=null;renderUnsorted()">Close</button></div>`;return}
+  if(row.type==='fix'){const f=row.f;el.innerHTML=`<div class="t">Suggested fix</div><div class="s">${esc(f.why)}</div><div class="sec2h">NOW</div><div class="will">${esc(f.from)}</div><div class="sec2h">WILL BECOME</div><div class="will">${esc(f.to)}</div>${f.why.startsWith('Extras')?'<div class="s" style="margin-top:8px">Its .nfo will be removed.</div>':''}<div class="acts"><button class="btn" id="fedit" title="Moves the file to Unsorted, where you can change its name, type and language">Edit</button><button class="btn sec2" onclick="U.cur=null;renderUnsorted()">Close</button></div>`;
+    $('#fedit').onclick=async()=>{try{await api(`/api/library/fixes/${f.index}/edit`,{method:'POST'});U.cur=null;FO.items={};await loadUnsorted(true);toast('Moved to Unsorted: change it there, then Organize','ok')}catch(e){toast(e.message,'bad')}};return}
   const r=row.r,info=r.info||{},it=r.items[0]||{},many=r.items.length>1,k=r.kind;
   const files=r.items.map(x=>x.dst_rel);const dir=files[0]?files[0].split('/').slice(0,-1).join('/'):'';
   const langs=(S?.subtitle_languages||[]);
@@ -1311,6 +1313,12 @@ $('#ufilter').oninput=()=>renderUnsorted();
 $('#utype').onchange=async e=>{const kind=e.target.value;e.target.value='';if(!kind)return;const ids=[...U.sel].map(uItem).filter(r=>r?.type==='item').map(r=>r.r.id);
   let bad=0;for(const id of ids){try{await api(`/api/library/items/${id}/plan`,{method:'POST',body:JSON.stringify({kind})})}catch{bad++}}
   await loadUnsorted(true);toast(bad?`${bad} couldn't be changed`:`Set to ${KLABEL[kind]}`,bad?'bad':'ok')};
+(()=>{const s=$('#ulang');[...document.querySelectorAll('#langlist option')].forEach(o=>s.add(new Option(o.value,o.value)))})();
+$('#ulang').onchange=async e=>{const language=e.target.value;e.target.value='';if(!language)return;
+  const rows=[...U.sel].map(uItem).filter(r=>r?.type==='item'&&(r.r.kind==='movies'||r.r.kind==='tv'));
+  if(!rows.length){toast('Pick movies or shows: Extras and Other have no language','bad');return}
+  let bad=0;for(const {r} of rows){const info=r.info||{};try{await api(`/api/library/items/${r.id}/plan`,{method:'POST',body:JSON.stringify({kind:r.kind,title:info.title,year:info.year,tmdb_id:info.tmdb_id,language})})}catch{bad++}}
+  await loadUnsorted(true);toast(bad?`${bad} couldn't be changed`:`Language set to ${language} for ${rows.length}`,bad?'bad':'ok')};
 $('#uscan').onclick=async()=>{const b=$('#uscan');b.disabled=true;try{await api('/api/process',{method:'POST'});toast('Looking in Unsorted… new files appear here in a moment')}catch(e){toast(e.message,'bad')}setTimeout(()=>{b.disabled=false;loadUnsorted(true)},4000)};
 $('#ucheck').onclick=async()=>{try{await api('/api/library/check',{method:'POST'});toast('Checking Collection…');setTimeout(()=>loadUnsorted(true),800)}catch(e){toast(e.message,'bad')}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&view==='unsorted'&&U.cur&&innerWidth<=820){U.cur=null;renderUnsorted()}});
