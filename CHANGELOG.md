@@ -5,6 +5,14 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+### Fixed
+- **Adult torrents always go to Extras.** A torrent added as Other (or with no type) that is adult is filed in `Extras/`, like Movies and TV already were. Scanarr's Knaben and The Pirate Bay plugins now pass on the site's adult category, so search knows it too.
+- **The tracker's `.nfo` and `.txt` files are removed** from finished Extras and Other downloads, as they already were for Movies and TV. A single adult video is filed as `Extras/<Studio>/Name.mp4`, without a folder around it.
+- **A rejected OpenSubtitles login no longer leads to "429 Too Many Requests".** After a failed login Scanarr waits 15 minutes (or as long as OpenSubtitles asks) before trying again, and downloads subtitles without login in the meantime. Settings → Test still checks the login right away, and says to use your username if an email was entered.
+
+### Changed
+- **One name for adult content: Extras.** Search results, the category filter, Set type and the badges all say Extras, the same as the folder. Search still shows every result.
+
 ## [1.9.2] - 2026-12-07
 
 ### Fixed

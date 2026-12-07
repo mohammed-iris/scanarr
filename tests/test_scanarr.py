@@ -104,7 +104,7 @@ def test_categories_mapped():
     from collections import Counter
     from app.indexers import parse_torznab
     c = Counter(r["category"] for r in parse_torznab((FIX / "tpb.xml").read_text(encoding="utf-8"), "tpb"))
-    assert c == {"TV": 38, "Audio": 9, "Adult": 3}     # search says Adult; once downloaded it's filed in Extras
+    assert c == {"TV": 38, "Audio": 9, "Extras": 3}    # adult is "Extras" in search too
 
 
 # ---------- qBit API key, indexer list, type routing ----------

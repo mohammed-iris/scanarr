@@ -130,7 +130,7 @@ def test_check_collection_moves_nsfw_out_of_movies(tmp_path):
     while reorganize.status()["state"] == "running":
         time.sleep(0.02)
     ch = reorganize.status()["changes"]
-    assert len(ch) == 1 and ch[0]["why"] == "NSFW in Movies" and ch[0]["to"].replace(os.sep, "/").startswith("Extras/MylfLabs/")
+    assert len(ch) == 1 and ch[0]["why"] == "Extras in Movies" and ch[0]["to"].replace(os.sep, "/").startswith("Extras/MylfLabs/")
     reorganize.start("apply", cfg, selected=[0])
     while reorganize.status()["state"] == "running":
         time.sleep(0.02)
@@ -160,7 +160,7 @@ def test_check_collection_with_settings_as_the_web_page_sends_them(tmp_path):
         time.sleep(0.02)
     st = reorganize.status()
     assert st["state"] == "done", st.get("error")
-    assert st["changes"] and st["changes"][0]["why"] == "NSFW in Movies"
+    assert st["changes"] and st["changes"][0]["why"] == "Extras in Movies"
 
 
 def test_subtitles_are_found_while_fetching_and_used_by_organize(tmp_path):

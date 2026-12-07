@@ -528,3 +528,42 @@ def test_undo_outside_incoming_restores_in_place(tmp_path):
     cfg["subfolders"]["incoming"] = "Arrivals"
     assert p._undo_target("/data/completed/Incoming/y.mkv", cfg)[1] is False
     assert p._undo_target("/data/completed/Arrivals/y.mkv", cfg)[1] is True
+
+
+def test_adult_added_as_other_goes_to_extras_without_tracker_nfo(tmp_path):
+    """The reported case: an adult torrent added as Other landed in Other/, folder and tracker .nfo kept."""
+    o = tmp_path / "completed/Other"
+    name = "PervPrincipal.26.11.09.Lucy.Foxx.XXX.1080p.MP4-WRB[XC]"
+    mk(o / name / f"{name}.mp4", 300 * MB)
+    mk(o / name / "Torrent Downloaded From XXXClub.to .nfo", 100)
+    mk(o / name / "Read Me.txt", 100)
+    t = {"hash": "o1", "name": name, "save_path": str(o), "content_path": str(o / name), "category": "other",
+         "tags": "", "progress": 1, "state": "uploading"}
+    qb = FakeQB(tmp_path, [t], {"o1": [{"name": f"{name}/{name}.mp4", "size": 300 * MB},
+                                       {"name": f"{name}/Torrent Downloaded From XXXClub.to .nfo", "size": 100},
+                                       {"name": f"{name}/Read Me.txt", "size": 100}]})
+    processor.completed_pass(qb, NoSubs(), NoTMDb(), cfg_for(qb), XREV)
+    e = tmp_path / "completed/Extras"
+    assert os.listdir(e / "PervPrincipal") == ["PervPrincipal - Lucy Foxx (2026-11-09).mp4"]   # one video: no folder
+    assert not os.path.exists(o / name) and os.listdir(o) == []
+
+
+def test_other_download_that_isnt_adult_stays_in_other_but_loses_tracker_junk(tmp_path):
+    o = tmp_path / "completed/Other"
+    name = "Some.Concert.Recording.1080p"
+    mk(o / name / f"{name}.mkv", 300 * MB)
+    mk(o / name / "tracker.nfo", 100)
+    t = {"hash": "o2", "name": name, "save_path": str(o), "content_path": str(o / name), "category": "other",
+         "tags": "", "progress": 1, "state": "uploading"}
+    qb = FakeQB(tmp_path, [t], {"o2": [{"name": f"{name}/{name}.mkv", "size": 300 * MB}, {"name": f"{name}/tracker.nfo", "size": 100}]})
+    processor.completed_pass(qb, NoSubs(), NoTMDb(), cfg_for(qb), XREV)
+    (folder,) = os.listdir(o)
+    assert os.listdir(o / folder) == [f"{folder}.mkv"] and not (tmp_path / "completed/Extras").exists()
+
+
+def test_clear_release_junk_keeps_a_readme_without_video(tmp_path):
+    d = tmp_path / "pack"
+    mk(d / "setup.iso", 10 * MB)
+    mk(d / "readme.txt", 10)
+    processor.clear_release_junk(str(d))
+    assert (d / "readme.txt").exists()

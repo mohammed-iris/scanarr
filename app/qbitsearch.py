@@ -15,7 +15,7 @@ import time
 from datetime import datetime, timezone
 from urllib.parse import quote
 
-from . import indexers
+from . import indexers, naming
 from .qbit import QBit, QBitError
 
 log = logging.getLogger("scanarr.qbitsearch")
@@ -23,7 +23,7 @@ log = logging.getLogger("scanarr.qbitsearch")
 QB_CATS = {"movies": "movies", "tv": "tv", "audio": "music", "books": "books", "games": "games",
            "software": "software", "all": "all"}
 LABEL = {"movies": "Movies", "tv": "TV", "audio": "Audio", "books": "Books", "software": "PC", "games": "Console",
-         "xxx": "Adult", "other": "Other"}
+         "xxx": "Extras", "other": "Other"}
 BTIH = re.compile(r"urn:btih:([A-Za-z0-9]{32,40})")
 
 # Scanarr's own plugins (the plugins/ folder of the repo). qBittorrent downloads them from here, so a fix for
@@ -169,10 +169,14 @@ def normalize(r, cat="all", names=None):
     else:
         from .addtorrent import guess_kind       # from the name: "Film.2021.1080p" -> movies, "S01E02" -> tv
         kind = guess_kind(title)
+    descr = r.get("descrLink") or ""
+    if descr.endswith("#extras") or (kind != "xxx" and naming.looks_nsfw(title)):   # the site's adult category
+        kind = "xxx"     # (Scanarr's plugins mark it: qBittorrent passes no category), or an adult name
+    descr = descr[:-len("#extras")] if descr.endswith("#extras") else descr
     return {"title": title, "indexer": engine, "size": max(int(r.get("fileSize") or 0), 0), "seeders": seeders,
             "leechers": max(int(r.get("nbLeechers") or 0), 0), "published": pub_iso, "download": link,
             "torrent_url": "" if link.startswith("magnet:") else link, "category": LABEL.get(kind, "Other"),
-            "infohash": h, "comments": indexers._web_link(r.get("descrLink")), "kind": kind, "source": "qbit"}
+            "infohash": h, "comments": indexers._web_link(descr), "kind": kind, "source": "qbit"}
 
 
 MAX_JOBS = 4      # qBittorrent runs at most 5 searches at once; one is left for the watchlist

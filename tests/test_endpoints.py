@@ -128,7 +128,7 @@ def test_set_type_nsfw_and_check_collection_through_the_api(bench):
             break
         time.sleep(0.02)
     assert v["check"]["state"] == "done", v["check"]
-    assert v["fixes"] and v["fixes"][0]["why"] == "NSFW in Movies"
+    assert v["fixes"] and v["fixes"][0]["why"] == "Extras in Movies"
     r = c.post("/api/library/organize", json={"ids": [it["id"]], "fixes": [0]})
     assert r.status_code == 200, r.text
     j = wait(c, "/api/library/organize")

@@ -12,7 +12,7 @@ TORZNAB_NS = "{http://torznab.com/schemas/2015/feed}"
 CATS = {"all": "", "movies": "2000", "tv": "5000", "audio": "3000", "books": "7000",
         "pc": "4000", "console": "1000", "xxx": "6000", "other": "8000"}
 TOP = {1000: "Console", 2000: "Movies", 3000: "Audio", 4000: "PC", 5000: "TV",
-       6000: "Adult", 7000: "Books", 8000: "Other"}   # search calls it Adult; once downloaded it's filed in Extras
+       6000: "Extras", 7000: "Books", 8000: "Other"}   # adult: "Extras" in search and in the Collection
 
 
 KIND_OF = {"Movies": "movies", "TV": "tv", "Audio": "audio", "Books": "books", "PC": "software",

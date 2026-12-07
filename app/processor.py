@@ -315,7 +315,7 @@ def plan_any(label, rel_files, kind, cfg, tmdb, note=None, keep_show_dir=True, b
         rule = memory.rule(naming.studio_key(label))           # you marked this studio before
         if rule and rule.get("kind") in ("xxx", "other", "movies", "tv"):
             kind = rule["kind"]
-        elif kind in ("movies", "tv") and naming.looks_nsfw(label):
+        elif kind in ("movies", "tv", "other") and naming.looks_nsfw(label):
             kind = "xxx"
         if kind in ("movies", "tv") and not (note or {}).get("title"):
             m = memory.rule(naming.title_key(label)) or memory.similar(naming.title_key(label))   # you picked it before
@@ -541,7 +541,30 @@ def subtitle_replace(rid, lang, file_id, osub):
 TIDY_KINDS = ("xxx", "other")
 
 
-def tidy_rename(label, path, cfg, kind=None):
+def looks_adult(label, files=()):
+    """The torrent's name or one of its videos' names looks adult (naming.looks_nsfw)."""
+    return naming.looks_nsfw(label) or any(naming.looks_nsfw(os.path.basename(f["name"]))
+                                           for f in files if is_video(f["name"], f.get("size")))
+
+
+def clear_release_junk(folder):
+    """A finished Extras/Other download's own folder: the tracker's .nfo/.txt/.url and the like go (Scanarr's own
+    .nfo stays). Only in a folder holding a video, so an unknown download keeps its readme."""
+    if not folder or not os.path.isdir(folder):
+        return
+    found = [(d, n) for d, _dirs, names in os.walk(folder) for n in names]
+    if not any(is_video(n) for _d, n in found):
+        return
+    for d, n in found:
+        p = os.path.join(d, n)
+        if os.path.splitext(n)[1].lower() in JUNK_LEFTOVERS and not naming.is_scanarr_nfo(p):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+
+
+def tidy_rename(label, path, cfg, kind=None, parent=None, name_from=None):
     """Readable name for a finished Extras/Other download (no database): the file, or the folder and its single
     main video. Extras with a studio in the name go into Extras/<Studio>/ (setting extras_studio_folders).
     Never overwrites, stays inside Completed, and every step can be undone. Returns the new path."""
@@ -549,9 +572,17 @@ def tidy_rename(label, path, cfg, kind=None):
     tops = {os.path.normcase(os.path.abspath(p)) for p in [completed] + [config.kind_dir(cfg, k) for k in config.KINDS + ["unsorted"]]}
     if not path or not os.path.exists(path) or not _under(path, completed) or os.path.normcase(os.path.abspath(path)) in tops:
         return None   # never rename Completed itself or one of its category folders
-    parent = os.path.dirname(path)
+    parent = parent or os.path.dirname(path)
     isfile = os.path.isfile(path)
-    studio, new = naming.tidy_parts(os.path.splitext(os.path.basename(path))[0] if isfile else os.path.basename(path))
+    if kind == "xxx" and os.path.normcase(os.path.abspath(parent)) == os.path.normcase(os.path.abspath(config.kind_dir(cfg, "other"))):
+        parent = config.kind_dir(cfg, "xxx")             # turned out adult: Extras, not Other
+    if kind == "xxx" and not isfile:                     # one video and nothing else: no folder around it
+        files = [os.path.join(d, n) for d, _dirs, names in os.walk(path) for n in names]
+        if len(files) == 1 and is_video(files[0], os.path.getsize(files[0])):
+            dst = tidy_rename(label, files[0], cfg, kind, parent=parent, name_from=os.path.basename(path))
+            _cleanup_empty(path, stop_at=os.path.dirname(path))   # never the category folder itself
+            return dst or path
+    studio, new = naming.tidy_parts(name_from or (os.path.splitext(os.path.basename(path))[0] if isfile else os.path.basename(path)))
     if (kind == "xxx" and studio and cfg.get("extras_studio_folders", True)
             and os.path.normcase(os.path.abspath(parent)) == os.path.normcase(os.path.abspath(config.kind_dir(cfg, "xxx")))):
         parent = os.path.join(parent, studio)            # Extras/<Studio>/Studio - Title (2023)
@@ -853,11 +884,15 @@ def completed_pass(qb, osub, tmdb, cfg, rev, torrents=None, removed=()):
                 else:
                     qb.add_tag(t["hash"], DONE_TAG)
             else:
+                if kind == "other" and not memory.rule(naming.studio_key(t["name"])) and looks_adult(t["name"], files):
+                    kind = "xxx"                    # added as Other, but it's adult: Extras, like Movies/TV
                 where = map_path(t.get("content_path") or "", cfg.get("path_map") or {}) or base
                 activity.log(t["name"], "completed", where,
                              "added in qBit, left where it was saved" if kind == "external-other" else kindlabel(kind))
                 if cfg.get("auto_remove", True):
                     qb.delete(t["hash"], delete_files=False)  # keep the files, stop seeding
+                    if kind in TIDY_KINDS and t.get("content_path"):
+                        clear_release_junk(where)   # the tracker's .nfo/.txt, as Movies and TV lose them
                     if kind in TIDY_KINDS and cfg.get("tidy_names", True) and t.get("content_path"):
                         try:
                             where = tidy_rename(t["name"], where, cfg, kind) or where   # only once qBit has let go of the files

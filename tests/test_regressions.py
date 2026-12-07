@@ -2,6 +2,7 @@
 import asyncio
 import os
 import threading
+import time
 
 import httpx
 import pytest
@@ -457,3 +458,54 @@ def test_history_cleanup_keeps_pending_reviews_and_undo(tmp_path, monkeypatch):
     processor._tidy["day"] = None
     assert processor.tidy_history({"log_keep_days": 365}) == 0 and processor.tidy_history({}) == 0   # once a day
     activity._gen[0] += 1
+
+
+# 2b. #3: a rejected login isn't retried on every download (OpenSubtitles then answers 429)
+def test_opensubtitles_rejected_login_pauses_and_downloads_without_login(monkeypatch):
+    from app import subtitles
+    subtitles._SESSIONS.clear()
+    calls = {"login": 0, "download": [], "file": 0}
+
+    def handler(req):
+        if req.url.path.endswith("/login"):
+            calls["login"] += 1
+            return httpx.Response(401, json={"message": "Error, invalid username/password"})
+        if req.url.path.endswith("/download"):
+            calls["download"].append(req.headers.get("Authorization"))
+            return httpx.Response(200, json={"link": "https://dl.example/sub.srt", "remaining": 4})
+        return httpx.Response(404)
+    real = httpx.Client
+    monkeypatch.setattr(subtitles.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    monkeypatch.setattr(subtitles.httpx, "get", lambda *a, **kw: httpx.Response(200, content=b"1\n"))
+    for _ in range(4):  # four subtitles in a row
+        o = subtitles.OpenSubtitles("key", "me@example.com", "pw")
+        assert o.download(123) == b"1\n"
+        o.close()
+    assert calls["login"] == 1 and calls["download"] == [None] * 4   # one try, then no login for a while
+    # after the pause, it tries again
+    sess = subtitles._SESSIONS[("key", "me@example.com", "pw")]
+    sess["fail_until"] = 0
+    o = subtitles.OpenSubtitles("key", "me@example.com", "pw")
+    o.download(123)
+    o.close()
+    assert calls["login"] == 2
+    # the Settings test always tries, and says what to do
+    status, msg = subtitles.check_opensubtitles("key", "me@example.com", "pw")
+    assert status == "error" and "username or password" in msg and "not your email" in msg and calls["login"] == 3
+
+
+def test_opensubtitles_login_pause_honours_retry_after(monkeypatch):
+    from app import subtitles
+    subtitles._SESSIONS.clear()
+
+    def handler(req):
+        if req.url.path.endswith("/login"):
+            return httpx.Response(429, headers={"Retry-After": "3600"})
+        return httpx.Response(404)
+    real = httpx.Client
+    monkeypatch.setattr(subtitles.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    o = subtitles.OpenSubtitles("key", "user", "pw")
+    o.login()
+    o.close()
+    assert o.token is None
+    assert subtitles._SESSIONS[("key", "user", "pw")]["fail_until"] - time.time() > 3500

@@ -408,7 +408,7 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
             <svg class="i" style="width:16px;height:16px;color:var(--dim)" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>
             <input id="q" aria-label="Search all indexers" placeholder="Search all indexers…" enterkeyhint="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="qrecent">
             <button type="button" id="qclear" hidden aria-label="Clear the search" title="Clear the search and results (Esc)"><svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" stroke-width="1.6"/></svg></button>
-            <select id="cat" title="Search in category" aria-label="Category"><option value="all">All</option><option value="movies">Movies</option><option value="tv">TV</option><option value="audio">Audio</option><option value="books">Books</option><option value="pc">PC</option><option value="console">Console</option><option value="xxx">Adult</option><option value="other">Other</option></select>
+            <select id="cat" title="Search in category" aria-label="Category"><option value="all">All</option><option value="movies">Movies</option><option value="tv">TV</option><option value="audio">Audio</option><option value="books">Books</option><option value="pc">PC</option><option value="console">Console</option><option value="xxx">Extras</option><option value="other">Other</option></select>
             <kbd class="donly">/</kbd>
             <div id="qrecent" role="listbox" hidden></div>
           </form>
@@ -464,7 +464,7 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
           <input id="ffilter" placeholder="Filter this folder…" style="width:200px">
           <span class="tgroup"><button class="tb" id="fmkdir" title="New folder here"><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/><path d="M12 11v5M9.5 13.5h5"/></svg><span class="l">New folder</span></button></span></div>
         <div class="selbar" id="fselbar"><b id="fselcount"></b>
-          <span class="tgroup"><button class="tb" data-fa="rename" title="Rename (subtitles and .nfo follow)"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span class="l">Rename</span></button><button class="tb" data-fa="move" title="Move to another folder"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/><path d="M12 14h6m-2-2 2 2-2 2"/></svg><span class="l">Move to</span></button><select id="ftype" class="tb" title="Set type and return to Unsorted"><option value="">Set type</option><option value="movies">Movie</option><option value="tv">TV</option><option value="xxx">NSFW</option><option value="other">Other</option></select><button class="tb" data-fa="sendback" title="Return to Unsorted"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span class="l">Send back</span></button></span>
+          <span class="tgroup"><button class="tb" data-fa="rename" title="Rename (subtitles and .nfo follow)"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span class="l">Rename</span></button><button class="tb" data-fa="move" title="Move to another folder"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/><path d="M12 14h6m-2-2 2 2-2 2"/></svg><span class="l">Move to</span></button><select id="ftype" class="tb" title="Set type and return to Unsorted"><option value="">Set type</option><option value="movies">Movie</option><option value="tv">TV</option><option value="xxx">Extras</option><option value="other">Other</option></select><button class="tb" data-fa="sendback" title="Return to Unsorted"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span class="l">Send back</span></button></span>
           <span class="tgroup"><button class="tb dg" data-fa="recycle" title="Move to Collection/Recycle"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span class="l">Recycle</span></button></span>
           <span class="grow"></span><button class="tb txt" onclick="fselClear()">Clear <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
         <div class="lostbanner" id="lostfld" hidden><span id="lostmsg"></span> <button class="btn sec2 xs" onclick="confirmFolders()">This is the right folder</button></div>
@@ -482,7 +482,7 @@ a.lnk{color:var(--acc2);text-decoration:none}a.lnk:hover{text-decoration:underli
           <span class="tgroup"><button class="tb" id="uselp" onclick="uSelPending()" title="Select all Pending items"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span class="l">Select all Pending</span></button></span>
           <span id="ucheckst" class="dim"></span><span class="grow"></span><input id="ufilter" placeholder="Filter…" style="width:200px"></div>
         <div class="selbar" id="uselbar"><b id="uselcount"></b>
-          <span class="tgroup"><select id="utype" class="tb" title="Set type for the ticked items"><option value="">Set type</option><option value="movies">Movie</option><option value="tv">TV</option><option value="xxx">NSFW</option><option value="other">Other</option></select></span>
+          <span class="tgroup"><select id="utype" class="tb" title="Set type for the ticked items"><option value="">Set type</option><option value="movies">Movie</option><option value="tv">TV</option><option value="xxx">Extras</option><option value="other">Other</option></select></span>
           <span class="grow"></span><button class="tb txt" onclick="uselClear()">Clear <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
           <span id="uneed" class="dim" hidden style="font-size:12px">Complete the highlighted fields</span><button class="btn" id="ugo">Organize</button></div>
         <div class="ubody"><div class="ulist" id="ulist" tabindex="0"></div><aside class="upane" id="upane"></aside></div>
@@ -837,7 +837,7 @@ async function savePreset(){const name=prompt('Name for these filters (e.g. Movi
   S.search_presets=[...(S.search_presets||[]).filter(p=>p.name!==name.trim()),{name:name.trim(),filters:curFilters()}];await saveSettings(true);drawSide();toast('Preset saved','ok')}
 async function delPreset(i){S.search_presets.splice(i,1);await saveSettings(true);drawSide()}
 function applyPreset(i){const f=(S?.search_presets||[])[i]?.filters;if(!f)return;F.q=new Set(f.q||[]);F.minGB=f.minGB||0;F.maxGB=f.maxGB||0;F.age=f.age||0;F.noSeeds=!!f.noSeeds;F.owned=!!f.owned;
-  J.cam=f.cam!==false;J.small=!!f.small;hiddenCats=new Set((f.hiddenCats||[]).map(c=>['XXX','Extras'].includes(c)?'Adult':c));sortK=f.sortK||'seeders';sortDir=-1;
+  J.cam=f.cam!==false;J.small=!!f.small;hiddenCats=new Set((f.hiddenCats||[]).map(c=>['XXX','Adult'].includes(c)?'Extras':c));sortK=f.sortK||'seeders';sortDir=-1;
   if(f.cat&&f.cat!==$('#cat').value){$('#cat').value=f.cat;if($('#q').value.trim()){$('#cmd').requestSubmit();return}}
   render();drawSide();if(mobile())closeOverlays()}
 $('#clearlog').onclick=async()=>{
@@ -886,7 +886,7 @@ try{localStorage.removeItem('scanarr.noside')}catch{}   /* the sidebar is always
 function setCat(c){$('#cat').value=c;drawSide();if($('#q').value.trim())$('#cmd').requestSubmit()}
 function toggleQ(q){F.q.has(q)?F.q.delete(q):F.q.add(q);render();drawSide()}
 function toggleIdx(n){F.idx.has(n)?F.idx.delete(n):F.idx.add(n);render();drawSide()}
-const CATLIST=['Movies','TV','Audio','Books','PC','Console','Adult','Other'];
+const CATLIST=['Movies','TV','Audio','Books','PC','Console','Extras','Other'];
 /* nothing is hidden by default. Before 1.9 the adult category ("Extras") was hidden by default: that saved choice is dropped once */
 let hiddenCats=new Set();try{const h=JSON.parse(localStorage.getItem('scanarr.hiddenCats')||'[]');
   hiddenCats=new Set(localStorage.getItem('scanarr.cats19')?h:h.filter(c=>!['XXX','Extras'].includes(c)));
@@ -1210,12 +1210,12 @@ $$('#fselbar [data-fa]').forEach(b=>b.onclick=async()=>{const a=b.dataset.fa,nam
   if(a==='move'){const dest=await askText(`Move ${names.length} item${names.length>1?'s':''} to…`,FS.path.join('/'),'Move','A folder inside the Collection, for example <code>Movies/English</code>. It must already exist.');if(dest!=null)fsDo('move',{paths,dest},'Moved')}
   if(a==='sendback'){if(await confirmBox('Send back to Unsorted?',`${names.length} item${names.length>1?'s':''} go back to Library → Unsorted, where you can change the name or type and organize again.`,'Send back'))fsDo('sendback',{paths},'Sent back to Unsorted')}
   if(a==='recycle'){if(await confirmBox('Move to Recycle?',`${names.length} item${names.length>1?'s':''} go to the Recycle folder in your Collection. Nothing is deleted; empty Recycle yourself when you're sure.`,'Recycle'))fsDo('recycle',{paths},'Moved to Recycle')}});
-$('#ftype').onchange=async e=>{const k=e.target.value;e.target.value='';if(!k||!FST.sel.size)return;const paths=[...FST.sel].map(fRel);const l={movies:'Movie',tv:'TV',xxx:'NSFW',other:'Other'}[k];
+$('#ftype').onchange=async e=>{const k=e.target.value;e.target.value='';if(!k||!FST.sel.size)return;const paths=[...FST.sel].map(fRel);const l={movies:'Movie',tv:'TV',xxx:'Extras',other:'Other'}[k];
   if(await confirmBox(`Set type: ${l}?`,`${paths.length} item${paths.length>1?'s':''} go back to Unsorted as ${l}, to be organized again.`,'Send back'))fsDo('sendback',{paths,kind:k},`Back in Unsorted as ${l}`)};
 
 /* ---------- Library > Unsorted ---------- */
 const U={data:null,sel:new Set(),anchor:null,cur:null,f:'all',timer:null,matches:null,job:null};
-const KLABEL={movies:'Movie',tv:'TV',xxx:'NSFW',other:'Other'};
+const KLABEL={movies:'Movie',tv:'TV',xxx:'Extras',other:'Other'};
 function uRows(){const d=U.data;if(!d)return[];const out=[];
   d.items.forEach(r=>out.push({key:'r'+r.id,type:'item',st:r.status,r}));
   d.fixes.forEach(f=>out.push({key:'f'+f.index,type:'fix',st:'fix',f}));
@@ -1242,7 +1242,7 @@ function renderUnsorted(){const rows=uShown(),d=U.data;const keys=new Set(rows.m
         const sb=(it.subs||[]).length?` · subs ${it.subs.join(', ')}`:'';
         const sub=r.reason?`<span class="${uOk(r)?'b':'w'}">${esc(uReason(r.reason))}</span>`:`<span class="b" title="${esc(r.label)}">${esc(KLABEL[r.kind]||r.kind)}${many?` · ${r.items.length} files`:''}${esc(sb)} · ${esc(r.label)}${r.size?' · '+size(r.size):''}</span>`;
         const dst=many?it.dst_rel.split('/').slice(0,-1).join('/')+'/':it.dst_rel;
-        return`<div class="${cls}" data-k="${row.key}"><span class="cb ${on?'on':''}" data-cb="1"></span>${poster(info,r.nsfw?'18+':'?')}<span class="two"><span class="a">${name}${r.nsfw?'<span class="nsfw">NSFW</span>':''}</span>${sub}</span><span class="upath" title="${esc(dst)}">${r.reason&&!dst?'<span class="dim">waiting for you</span>':uPath(dst)}</span><span class="ust ${r.status}">${r.status==='returned'?'Returned':'Pending'}</span></div>`}
+        return`<div class="${cls}" data-k="${row.key}"><span class="cb ${on?'on':''}" data-cb="1"></span>${poster(info,r.nsfw?'18+':'?')}<span class="two"><span class="a">${name}${r.nsfw?'<span class="nsfw">Extras</span>':''}</span>${sub}</span><span class="upath" title="${esc(dst)}">${r.reason&&!dst?'<span class="dim">waiting for you</span>':uPath(dst)}</span><span class="ust ${r.status}">${r.status==='returned'?'Returned':'Pending'}</span></div>`}
       if(row.type==='fix'){const f=row.f;return`<div class="${cls}" data-k="${row.key}"><span class="cb ${on?'on':''}" data-cb="1"></span><span class="post">⟳</span><span class="two"><span class="a" title="${esc(f.from)}">${esc(f.from)}</span><span class="b">From Check Collection · ${esc(f.why)}</span></span><span class="upath" title="${esc(f.to)}">${uPath(f.to)}</span><span class="ust fix">Fix</span></div>`}
       const x=row.x;return`<div class="${cls}" data-k="${row.key}"><span></span><span class="post">…</span><span class="two"><span class="a">${esc(x.label)}</span><span class="b">${esc(x.why==='getting details'?'Getting details and subtitles':'Waiting for its turn')}${x.size?' · '+size(x.size):''}</span></span><span class="upath dim">…</span><span class="ust fetching">Fetching</span></div>`}).join('')
     ||`<div class="empty">${U.f==='all'?'Nothing waiting. Finished downloads and files you drop into the Unsorted folder show up here.':'Nothing here.'}</div>`);
@@ -1256,11 +1256,11 @@ function uReason(t){return/^no (TMDb )?match/.test(t)?t.replace(/^no (TMDb )?mat
 function uItem(k){return uRows().find(r=>r.key===k)}
 function uPane(){const row=U.cur&&uItem(U.cur);const el=$('#upane');if(!row){el.innerHTML='';return}
   if(row.type==='wait'){el.innerHTML=`<div class="t">${esc(row.x.label)}</div><div class="s">Fetching details and subtitles…</div>`;return}
-  if(row.type==='fix'){const f=row.f;el.innerHTML=`<div class="t">Fix from Check Collection</div><div class="s">${esc(f.why)}</div><div class="sec2h">NOW</div><div class="will">${esc(f.from)}</div><div class="sec2h">WILL BECOME</div><div class="will">${esc(f.to)}</div>${f.why.startsWith('NSFW')?'<div class="s" style="margin-top:8px">Its .nfo will be removed.</div>':''}<div class="acts"><button class="btn sec2" onclick="U.cur=null;renderUnsorted()">Close</button></div>`;return}
+  if(row.type==='fix'){const f=row.f;el.innerHTML=`<div class="t">Fix from Check Collection</div><div class="s">${esc(f.why)}</div><div class="sec2h">NOW</div><div class="will">${esc(f.from)}</div><div class="sec2h">WILL BECOME</div><div class="will">${esc(f.to)}</div>${f.why.startsWith('Extras')?'<div class="s" style="margin-top:8px">Its .nfo will be removed.</div>':''}<div class="acts"><button class="btn sec2" onclick="U.cur=null;renderUnsorted()">Close</button></div>`;return}
   const r=row.r,info=r.info||{},it=r.items[0]||{},many=r.items.length>1,k=r.kind;
   const files=r.items.map(x=>x.dst_rel);const dir=files[0]?files[0].split('/').slice(0,-1).join('/'):'';
   const langs=(S?.subtitle_languages||[]);
-  el.innerHTML=`<div class="ph">${poster(info,r.nsfw?'18+':'?')}<div style="min-width:0"><div class="t">${esc(info.title||r.label)}${r.nsfw?'<span class="nsfw">NSFW</span>':''}</div><div class="s">${[info.year,info.language,info.tmdb_id?'TMDb '+info.tmdb_id:''].filter(Boolean).map(esc).join(' · ')}</div><div class="s" title="original name">${esc(r.label)}</div></div></div>
+  el.innerHTML=`<div class="ph">${poster(info,r.nsfw?'18+':'?')}<div style="min-width:0"><div class="t">${esc(info.title||r.label)}${r.nsfw?'<span class="nsfw">Extras</span>':''}</div><div class="s">${[info.year,info.language,info.tmdb_id?'TMDb '+info.tmdb_id:''].filter(Boolean).map(esc).join(' · ')}</div><div class="s" title="original name">${esc(r.label)}</div></div></div>
     ${r.reason?`<div class="w" style="color:var(${uOk(r)?'--dim':'--warn'});font-size:12.5px;margin:-4px 0 10px">${esc(uReason(r.reason))}</div>`:''}
     <div class="fl"><label>Type</label><select id="pk">${Object.entries(KLABEL).map(([v,l])=>`<option value="${v}" ${v===k?'selected':''}>${l}</option>`).join('')}</select>
       ${k==='movies'||k==='tv'?`<label>Title</label><div class="r2"><input id="pt" value="${esc(info.title||'')}" placeholder="Title"><input id="py" value="${esc(info.year||'')}" placeholder="Year" inputmode="numeric"></div>
