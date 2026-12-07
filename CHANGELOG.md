@@ -5,6 +5,8 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.8.2] - 2026-12-07
+
 ### Fixed
 - **Search page stuck when YouTube was the last tab used.** The page crashed while loading ("Cannot access 'YT' before initialization"), so searching and switching tabs did nothing in that browser.
 
