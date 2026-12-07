@@ -1043,7 +1043,7 @@ async function peekCancel(){const h=P.h;P.h=null;clearTimeout(P.timer);$('#pmoda
    The index is updated after every rename and by Refresh; deeper folders are read live when you open one. */
 const FS={path:[],items:null,host:'',disk:false};let COMPLETED='';
 function fileTree(){if(!FO.list.length)return`<div class="sidenote">No folders yet.</div>`;
-  return`<div class="sec"><div class="sb">${FO.list.map(f=>`<div class="li ${view==='files'&&FS.path[0]===f.name?'on':''}" title="${esc(f.path)}" onclick="openPath(['${esc(f.name).replace(/'/g,"\\'")}'])"><svg class="i" style="width:15px;height:15px" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>${esc(f.name)}<span class="n">${f.count}</span></div>`).join('')}</div></div>`}
+  return`<div class="sec"><div class="sb">${FO.list.map(f=>`<div class="li ${view==='files'&&FS.path[0]===f.name?'on':''}" title="${esc(f.path)}" data-f="${esc(f.name)}" onclick="openPath([this.dataset.f])"><svg class="i" style="width:15px;height:15px" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>${esc(f.name)}<span class="n">${f.count}</span></div>`).join('')}</div></div>`}
 const relOf=p=>p.join('/');
 function hostOf(rel){const hp=(S?.host_path||'').trim(),win=/\\|^[A-Za-z]:/.test(hp);
   if(!hp)return COMPLETED?(COMPLETED.replace(/[\\/]+$/,'')+(rel?'/'+rel:'')):rel;
