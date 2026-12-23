@@ -24,3 +24,7 @@ Only the latest release gets security fixes. Updating is one click from inside S
 
 - Scanarr's login protects a web page, so treat it like any other: use a strong password (the wizard can generate one), and don't forward Scanarr's port (9797) to the internet. For access from outside your home, use a VPN such as Tailscale, installed as a separate app.
 - `Config/stack/compose.yml` contains your login. Keep the Config folder private and out of shared folders.
+
+## Behind a reverse proxy
+
+Scanarr counts wrong passwords per visitor address. It believes an `X-Forwarded-For` header only from the addresses in `SCANARR_TRUSTED_PROXIES` (comma-separated, default `127.0.0.1`). Set it to your proxy's address, or everyone behind the proxy counts as one visitor.

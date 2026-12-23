@@ -9,13 +9,13 @@
 <style>
   *{box-sizing:border-box}
   body{margin:0;height:100vh;display:grid;place-items:center;background:radial-gradient(1200px 600px at 50% -10%,#1f1f27 0%,var(--l0) 60%);color:var(--text);font:13px/1.45 var(--font)}
-  form{width:340px;background:var(--l2);border:1px solid var(--line);border-radius:14px;padding:28px 28px 24px;box-shadow:var(--shadow-pop);animation:popin .2s var(--ease)}
+  form{width:340px;background:var(--l2);border:1px solid var(--line);border-radius:var(--r-lg);padding:28px 28px 24px;box-shadow:var(--shadow-pop);animation:popin .2s var(--ease)}
   h1{margin:0 0 4px;font-size:20px;font-weight:600;color:var(--bright);display:flex;align-items:center;gap:10px}
   p{margin:0 0 20px;color:var(--dim)}
   label{display:block;margin:12px 0 5px;color:var(--dim);font-size:12px}
-  input{width:100%;background:var(--l0);border:1px solid var(--line2);border-radius:var(--r);color:var(--text);padding:8px 10px;font:inherit;outline:none;transition:border-color .15s,box-shadow .15s}
+  input{width:100%;background:var(--l0);border:1px solid var(--line2);border-radius:var(--r);color:var(--text);height:var(--h-form);padding:0 10px;font:inherit;outline:none;transition:border-color .15s,box-shadow .15s}
   input:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--ring)}
-  button{margin-top:20px;width:100%;background:var(--acc);border:0;border-radius:var(--r);color:#fff;padding:9px;font:inherit;font-weight:500;cursor:pointer;box-shadow:var(--shadow-btn);transition:background .15s}
+  button{margin-top:20px;width:100%;background:var(--acc);border:0;border-radius:var(--r);color:#fff;height:var(--h-form);padding:0;font:inherit;font-weight:500;cursor:pointer;box-shadow:var(--shadow-btn);transition:background .15s}
   button:hover{background:var(--acc2)}
   #err{color:var(--bad);min-height:18px;margin-top:10px;font-size:12px}
   .hint{margin-top:14px;color:var(--faint);font-size:11px}
@@ -36,8 +36,10 @@
 document.getElementById('p').focus();
 document.getElementById('f').onsubmit = async e => {
   e.preventDefault();
-  const r = await fetch('/api/login', {method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({username: u.value, password: p.value})});
+  let r;
+  try { r = await fetch('/api/login', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({username: u.value, password: p.value})}); }
+  catch { err.textContent = 'Scanarr is not answering. Is it running?'; return; }
   if (r.ok) { const n = new URLSearchParams(location.search).get('next') || '/';
     location.href = /^\/(?![\/\\])/.test(n) ? n : '/'; }
   else { const d = await r.json().catch(() => ({})); err.textContent = d.detail || 'Sign in failed'; p.select(); }

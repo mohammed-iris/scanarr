@@ -5,6 +5,21 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+### Security
+- **A password changed in Settings stays changed.** On wizard installs, the password from the compose file came back at the next request, so the old one kept working. The compose password now counts once, and again only if you change it there.
+- **Wrong-password limit can't be bypassed** with a made-up address. Behind your own reverse proxy, set `SCANARR_TRUSTED_PROXIES` to its address so Scanarr sees the real visitor.
+- Torrent and file names can't run code in the page. Pages send security headers. Settings, backups and cookie files are readable only by Scanarr. The Android app no longer goes into Google backups.
+
+### Fixed
+- **A damaged backup is refused** and nothing changes; before, restoring one could lock you out.
+- Passwords with a `$` work in the compose file.
+- An error page or empty reply from a subtitle site is no longer saved as a subtitle.
+- A YouTube video that couldn't be filed is downloaded again on retry.
+- When qBittorrent or a folder is unavailable, the message says so instead of "Internal Server Error".
+
+### Changed
+- Buttons, fields, corners and switches look the same on every page, sign in and setup included.
+
 ## [1.9.5] - 2026-12-07
 
 ### Fixed
