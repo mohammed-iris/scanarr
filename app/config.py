@@ -142,6 +142,20 @@ def load():
         return copy.deepcopy(_cache["data"])
 
 
+def private(path):
+    """Owner-only: the file holds the login or API keys. Shares that don't support it (SMB, exFAT) are left alone."""
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+
+
+def valid(data):
+    """A settings file Scanarr can run with: an object whose sections have the expected type."""
+    return isinstance(data, dict) and all(
+        isinstance(data[k], type(v)) for k, v in DEFAULTS.items() if k in data and isinstance(v, (dict, list)))
+
+
 def save(data):
     with _lock:
         os.makedirs(CONFIG_DIR, exist_ok=True)
@@ -149,6 +163,7 @@ def save(data):
         tmp = SETTINGS_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(merged, f, indent=2)
+        private(tmp)
         os.replace(tmp, SETTINGS_FILE)
         _cache.update(mtime=None, data=None)
         return copy.deepcopy(merged)

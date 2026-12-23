@@ -895,7 +895,7 @@ function toggleCat(c){hiddenCats.has(c)?hiddenCats.delete(c):hiddenCats.add(c);t
 function catCounts(){const c={};rows.forEach(r=>c[r.category]=(c[r.category]||0)+1);
   return CATLIST.filter(k=>!rows.length||c[k]).map(k=>`<label class="li"><input type="checkbox" ${hiddenCats.has(k)?'':'checked'} onchange="toggleCat('${k}')">${k}${rows.length?`<span class="n">${c[k]||0}</span>`:''}</label>`).join('')}
 function idxCounts(){if(!rows.length)return'<div class="li dim">Search to see indexers</div>';const c={};rows.forEach(r=>srcsOf(r).forEach(n=>c[n]=(c[n]||0)+1));
-  return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([n,k])=>`<label class="li"><input type="checkbox" ${F.idx.has(n)?'':'checked'} onchange="toggleIdx('${esc(n).replace(/'/g,"\\'")}')">${esc(n)}<span class="n">${k}</span></label>`).join('')}
+  return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([n,k])=>`<label class="li"><input type="checkbox" ${F.idx.has(n)?'':'checked'} onchange="toggleIdx(${esc(JSON.stringify(n))})">${esc(n)}<span class="n">${k}</span></label>`).join('')}
 $('#cmd').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(!q)return;recentClose();if(mobile())$('#q').blur();
   if(/^magnet:/i.test(q)){$('#q').value='';qclearShow();openAdd({magnet:q});return}          // a magnet: add it
   if(/^https?:\/\/\S+$/i.test(q)&&!/\.torrent(\?\S*)?$/i.test(q)){if(SRC!=='yt')setSrc('yt');$('#q').value=q;qclearShow();return ytSearch(q)}   // a video link: YouTube tab
@@ -1654,7 +1654,7 @@ function renderApps(){const a=APPS,u=a.update,q=a.qbit;
   const url=location.origin, local=/^(localhost|127\.|\[::1\])/.test(location.hostname);
   $('#appsbox').innerHTML=`
   ${u.available?`<div class="card" style="border-color:var(--ok)"><div class="ct"><b>Scanarr ${esc(u.latest)} is available</b><span class="dim">you have ${esc(u.current)}</span><span class="grow" style="flex:1"></span>
-     ${u.can_update?`<button class="btn" onclick="doUpdate('${esc(u.latest)}')">Update now</button>`:''}${u.url?`<a class="btn sec2" href="${esc(u.url)}" target="_blank" rel="noopener" style="text-decoration:none">What's new</a>`:''}</div>
+     ${u.can_update?`<button class="btn" onclick="doUpdate(${esc(JSON.stringify(u.latest))})">Update now</button>`:''}${u.url?`<a class="btn sec2" href="${esc(u.url)}" target="_blank" rel="noopener" style="text-decoration:none">What's new</a>`:''}</div>
      <div class="dim" style="font-size:12px;margin-top:6px;white-space:pre-wrap;max-height:160px;overflow:auto">${esc(u.notes)}</div>
      <div class="dim" style="font-size:12px;margin-top:6px">${u.can_update?'Settings and history are backed up first. If the new version doesn\'t start, the old one comes back by itself.':'To update: run the setup wizard again and choose "Update to the latest version".'}</div><div id="upjob"></div></div>`:''}
   <div class="card"><div class="ct"><b>qBittorrent</b>${pill(q.ok,q.ok?q.version:q.msg)}<span style="flex:1"></span>${q.open?`<a class="btn sec2 xs" href="${q.open}" target="_blank" rel="noopener" style="text-decoration:none">Open qBittorrent ↗</a>`:''}</div>
@@ -1880,7 +1880,7 @@ $('#ytckdel').onclick=async()=>{try{await api('/api/youtube/cookies',{method:'PO
 /* qBittorrent search plugins (Settings) */
 async function qbPlugins(){const box=$('#qbplist');if(!box)return;
   try{const d=await api('/api/qbit/plugins');
-    box.innerHTML=d.plugins.length?`<table class="kinds"><thead><tr><th>Plugin</th><th>Version</th><th>On</th><th></th></tr></thead><tbody>${d.plugins.map(p=>`<tr><td title="${esc(p.url||'')}">${esc(p.fullName||p.name)}</td><td class="dim">${esc(p.version||'')}</td><td><input type="checkbox" ${p.enabled?'checked':''} aria-label="Use ${esc(p.fullName||p.name)}" onchange="qbPlugin('enable',{name:'${esc(p.name)}',on:this.checked})"></td><td><button class="btn sec2 xs" onclick="if(confirm('Remove this plugin from qBittorrent?'))qbPlugin('uninstall',{name:'${esc(p.name)}'})">Remove</button></td></tr>`).join('')}</tbody></table>`
+    box.innerHTML=d.plugins.length?`<table class="kinds"><thead><tr><th>Plugin</th><th>Version</th><th>On</th><th></th></tr></thead><tbody>${d.plugins.map(p=>`<tr><td title="${esc(p.url||'')}">${esc(p.fullName||p.name)}</td><td class="dim">${esc(p.version||'')}</td><td><input type="checkbox" ${p.enabled?'checked':''} aria-label="Use ${esc(p.fullName||p.name)}" onchange="qbPlugin('enable',{name:${esc(JSON.stringify(p.name))},on:this.checked})"></td><td><button class="btn sec2 xs" onclick="if(confirm('Remove this plugin from qBittorrent?'))qbPlugin('uninstall',{name:${esc(JSON.stringify(p.name))}})">Remove</button></td></tr>`).join('')}</tbody></table>`
       :'<span class="dim">No plugins installed yet. Paste a plugin\'s address below.</span>'}
   catch(e){box.innerHTML=`<span class="bad">${esc(e.message)}</span>`}}
 async function qbPlugin(a,body){try{await api('/api/qbit/plugins/'+a,{method:'POST',body:JSON.stringify(body||{})});if(a!=='enable')toast(a==='install'?'Installing… it shows up in a few seconds':a==='install-scanarr'?"Scanarr's plugins are installed":a==='update'?'Plugins updated':'Removed','ok')}catch(e){toast(e.message,'bad')}

@@ -11,12 +11,18 @@ import os
 import sys
 
 
+def trusted_proxies():
+    """Who may say where a request came from (X-Forwarded-For). Trusting everyone would let anyone dodge the
+    login's wrong-password limit. Behind a reverse proxy: SCANARR_TRUSTED_PROXIES=<its address>."""
+    return os.environ.get("SCANARR_TRUSTED_PROXIES") or "127.0.0.1"
+
+
 def main(argv):
     mode = argv[1] if len(argv) > 1 else "serve"
     if mode == "serve":
         import uvicorn
         uvicorn.run("app.main:app", host="0.0.0.0", port=int(os.environ.get("SCANARR_PORT", "9797")),
-                    proxy_headers=True, forwarded_allow_ips="*")
+                    proxy_headers=True, forwarded_allow_ips=trusted_proxies())
     elif mode == "setup":
         import uvicorn
         uvicorn.run("app.setup_app:app", host="0.0.0.0", port=int(os.environ.get("SETUP_PORT", "9700")))

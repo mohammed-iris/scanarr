@@ -109,6 +109,15 @@ def rewrite(text, new_tag, pins):
     return text
 
 
+def write_compose(text):
+    """Written next to the old file and swapped in, so a power cut never leaves half a compose file."""
+    tmp = COMPOSE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, COMPOSE)
+
+
 def pull(img):
     code, _, err = docker("pull", img)
     if code and docker("image", "inspect", img, timeout=30)[0] != 0:
@@ -165,9 +174,7 @@ def run_update(tag):
         _step("Switch over")
         shutil.copy2(COMPOSE, backup)
         new_text = rewrite(old_text, tag, pins)
-        with open(COMPOSE, "w", encoding="utf-8") as f:
-            f.write(new_text)
-        os.chmod(COMPOSE, 0o600)
+        write_compose(new_text)
         gone = [s for s in stack.RETIRED if has_service(old_text, s) and not has_service(new_text, s)]
         # the updater itself stays as is; --remove-orphans takes out the containers of services that are gone
         code, out, err = compose("up", "-d", *(["--remove-orphans"] if gone else []), *services(current_versions(new_text)))
@@ -211,7 +218,7 @@ def mounts(text):
         m = _VOL.match(line)
         if m:
             role = next(r for r, ends in MOUNT_TARGETS.items() if m.group(3) in ends)
-            out.setdefault(role, json.loads('"' + m.group(2) + '"'))
+            out.setdefault(role, stack.unquote(m.group(2)))
     return out
 
 
@@ -226,7 +233,7 @@ def set_mounts(text, temp=None, completed=None):
         role = next(r for r, ends in MOUNT_TARGETS.items() if m.group(3) in ends)
         if not new.get(role):
             return line
-        return m.group(1) + json.dumps(new[role] + m.group(3))
+        return m.group(1) + stack._q(new[role] + m.group(3))
     return "\n".join(fix(line) for line in text.split("\n"))
 
 
@@ -256,9 +263,7 @@ def run_folders(temp, completed):
             return
         _step("Switch over")
         shutil.copy2(COMPOSE, backup)
-        with open(COMPOSE, "w", encoding="utf-8") as f:
-            f.write(set_mounts(old_text, engine.get("temp"), engine.get("completed")))
-        os.chmod(COMPOSE, 0o600)
+        write_compose(set_mounts(old_text, engine.get("temp"), engine.get("completed")))
         svc = services(current_versions(old_text)) + [s for s in ("jellyfin",) if has_service(old_text, s)]
         code, out, err = compose("up", "-d", *svc)
         if code or not healthy():

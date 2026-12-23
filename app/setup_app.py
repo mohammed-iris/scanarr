@@ -11,6 +11,7 @@ SETUP_USERNAME / SETUP_PASSWORD add a login of your own choosing instead. It nev
 """
 import base64
 import hmac
+import ipaddress
 import json
 import os
 import re
@@ -486,7 +487,7 @@ def check_port(port, purpose, taken_by_us=()):
 
 def free_subnet():
     code, out, _ = docker("network", "ls", "-q", timeout=20)
-    used = set()
+    used = []
     if code == 0 and out:
         code, out2, _ = docker("network", "inspect", *out.split(), "--format",
                                "{{.Name}}|{{range .IPAM.Config}}{{.Subnet}} {{end}}", timeout=30)
@@ -494,9 +495,14 @@ def free_subnet():
             name, _, subs = line.partition("|")
             if name == f"{PROJECT}_scanarr":
                 continue
-            used |= set(subs.split())
+            for x in subs.split():
+                try:
+                    used.append(ipaddress.ip_network(x, strict=False))
+                except ValueError:
+                    pass
     for cand in ("172.31.97.0/24", "172.31.98.0/24", "10.197.97.0/24", "10.198.97.0/24", "192.168.197.0/24"):
-        if cand not in used:
+        # overlap, not equality: Docker's own networks are often a whole /16 (172.31.0.0/16)
+        if not any(n.version == 4 and n.overlaps(ipaddress.ip_network(cand)) for n in used):
             return cand
     return "172.31.99.0/24"
 
@@ -514,6 +520,8 @@ def validate_all(a, kind, live=True):
     t, c = paths[0], paths[1]
     if t and c and (c.startswith(t + os.sep) or c.startswith(t + "/") or c.startswith(t + "\\")):
         errs.append("Collection can't be inside Temp.")
+    if t and paths[2].startswith((t + os.sep, t + "/", t + "\\")):
+        errs.append("Config can't be inside Temp.")
     ports = [int(a.get("scanarr_port") or 0), int(a.get("torrent_port") or 0)]
     if len(set(ports)) < len(ports):
         errs.append("Each port must be different.")
@@ -758,8 +766,6 @@ def _verify(a, b):
 
 @app.post("/api/install")
 def api_install(a: dict = Body(...)):
-    if JOB["running"]:
-        raise HTTPException(409, "An install is already running.")
     kind = a.pop("_kind", "linux")
     mode = a.pop("_mode", "install")
     errs = validate_all(a, kind)
@@ -767,7 +773,10 @@ def api_install(a: dict = Body(...)):
         raise HTTPException(400, " ".join(errs))
     if not has_docker():
         raise HTTPException(400, "No Docker access - use 'Copy compose file' instead.")
-    JOB.update(running=True, steps=[], done=False, ok=None, result=None, auto_stop_at=None)
+    with _lock:                          # two clicks must not start two installs
+        if JOB["running"]:
+            raise HTTPException(409, "An install is already running.")
+        JOB.update(running=True, steps=[], done=False, ok=None, result=None, auto_stop_at=None)
     threading.Thread(target=_install, args=(a, kind, mode), daemon=True).start()
     return {"ok": True}
 

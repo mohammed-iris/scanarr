@@ -176,7 +176,12 @@ class OpenSubtitles:
         if d.get("remaining") is not None:
             self._session().update(quota=d["remaining"], quota_ts=time.time())
         link = d["link"]
-        return httpx.get(link, timeout=30, follow_redirects=True).content
+        r = httpx.get(link, timeout=30, follow_redirects=True)
+        if r.status_code >= 400:                # an error page must never be saved as a subtitle
+            raise RuntimeError(f"OpenSubtitles couldn't send the file (HTTP {r.status_code})")
+        if not r.content.strip():
+            raise RuntimeError("OpenSubtitles sent an empty file")
+        return r.content
 
     def quota(self):
         """Remaining downloads today (needs login). Cached for 10 minutes."""

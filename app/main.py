@@ -117,6 +117,24 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 OPEN_EXACT = {"/login", "/api/login"}
 
+# Scanarr's pages use inline scripts, so script-src allows them; everything else stays on this server.
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data: blob: https: http:; font-src 'self' data:; connect-src 'self'; object-src 'none'; "
+       "base-uri 'self'; form-action 'self'; frame-ancestors 'self'")
+
+
+@app.exception_handler(QBitError)
+@app.exception_handler(folders.FoldersUnavailable)
+async def qbit_error(_request: Request, exc: Exception):
+    return JSONResponse({"detail": str(exc)[:300]}, status_code=502)
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, exc: Exception):
+    """Never a bare "Internal Server Error": the page can show this, and the log has the details."""
+    log.error("%s %s failed", request.method, request.url.path, exc_info=exc)
+    return JSONResponse({"detail": "Something went wrong. Check the Scanarr log."}, status_code=500)
+
 
 @app.middleware("http")
 async def require_login(request: Request, call_next):
@@ -128,7 +146,36 @@ async def require_login(request: Request, call_next):
             from urllib.parse import quote
             return RedirectResponse("/login?next=" + quote(f"{p}?{request.url.query}", safe=""))
         return RedirectResponse("/login")
-    return await call_next(request)
+    resp = await call_next(request)
+    if not p.startswith("/qbit"):                 # qBittorrent sends its own
+        resp.headers.setdefault("Content-Security-Policy", CSP)
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        resp.headers.setdefault("Referrer-Policy", "same-origin")
+    return resp
+
+
+def _set_session(resp, request, a):
+    resp.set_cookie(auth.COOKIE, auth.make_token(a), max_age=auth.MAX_AGE, httponly=True, samesite="lax",
+                    secure=request.url.scheme == "https")
+
+
+def _text(payload, key, what=None):
+    """A text field from the page. Missing (when `what` is given) or not text = 400 with a message."""
+    v = payload.get(key)
+    if v is not None and not isinstance(v, str):
+        raise HTTPException(400, f"{what or key} must be text.")
+    v = (v or "").strip()
+    if what and not v:
+        raise HTTPException(400, f"{what} is missing.")
+    return v
+
+
+def _ints(payload, key):
+    try:
+        return [int(x) for x in payload.get(key) or []]
+    except (TypeError, ValueError):
+        raise HTTPException(400, f"{key} must be a list of numbers.")
 
 
 def _qb():
@@ -198,23 +245,38 @@ def login_page():
 
 
 _fails = {}  # client ip -> [timestamps of recent failed logins]
+_fails_lock = threading.Lock()
+FAIL_WINDOW, FAIL_LIMIT = 300, 5
+
+
+def _login_attempt(ip, now):
+    """Count this try before checking it, so many at once can't slip past the limit. False = blocked."""
+    with _fails_lock:
+        for k in [k for k, ts in _fails.items() if now - ts[-1] >= FAIL_WINDOW]:
+            del _fails[k]
+        recent = [t for t in _fails.get(ip, []) if now - t < FAIL_WINDOW]
+        if len(recent) >= FAIL_LIMIT:
+            return False
+        _fails[ip] = recent + [now]
+        return True
 
 
 @app.post("/api/login")
 def login(request: Request, payload: dict = Body(...)):
     ip = request.client.host if request.client else "?"
-    now = time.time()
-    recent = [t for t in _fails.get(ip, []) if now - t < 300]
-    if len(recent) >= 5:
+    user, pw = payload.get("username"), payload.get("password")
+    if not isinstance(user, str) or not isinstance(pw, str):
+        raise HTTPException(400, "Enter a username and password.")
+    if not _login_attempt(ip, time.time()):
         raise HTTPException(429, "Too many wrong attempts - wait 5 minutes (the login is in the Scanarr log).")
-    a = auth.check_login(payload.get("username"), payload.get("password"))
+    a = auth.check_login(user, pw)
     if not a:
-        _fails[ip] = recent + [now]
         time.sleep(1)  # slow down guessing
         raise HTTPException(401, "Wrong username or password")
-    _fails.pop(ip, None)
+    with _fails_lock:
+        _fails.pop(ip, None)
     r = JSONResponse({"ok": True})
-    r.set_cookie(auth.COOKIE, auth.make_token(a), max_age=auth.MAX_AGE, httponly=True, samesite="lax")
+    _set_session(r, request, a)
     return r
 
 
@@ -321,14 +383,14 @@ def qbit_plugin_action(action: str, payload: dict = Body(default={})):
     qb = _qb()
     try:
         if action == "install":
-            url = (payload.get("url") or "").strip()
+            url = _text(payload, "url")
             if not re.match(r"^https?://\S+\.py$", url, re.I):
                 raise HTTPException(400, "Paste the plugin's web address: it ends in .py (a qBittorrent search plugin).")
             qb.plugin_install(url)
         elif action == "uninstall":
-            qb.plugin_uninstall(payload["name"])
+            qb.plugin_uninstall(_text(payload, "name", "Plugin name"))
         elif action == "enable":
-            qb.plugin_enable(payload["name"], bool(payload.get("on")))
+            qb.plugin_enable(_text(payload, "name", "Plugin name"), bool(payload.get("on")))
         elif action == "update":
             qbitsearch.update_plugins(config.load(), qb)
         elif action == "install-scanarr":     # (re)install Scanarr's own plugins: Knaben, The Pirate Bay, YTS
@@ -466,14 +528,14 @@ def _add_to_qbit(kind, size=0, force=False, url=None, torrent=None):
 
 @app.post("/api/send")
 def send(payload: dict = Body(...)):
-    return _add_to_qbit(payload.get("kind"), payload.get("size"), payload.get("force"), url=payload["download"])
+    return _add_to_qbit(payload.get("kind"), payload.get("size"), payload.get("force"), url=_text(payload, "download", "Download link"))
 
 
 # ---------------- adding torrents by hand (file, magnet, phone share, magnet handler) ----------------
 def _torrent_from(payload):
     """-> (info, url, torrent) from {"magnet": ...} or {"torrent": base64, "filename": ...}."""
     try:
-        if payload.get("torrent"):
+        if _text(payload, "torrent"):
             import base64
             import binascii
             try:
@@ -482,7 +544,7 @@ def _torrent_from(payload):
                 raise addtorrent.BadTorrent("couldn't read the file")
             fn = os.path.basename(payload.get("filename") or "upload.torrent") or "upload.torrent"
             return addtorrent.read_torrent(data), None, (fn, data)
-        link = (payload.get("magnet") or "").strip()
+        link = _text(payload, "magnet")
         if not link:
             raise addtorrent.BadTorrent("Paste a magnet link or choose a .torrent file.")
         if link.lower().startswith(("http://", "https://")):
@@ -585,7 +647,7 @@ def peek_get(h: str, kind: str = "other"):
 def peek_go(h: str, payload: dict = Body(...)):
     cfg = _cfg_with_folders()
     kind = payload.get("kind") if payload.get("kind") in config.KINDS else "other"
-    skip = [int(i) for i in payload.get("skip", [])]
+    skip = _ints(payload, "skip")
     qb = _qb()
     try:
         t = qb.info(h)
@@ -750,7 +812,9 @@ def downloads():
 
 @app.post("/api/downloads/{action}")
 def control(action: str, payload: dict = Body(...)):
-    hashes = [h for h in payload.get("hashes", []) if h]
+    hashes = payload.get("hashes")
+    # real info hashes only: qBittorrent takes "all" to mean every torrent
+    hashes = [h for h in hashes if isinstance(h, str) and re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", h)] if isinstance(hashes, list) else []
     if not hashes:
         raise HTTPException(400, "no torrents selected")
     qb = _qb()
@@ -776,7 +840,7 @@ def watch_list():
 
 @app.post("/api/watch")
 def watch_create(payload: dict = Body(...)):
-    q = (payload.get("query") or "").strip()
+    q = _text(payload, "query")
     if not q:
         raise HTTPException(400, "Search for something first.")
     wid = activity.watch_add(q, payload.get("cat") or "all", payload.get("filters") or {}, payload.get("seen") or [])
@@ -902,8 +966,7 @@ def library_matches(rid: int, q: str = ""):
 
 @app.post("/api/library/organize")
 def library_organize(payload: dict = Body(...)):
-    ids = [int(x) for x in payload.get("ids") or []]
-    fixes = [int(x) for x in payload.get("fixes") or []]
+    ids, fixes = _ints(payload, "ids"), _ints(payload, "fixes")
     if not ids and not fixes:
         raise HTTPException(400, "Nothing ticked.")
     job = _lib_call(library.organize, ids, fixes, config.load())
@@ -977,10 +1040,13 @@ def renames_csv():
     import time as _t
     buf = _io.StringIO()
     w = _csv.writer(buf)
+
+    def cell(v):      # torrent names come from strangers: "=..." must not run as a formula in Excel
+        return "'" + v if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
     w.writerow(["When", "Download", "Original name", "Original path", "New name", "New path", "Undone"])
     for r in activity.renames(1000000):
-        w.writerow([_t.strftime("%Y-%m-%d %H:%M", _t.localtime(r["ts"])), r["label"], os.path.basename(r["src"]), r["src"],
-                    os.path.basename(r["dst"]), r["dst"], "yes" if r["undone"] else ""])
+        w.writerow([_t.strftime("%Y-%m-%d %H:%M", _t.localtime(r["ts"])), *map(cell, (r["label"] or "", os.path.basename(r["src"]), r["src"],
+                    os.path.basename(r["dst"]), r["dst"])), "yes" if r["undone"] else ""])
     return Response("\ufeff" + buf.getvalue(), media_type="text/csv",
                     headers={"Content-Disposition": f'attachment; filename="scanarr-renamed-{_t.strftime("%Y%m%d")}.csv"'})
 
@@ -1150,6 +1216,8 @@ def yt_search(q: str, n: int = 20):
 @app.post("/api/youtube/add")
 def yt_add(payload: dict = Body(...)):
     items = payload.get("items") or ([payload] if payload.get("url") else [])
+    if not isinstance(items, list) or not all(isinstance(x, dict) and isinstance(x.get("url"), str) for x in items):
+        raise HTTPException(400, "Nothing to download: no valid link.")
     ids = youtube.add(items)
     if not ids:
         raise HTTPException(400, "Nothing to download: no valid link.")
@@ -1158,7 +1226,7 @@ def yt_add(payload: dict = Body(...)):
 
 @app.post("/api/youtube/csv")
 def yt_csv(payload: dict = Body(...)):
-    rows = youtube.parse_csv(payload.get("text") or "", payload.get("mode") or "movie")
+    rows = youtube.parse_csv(_text(payload, "text"), payload.get("mode") or "movie")
     if not rows:
         raise HTTPException(400, "No rows found. The first row should have column names like Title, Year, Language, YouTube link.")
     counts = {}
@@ -1194,7 +1262,7 @@ def yt_update():
 @app.post("/api/youtube/cookies")
 def yt_cookies(payload: dict = Body(...)):
     """Your YouTube cookies (cookies.txt, Netscape format) for when YouTube asks for a sign-in."""
-    text = payload.get("text") or ""
+    text = payload.get("text") if isinstance(payload.get("text"), str) else ""
     if payload.get("remove"):
         try:
             os.remove(youtube.cookies_file())
@@ -1204,11 +1272,8 @@ def yt_cookies(payload: dict = Body(...)):
     if "youtube.com" not in text or "\t" not in text:
         raise HTTPException(400, "That doesn't look like a cookies.txt file for youtube.com (Netscape format).")
     with open(youtube.cookies_file(), "w", encoding="utf-8") as f:
+        config.private(youtube.cookies_file())       # before anything is in it
         f.write(text)
-    try:
-        os.chmod(youtube.cookies_file(), 0o600)
-    except OSError:
-        pass
     return {"ok": True, "cookies": True}
 
 
@@ -1390,7 +1455,7 @@ def _mask(cfg):
         d = cfg[sect] if sect else cfg
         if d.get(key):
             d[key] = SECRET_MASK
-    cfg["auth"] = {k: v for k, v in cfg["auth"].items() if k != "secret"}
+    cfg["auth"] = {k: v for k, v in cfg["auth"].items() if k not in ("secret", "env_applied")}
     for i in cfg["indexers"]:
         if i.get("apikey"):
             i["apikey"] = SECRET_MASK
@@ -1436,13 +1501,19 @@ def get_settings():
 
 
 @app.post("/api/settings")
-def put_settings(new: dict = Body(...)):
+def put_settings(request: Request, new: dict = Body(...)):
     old = config.load()
+    if not config.valid(new):
+        raise HTTPException(400, "These settings aren't in the right format. Reload the page and try again.")
+    new = config._merge(old, new)      # a page that doesn't send a setting never resets it
     for sect, key in SECRETS:  # keep existing secrets when the UI sends back the mask
         nd, od = (new.setdefault(sect, {}), old[sect]) if sect else (new, old)
         if nd.get(key) == SECRET_MASK or (sect == "auth" and not nd.get(key)):
             nd[key] = od.get(key, "")
-    new.setdefault("auth", {})["secret"] = old["auth"]["secret"]
+    new["auth"]["secret"] = old["auth"]["secret"]
+    new["auth"].pop("env_applied", None)
+    if "env_applied" in old["auth"]:
+        new["auth"]["env_applied"] = old["auth"]["env_applied"]
     nq = new.setdefault("qbit", {})
     if not str(nq.get("url") or "").strip() and old["qbit"].get("url"):
         nq["url"] = old["qbit"]["url"]   # a blank address only ever breaks Scanarr: keep the working one
@@ -1467,8 +1538,7 @@ def put_settings(new: dict = Body(...)):
     resp = JSONResponse(_mask(saved))
     if (saved["auth"]["password"], saved["auth"]["username"]) != (old["auth"]["password"], old["auth"]["username"]):
         auth.ensure(announce=True)  # print the new login to the log
-        resp.set_cookie(auth.COOKIE, auth.make_token(saved["auth"]), max_age=auth.MAX_AGE,
-                        httponly=True, samesite="lax")
+        _set_session(resp, request, config.load()["auth"])
     return resp
 
 
@@ -1524,7 +1594,9 @@ async def restore(request: Request):
         db = z.read("scanarr.db") if "scanarr.db" in z.namelist() else None
     except (zipfile.BadZipFile, KeyError, ValueError):
         raise HTTPException(400, "That isn't a Scanarr backup file.")
-    if db and not db.startswith(b"SQLite format 3"):
+    if not config.valid(settings):
+        raise HTTPException(400, "The settings in this backup are damaged. Nothing was changed.")
+    if db and not backups.blob_ok(db):
         raise HTTPException(400, "The history database in this backup is damaged.")
     old_auth = config.load()["auth"]
     config.save(settings)
@@ -1536,7 +1608,7 @@ async def restore(request: Request):
     new_auth = auth.ensure(announce=True)
     relogin = (new_auth["username"], new_auth["password"]) != (old_auth["username"], old_auth["password"])
     resp = JSONResponse({"ok": True, "relogin": relogin})
-    resp.set_cookie(auth.COOKIE, auth.make_token(new_auth), max_age=auth.MAX_AGE, httponly=True, samesite="lax")
+    _set_session(resp, request, new_auth)
     return resp
 
 
