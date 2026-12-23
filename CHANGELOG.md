@@ -5,6 +5,8 @@ Updates install from inside Scanarr (Apps → **Update now**); see [INSTALL.md](
 
 ## [Unreleased]
 
+## [1.9.6] - 2026-12-23
+
 ### Security
 - **A password changed in Settings stays changed.** On wizard installs, the password from the compose file came back at the next request, so the old one kept working. The compose password now counts once, and again only if you change it there.
 - **Wrong-password limit can't be bypassed** with a made-up address. Behind your own reverse proxy, set `SCANARR_TRUSTED_PROXIES` to its address so Scanarr sees the real visitor.
