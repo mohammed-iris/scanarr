@@ -215,12 +215,12 @@ def test_a_youtube_video_that_could_not_be_filed_is_downloaded_again(app, tmp_pa
 
 def test_page_scripts_parse():
     """Every inline script of every page (a typo there is a blank app)."""
-    import re
     import shutil
     if not shutil.which("node"):
         pytest.skip("node not installed")
     for page in ("index.html", "setup.html", "login.html"):
         html = open(os.path.join(main.STATIC, page), encoding="utf-8").read()
-        for js in re.findall(r"<script>(.*?)</script>", html, re.S):
+        for part in html.split("<script>")[1:]:
+            js = part.split("</script>")[0]
             r = subprocess.run(["node", "--check", "-"], input=js, capture_output=True, text=True)
             assert r.returncode == 0, f"{page}: {r.stderr[:300]}"

@@ -44,7 +44,7 @@ def ensure(announce=True):
 
 def _env_fingerprint(a, user, password, rev):
     """Which compose-file login was applied last. Keyed, so it says nothing about the password itself."""
-    return hmac.new(a["secret"].encode(), f"{user}\0{password}\0{rev or ''}".encode(), hashlib.sha256).hexdigest()
+    return hashlib.scrypt(f"{user}\0{password}\0{rev or ''}".encode(), salt=a["secret"].encode(), n=2**14, r=8, p=1).hex()
 
 
 def _sig(a, user, exp):
