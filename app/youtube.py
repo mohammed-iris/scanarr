@@ -250,6 +250,21 @@ def archived_ids():
     return out
 
 
+def unarchive(vid):
+    """Forget one id: it was downloaded but couldn't be filed, so the retry has to download it again."""
+    try:
+        with open(archive_file(), encoding="utf-8") as f:
+            lines = f.readlines()
+        keep = [x for x in lines if x.split()[-1:] != [vid]]
+        if len(keep) != len(lines):
+            tmp = archive_file() + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.writelines(keep)
+            os.replace(tmp, archive_file())
+    except OSError:
+        pass
+
+
 def archive_file():
     return os.path.join(config.CONFIG_DIR, "youtube-archive.txt")
 
@@ -606,7 +621,11 @@ def _run(job, cfg):
             return
         if rc != 0:
             raise RuntimeError(_why(joined) or f"yt-dlp stopped (code {rc})")
-        dst = finish(job, cfg, workdir, printed, info)
+        try:
+            dst = finish(job, cfg, workdir, printed, info)
+        except Exception:
+            unarchive(info.get("id") or job.get("video_id"))
+            raise
         activity.yt_update(jid, status="done", progress=1, dst=dst, speed=None, eta=None, error=None)
         label = info.get("title") or job.get("title") or job["url"]
         activity.log(label, "downloaded", dst, f"YouTube ({job['mode']})")

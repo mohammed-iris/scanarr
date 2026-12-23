@@ -272,7 +272,7 @@ public class MainActivity extends Activity {
     private void showWeb() {
         if (web == null) {
             web = new WebView(this);
-            web.setBackgroundColor(Color.parseColor("#1e1e1e"));
+            web.setBackgroundColor(Color.parseColor("#1c1c21"));
             WebSettings s = web.getSettings();
             s.setJavaScriptEnabled(true);
             s.setDomStorageEnabled(true);
@@ -403,14 +403,14 @@ public class MainActivity extends Activity {
         l.setGravity(Gravity.CENTER_VERTICAL);
         int p = dp(24);
         l.setPadding(p, p, p, p);
-        l.setBackgroundColor(Color.parseColor("#1e1e1e"));
+        l.setBackgroundColor(Color.parseColor("#1c1c21"));
         return l;
     }
 
     private void showScreen(LinearLayout l) {
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
-        sv.setBackgroundColor(Color.parseColor("#1e1e1e"));
+        sv.setBackgroundColor(Color.parseColor("#1c1c21"));
         sv.addView(l);
         setContentView(sv);
     }

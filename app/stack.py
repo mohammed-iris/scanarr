@@ -236,6 +236,10 @@ def _write(path, text):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(text)
+    try:
+        os.chmod(tmp, 0o600)      # login and API keys; _chown_tree then gives it to the app's user
+    except OSError:
+        pass
     os.replace(tmp, path)
 
 
@@ -278,8 +282,13 @@ def answers_from_env(env):
 
 
 def _q(v):
-    """Quote a value for YAML safely."""
-    return json.dumps(str(v))
+    """Quote a value for YAML safely. "$" is doubled: Docker Compose would read "$HOME" as a variable."""
+    return json.dumps(str(v)).replace("$", "$$")
+
+
+def unquote(v):
+    """The value behind _q()'s output (without the surrounding quotes)."""
+    return json.loads('"' + v + '"').replace("$$", "$")
 
 
 def compose(a):

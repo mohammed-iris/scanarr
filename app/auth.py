@@ -18,18 +18,21 @@ def ensure(announce=True):
     cfg = config.load()
     a = cfg["auth"]
     changed = False
-    env_user, env_pass = os.environ.get("SCANARR_USERNAME"), os.environ.get("SCANARR_PASSWORD")
-    if env_user:
-        a["username"] = env_user
-    if env_pass:
-        a["password"] = env_pass
-    if not a.get("password"):
-        a["password"] = secrets.token_urlsafe(9)
-        changed = True
     if not a.get("secret"):
         a["secret"] = secrets.token_hex(32)
         changed = True
-    if changed or env_user or env_pass:
+    env_user, env_pass = os.environ.get("SCANARR_USERNAME"), os.environ.get("SCANARR_PASSWORD")
+    if env_user or env_pass:
+        # Applied once per value (and after a Repair), so a login changed in Settings isn't put back
+        fp = _env_fingerprint(a, env_user, env_pass, (cfg.get("stack") or {}).get("rev"))
+        if a.get("env_applied") != fp:
+            a["username"], a["password"] = env_user or a["username"], env_pass or a["password"]
+            a["env_applied"] = fp
+            changed = True
+    if not a.get("password"):
+        a["password"] = secrets.token_urlsafe(9)
+        changed = True
+    if changed:
         config.save(cfg)
     if announce:
         bar = "=" * 60
@@ -37,6 +40,11 @@ def ensure(announce=True):
               f"  (change it in Settings > Login, or set SCANARR_USERNAME / SCANARR_PASSWORD)\n{bar}\n",
               flush=True)
     return a
+
+
+def _env_fingerprint(a, user, password, rev):
+    """Which compose-file login was applied last. Keyed, so it says nothing about the password itself."""
+    return hashlib.scrypt(f"{user}\0{password}\0{rev or ''}".encode(), salt=a["secret"].encode(), n=2**14, r=8, p=1).hex()
 
 
 def _sig(a, user, exp):

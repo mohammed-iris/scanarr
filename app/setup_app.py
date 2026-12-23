@@ -11,6 +11,7 @@ SETUP_USERNAME / SETUP_PASSWORD add a login of your own choosing instead. It nev
 """
 import base64
 import hmac
+import ipaddress
 import json
 import os
 import re
@@ -144,18 +145,18 @@ def _signin_page(wrong=False):
     """No secret yet: a one-field page instead of a browser login box. The key is in the container's log."""
     basic = ' Or <a href="/?basic=1">sign in with your SETUP_USERNAME</a>.' if CUSTOM_LOGIN else ""
     html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Scanarr setup</title><link rel="icon" href="/static/icon-192.png"><style>
-body{{font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:#141417;color:#d6d6dc;display:grid;place-items:center;min-height:100vh;margin:0}}
-.c{{background:#222228;border:1px solid rgba(255,255,255,.06);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:26px 28px;max-width:460px;margin:16px}}
-h1{{font-size:18px;font-weight:600;color:#f1f1f4;margin:0 0 8px}}p{{color:#9a9aa6;margin:0 0 14px}}code{{color:#c9c1ff}}
-input{{font:13px ui-monospace,Consolas,monospace;width:100%;box-sizing:border-box;background:#141417;color:#d6d6dc;border:1px solid rgba(255,255,255,.12);border-radius:9px;padding:9px 10px;margin-bottom:10px;outline:none}}
-input:focus{{border-color:#7c6cf6;box-shadow:0 0 0 3px rgba(124,108,246,.22)}}
-button{{background:#7c6cf6;color:#fff;border:0;border-radius:9px;padding:9px 18px;font:inherit;font-weight:500;cursor:pointer}}.bad{{color:#f87171}}a{{color:#9d91ff}}
+<title>Scanarr setup</title><link rel="icon" href="/static/icon-192.png"><link rel="stylesheet" href="/static/theme.css"><style>
+body{{font:13px/1.5 var(--font);background:var(--l0);color:var(--text);display:grid;place-items:center;min-height:100vh;margin:0}}
+.c{{background:var(--l2);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-pop);padding:28px;max-width:460px;margin:16px}}
+h1{{font-size:20px;font-weight:600;color:var(--bright);margin:0 0 8px}}p{{color:var(--dim);margin:0 0 14px}}code{{font-family:var(--mono);color:var(--acctext)}}
+input{{font:13px var(--mono);width:100%;height:var(--h-form);box-sizing:border-box;background:var(--l0);color:var(--text);border:1px solid var(--line2);border-radius:var(--r);padding:0 10px;margin-bottom:12px;outline:none}}
+input:focus{{border-color:var(--acc);box-shadow:0 0 0 3px var(--ring)}}
+button{{background:var(--acc);color:#fff;border:0;border-radius:var(--r);height:var(--h-form);padding:0 16px;font:inherit;font-weight:500;cursor:pointer;box-shadow:var(--shadow-btn)}}button:hover{{background:var(--acc2)}}.bad{{color:var(--bad)}}a{{color:var(--acc2)}}
 </style></head><body><div class="c"><h1>Scanarr setup</h1>
 <p>Open the link from the wizard's log, or paste the <b>SETUP KEY</b> from it here.</p>
 <p>Where's the log? Docker app → Containers → <code>scanarr-setup</code> → Logs, or <code>docker logs scanarr-setup</code>.{basic}</p>
 {'<p class="bad">That key is not right. It changes every time the wizard starts - take the newest one.</p>' if wrong else ''}
-<form method="get" action="/"><input name="key" placeholder="SETUP KEY" autocomplete="off" spellcheck="false" autofocus><button>Sign in</button></form>
+<form method="get" action="/"><input name="key" placeholder="SETUP KEY" aria-label="Setup key" autocomplete="off" spellcheck="false" autofocus><button>Sign in</button></form>
 </div></body></html>"""
     return HTMLResponse(html, status_code=401)
 
@@ -486,7 +487,7 @@ def check_port(port, purpose, taken_by_us=()):
 
 def free_subnet():
     code, out, _ = docker("network", "ls", "-q", timeout=20)
-    used = set()
+    used = []
     if code == 0 and out:
         code, out2, _ = docker("network", "inspect", *out.split(), "--format",
                                "{{.Name}}|{{range .IPAM.Config}}{{.Subnet}} {{end}}", timeout=30)
@@ -494,9 +495,14 @@ def free_subnet():
             name, _, subs = line.partition("|")
             if name == f"{PROJECT}_scanarr":
                 continue
-            used |= set(subs.split())
+            for x in subs.split():
+                try:
+                    used.append(ipaddress.ip_network(x, strict=False))
+                except ValueError:
+                    pass
     for cand in ("172.31.97.0/24", "172.31.98.0/24", "10.197.97.0/24", "10.198.97.0/24", "192.168.197.0/24"):
-        if cand not in used:
+        # overlap, not equality: Docker's own networks are often a whole /16 (172.31.0.0/16)
+        if not any(n.version == 4 and n.overlaps(ipaddress.ip_network(cand)) for n in used):
             return cand
     return "172.31.99.0/24"
 
@@ -514,6 +520,8 @@ def validate_all(a, kind, live=True):
     t, c = paths[0], paths[1]
     if t and c and (c.startswith(t + os.sep) or c.startswith(t + "/") or c.startswith(t + "\\")):
         errs.append("Collection can't be inside Temp.")
+    if t and paths[2].startswith((t + os.sep, t + "/", t + "\\")):
+        errs.append("Config can't be inside Temp.")
     ports = [int(a.get("scanarr_port") or 0), int(a.get("torrent_port") or 0)]
     if len(set(ports)) < len(ports):
         errs.append("Each port must be different.")
@@ -758,8 +766,6 @@ def _verify(a, b):
 
 @app.post("/api/install")
 def api_install(a: dict = Body(...)):
-    if JOB["running"]:
-        raise HTTPException(409, "An install is already running.")
     kind = a.pop("_kind", "linux")
     mode = a.pop("_mode", "install")
     errs = validate_all(a, kind)
@@ -767,7 +773,10 @@ def api_install(a: dict = Body(...)):
         raise HTTPException(400, " ".join(errs))
     if not has_docker():
         raise HTTPException(400, "No Docker access - use 'Copy compose file' instead.")
-    JOB.update(running=True, steps=[], done=False, ok=None, result=None, auto_stop_at=None)
+    with _lock:                          # two clicks must not start two installs
+        if JOB["running"]:
+            raise HTTPException(409, "An install is already running.")
+        JOB.update(running=True, steps=[], done=False, ok=None, result=None, auto_stop_at=None)
     threading.Thread(target=_install, args=(a, kind, mode), daemon=True).start()
     return {"ok": True}
 

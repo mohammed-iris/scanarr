@@ -81,6 +81,7 @@ def daily(cfg, today=None):
     tmp = path + ".tmp"
     with open(tmp, "wb") as f:
         f.write(make_zip())
+    config.private(tmp)               # settings.json inside has the login and API keys
     os.replace(tmp, path)
     for old in listing()[keep:]:
         try:
@@ -128,6 +129,15 @@ def _db_ok(path):
         return False
 
 
+def blob_ok(data):
+    """A database from an uploaded backup, checked before it replaces the current one."""
+    with tempfile.TemporaryDirectory() as td:
+        tmp = os.path.join(td, "check.db")
+        with open(tmp, "wb") as f:
+            f.write(data)
+        return data.startswith(b"SQLite format 3") and _db_ok(tmp)
+
+
 def _set_aside(path):
     """Keep a damaged file (renamed) instead of deleting it, in case it's needed later."""
     stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -157,7 +167,8 @@ def startup_check():
     if os.path.exists(s):
         try:
             with open(s, encoding="utf-8") as f:
-                json.load(f)
+                if not config.valid(json.load(f)):
+                    raise ValueError("not a settings file")
         except (ValueError, UnicodeDecodeError):
             _set_aside(s)
             b, data = _latest_with("settings.json")

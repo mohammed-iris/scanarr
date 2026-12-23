@@ -17,6 +17,13 @@ class QBit:
         self._logged_in = bool(api_key)
         self.api_key = api_key
 
+    def _send(self, method, path, **kw):
+        """One request. No connection is a QBitError like any other, so every caller reports it the same way."""
+        try:
+            return self.c.request(method, f"{self.base}/api/v2/{path}", **kw)
+        except (httpx.HTTPError, httpx.InvalidURL) as e:
+            raise QBitError(f"qBittorrent isn't reachable ({e.__class__.__name__}). Check Settings → Apps.") from e
+
     @classmethod
     def from_cfg(cls, q):
         return cls(q["url"], q.get("username", ""), q.get("password", ""), q.get("api_key", ""))
@@ -25,8 +32,7 @@ class QBit:
         self.c.close()
 
     def login(self):
-        r = self.c.post(f"{self.base}/api/v2/auth/login",
-                        data={"username": self.username, "password": self.password})
+        r = self._send("POST", "auth/login", data={"username": self.username, "password": self.password})
         if r.status_code != 200 or r.text.strip() != "Ok.":
             raise QBitError(f"qBittorrent login failed ({r.status_code}: {r.text.strip()[:80]})")
         self._logged_in = True
@@ -34,12 +40,12 @@ class QBit:
     def _req(self, method, path, **kw):
         if not self._logged_in:
             self.login()
-        r = self.c.request(method, f"{self.base}/api/v2/{path}", **kw)
+        r = self._send(method, path, **kw)
         if r.status_code in (401, 403):
             if self.api_key:
                 raise QBitError("qBittorrent rejected the API key (needs qBittorrent 5.2+)")
             self.login()
-            r = self.c.request(method, f"{self.base}/api/v2/{path}", **kw)
+            r = self._send(method, path, **kw)
         if r.status_code >= 400:
             raise QBitError(f"{path}: HTTP {r.status_code} {r.text[:120]}")
         return r
